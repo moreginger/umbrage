@@ -59,6 +59,14 @@
 | 2026-12-20 | One sound channel is reserved for effects. Music uses the other three, with several parts mixed into single samples to make them sound fuller | Effects never interrupt the music, and mixing makes up for the lost channel |
 | 2026-12-20 | Written in C, with 68000 assembly for the time-critical parts, using the amiga-debug extension for VS Code (GCC) and our own engine | Gameplay will change often, while flipping, copper and drawing need exact control. Its profiler shows memory use within a frame |
 | 2026-12-20 | Testing is on an emulator for now | A real Amiga 500 may be possible later |
+| 2026-12-20 | The music is mournful with a beat, inspired by *Shadow of the Beast* but original | Suits the story and the fight, and the game should stand on its own |
+| 2026-12-20 | The music format is chosen for efficiency, not for compatibility with tools | Memory and processor time are tight |
+| 2026-12-20 | To try: Light Speed Player plays the music | Very little processor time, by its author's measurements |
+| 2026-12-20 | A hurdy-gurdy carries the main tune, cut from free recordings of a real one, with separate samples for low and high notes, filtered to sound alike | A medieval village instrument that gives the game its own sound. Chosen by ear over a simulated one, and takes about 80 KB with the other instruments |
+| 2026-12-20 | Each stage's music builds in three parts, following the opening, middle and closing sections | Fits a fight of any length, and tells the player how it's going. Shared samples keep it cheap |
+| 2026-12-20 | To try: the music is written as notes by Claude, starting with a placeholder test piece | Fits three channels and three parts from the start, and single notes can be changed |
+| 2026-12-20 | The test piece sets the mood for the game's music | The user listened and agreed it feels right |
+| 2026-12-20 | One main tune runs through all four stages and the endings, changing with the story | The game is one long fight, and small changes to a known tune can say a lot without words |
 
 ## Open
 
