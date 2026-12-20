@@ -66,7 +66,7 @@ Rules to hold to:
 
 ## The beast
 
-Bigger than the player, but not huge: there must always be room to move around it and avoid its attacks. *(Proposed: one and a half to two times the player's height.)*
+Bigger than the player, but not huge: there must always be room to move around it and avoid its attacks. About a quarter taller than the player. A gaunt, bear-like shape with lean limbs, long claws and goat horns sweeping back, and no tail. It should look dangerous, never cute.
 
 Moves from distant attacks to close ones as its own wounds mount.
 

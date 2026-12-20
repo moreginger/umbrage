@@ -13,14 +13,7 @@
 
 ## Things to prototype
 
-Questions only a test on the machine can answer.
-
-| Test | What it decides |
-|---|---|
-| Player, beast and companion moving at once over a parallax background | Beast size, number of scenery layers, smoothness |
-| Moving and aiming on one stick | Final controls |
-| Trailing hair | Whether hair is separate from the body or drawn in |
-| Village fire: shifting colours, small repeated flames, static | Whether the village is burning, smouldering or deserted |
+See the [prototype plan](7-prototype.md).
 
 ## Feature priority
 
@@ -52,7 +45,7 @@ Questions only a test on the machine can answer.
 
 | Risk | How we find out early | Fallback |
 |---|---|---|
-| The player, beast, companion, parallax and smooth motion don't fit together | Test them all at once, early, with rough art | Follow the order of cuts in [Constraints](2-constraints.md#where-this-design-pushes-the-limits) |
+| The player, beast, companion, parallax and smooth motion don't fit together | Test them all at once, early, with rough art | Decide what to cut from the measurements |
 | The companion annoys, or fights the battle for you | Try the smallest fun version with and without them | Fewer, simpler actions |
 | Stages feel repetitive or endless | Play one stage with only a few sections | More sections, or shorter fights |
 | Winning feels like a punishment | Watch new players: do they lose on purpose? | Make the companion's suffering and the endings matter more |

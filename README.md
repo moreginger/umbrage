@@ -1,6 +1,6 @@
 # Umbrage of the Beast
 
-A side-scrolling battle against a single monster, for the Amiga 500 (OCS chipset, 1 MB). Currently in the **planning stage**: no code and no technology choices yet.
+A side-scrolling battle against a single monster, for the Amiga 500 (OCS chipset, 1 MB). Currently in the **planning stage**: no code yet.
 
 ## Spec
 
@@ -14,6 +14,8 @@ Work through these roughly in order. Each one narrows the next.
 | 4 | [World and content](docs/4-world.md) | Where does it happen, and what is in it? | Draft |
 | 5 | [Presentation](docs/5-presentation.md) | How does it look, sound and read? | Draft |
 | 6 | [Scope](docs/6-scope.md) | What gets built, in what order, and what gets cut? | Draft |
+| 7 | [Prototype plan](docs/7-prototype.md) | What do we test first, and what if it fails? | Draft |
+| 8 | [Technical](docs/8-technical.md) | How does the game use the machine, and what do we build it with? | Draft |
 
 [Decisions](docs/decisions.md) records what has been settled, and what is still open.
 
@@ -26,4 +28,4 @@ Status values: Empty → Draft → Agreed.
 - Keep answers short. Split a document only when it becomes hard to navigate.
 - Vision comes first: if a later idea doesn't serve a pillar, cut the idea or change the pillar.
 - When a choice closes off alternatives, add a line to Decisions with the reason.
-- Technology (language, tools, engine, file formats) stays out until Scope is agreed.
+- Technology (language, tools, engine, file formats) belongs in [Technical](docs/8-technical.md), not in the other documents.

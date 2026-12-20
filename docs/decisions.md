@@ -5,7 +5,7 @@
 | Date | Decision | Reason |
 |---|---|---|
 | 2026-12-19 | Target is the Amiga 500 with the OCS chipset | Project premise |
-| 2026-12-19 | No code or technology choices until the spec is agreed | Plan the game first |
+| 2026-12-19 | No code until the spec is agreed. Technology was also held back, until it was chosen on 2026-12-20 (see [Technical](8-technical.md)) | Plan the game first |
 | 2026-12-20 | 1 MB of memory: the 512 KB expansion is required | Target chosen |
 | 2026-12-20 | Title is *Umbrage of the Beast* | Nod to *Shadow of the Beast*, the main visual and audio influence |
 | 2026-12-20 | One battle against one beast, over 4 stages | Core idea |
@@ -25,7 +25,7 @@
 | 2026-12-20 | The companion is on screen and helps in the fight, but has no health. Only the stage result wounds them | Makes the player care who takes the hit. Accepted as a big technical challenge |
 | 2026-12-20 | The companion distracts the beast; the player does the damage | Helps without doing the job for the player |
 | 2026-12-20 | The companion wards the beast off with a torch, and may throw harmless stones from range | Shows why they aren't hit, and adds variety. Stones can be dropped if they cost too much |
-| 2026-12-20 | Deep parallax is the first thing to cut if the hardware can't keep up | Fluid motion and the three figures matter more |
+| 2026-12-20 | What to cut if the hardware can't keep up is decided when the prototype shows it's needed. This replaces an earlier rule that deep parallax goes first | The mock-ups showed how much the depth adds, and real measurements will be a better guide |
 | 2026-12-20 | Stage 2 is the home village | Safety is gone, which leads to the tower |
 | 2026-12-20 | The protagonist is an adult woman, a villager in a simple medieval dress | Non-warrior, with a distinctive outline |
 | 2026-12-20 | The companion must not be imposing | Otherwise they should be doing the fighting |
@@ -40,6 +40,25 @@
 | 2026-12-20 | Stage 4 is fought in one place, on the tower roof | Nowhere left to run, and it frees the machine for the three figures |
 | 2026-12-20 | Four wounds: head, leg, striking arm, drawing arm. Each is picked with a joystick direction | One per core ability. With only three, the third pick would be no choice |
 | 2026-12-20 | Start with placeholder art. The final art and music will be generated | Gameplay can be proven first |
+| 2026-12-20 | The beast is a gaunt, bear-like shape with goat horns and no tail, about a quarter taller than the player | Menacing, and nearly halves the cost of drawing it |
+| 2026-12-20 | Target NTSC at 30 frames per second | 50 or 60 is too ambitious with three figures and the brother's decisions to work out. Choosing 30 avoids falling back to 25 |
+| 2026-12-20 | Everything on screen updates at the same rate, for now | Simpler than moving small objects more often than the figures |
+| 2026-12-20 | The picture is 320×240, with the top and bottom 8 lines kept as scenery only | More height for the tower. TVs may hide the edges |
+| 2026-12-20 | Dual playfield: a 7-colour front layer over a separately scrolling back layer | The depth looks far better, even with fewer colours |
+| 2026-12-20 | Artwork uses dithering to suggest more colours | Makes up for the small palette, and costs no drawing time |
+| 2026-12-20 | The back layer uses 3 colours (2 bitplanes), changed down the screen by the copper | Looks nearly as good as 7, and leaves about 30% more drawing time |
+| 2026-12-20 | The heroine and the torch flame are hardware sprites. The beast, brother, arrow and stones are blitted | She gets 15 colours of her own, and the flame 3 solid ones, instead of sharing the front layer's 7 |
+| 2026-12-20 | Every pose of the heroine fits in 48 pixels wide (three pairs of sprites), weapon and hair included | No extra blit to keep in step with her. Height isn't limited |
+| 2026-12-20 | The forest and village scroll sideways, the tower up and down, and the roof not at all. A small margin (16 lines, or 32 pixels in the tower) lets the view drift the other way | Shows depth in both directions for little cost |
+| 2026-12-20 | The sky gradient stays fixed to the screen. The back layer's colours move with it, copied into a fixed-layout copper list by the blitter | Only what changes is rewritten, with almost no processor time |
+| 2026-12-20 | Two disks, with one swap between stages 2 and 3 | One disk would be tight from the start, and the scene between stages covers the swap |
+| 2026-12-20 | Masks for blitted figures are not stored. The blitter builds each one by combining the frame's three bitplanes | Colour 0 is transparent, so the planes already hold the mask. Saves a quarter of the memory for those frames |
+| 2026-12-20 | To try: figures are stored facing one way and flipped while playing. The beast and brother get two updates per flip, and commit to a pose one update early. The heroine flips in one | Saves memory for tiles, sound and cutscenes. Processor time can be borrowed from the AI. Can be reversed by storing both directions if it's too slow |
+| 2026-12-20 | To try: one copy of the front layer, with the figures erased and redrawn while the beam is elsewhere. Each update prepares first, then draws in one burst. The safe fallback is two screens and a clean master copy | Saves about 66 KB of chip RAM for animation, tiles and music |
+| 2026-12-20 | The heroine's animation changes 15 times a second, and up to 30 for fast actions such as a strike or parry. Her position still updates 30 times a second | Looks fluid at her size, and fast actions feel instant |
+| 2026-12-20 | One sound channel is reserved for effects. Music uses the other three, with several parts mixed into single samples to make them sound fuller | Effects never interrupt the music, and mixing makes up for the lost channel |
+| 2026-12-20 | Written in C, with 68000 assembly for the time-critical parts, using the amiga-debug extension for VS Code (GCC) and our own engine | Gameplay will change often, while flipping, copper and drawing need exact control. Its profiler shows memory use within a frame |
+| 2026-12-20 | Testing is on an emulator for now | A real Amiga 500 may be possible later |
 
 ## Open
 
@@ -50,3 +69,5 @@ In the order worth answering. Proposed answers are in the linked documents.
 | Which tools generate the art and music, and who cleans up the results? | Final art | [Presentation](5-presentation.md#making-the-art-and-music) |
 | Is the village burning, smouldering or deserted? (Needs a prototype) | Stage 2 art | [World](4-world.md#the-state-of-the-village) |
 | What are the characters called? | Story | [World](4-world.md#characters) |
+| Is the proposed content and pass mark for prototype step 1 right? | Building it | [Technical](8-technical.md#prototype-step-1) |
+| Is a hard drive install wanted, and should it run on PAL machines? | Release | [Technical](8-technical.md#still-open) |
