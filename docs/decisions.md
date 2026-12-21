@@ -62,7 +62,13 @@
 | 2026-12-20 | The music is mournful with a beat, inspired by *Shadow of the Beast* but original | Suits the story and the fight, and the game should stand on its own |
 | 2026-12-20 | The music format is chosen for efficiency, not for compatibility with tools | Memory and processor time are tight |
 | 2026-12-20 | To try: Light Speed Player plays the music | Very little processor time, by its author's measurements |
-| 2026-12-20 | A hurdy-gurdy carries the main tune, cut from free recordings of a real one, with separate samples for low and high notes, filtered to sound alike | A medieval village instrument that gives the game its own sound. Chosen by ear over a simulated one, and takes about 80 KB with the other instruments |
+| 2026-12-20 | A hurdy-gurdy carries the main tune. It is simulated at three pitches, replacing an earlier choice to cut it from free recordings | A medieval village instrument that gives the game its own sound. The recorded one was too sharp, and smoothing it lost its character. About 72 KB with the other instruments |
+| 2026-12-20 | The effects channel plays a quiet echo of the tune when no effect needs it | Adds space without extra samples. Effects interrupt the echo, never the tune |
+| 2026-12-20 | The main tune grows from the third of three ideas, a short pattern that steps downward | The user liked it best of the three |
+| 2026-12-20 | The drums have no echo | Tried at an eighth, a quarter and half strength: the plain drums sounded best, or no different |
+| 2026-12-20 | The main tune is played plainly, without extra quick notes between the main ones, over the bigger drums | A livelier version was tried and not liked |
+| 2026-12-20 | In the main tune, each long note runs straight into the next one, which starts with a light bow stroke | Stopping early sounded like the note cut out. A small accent keeps the new note clear |
+| 2026-12-20 | Each piece is built from several riffs, not one short tune | One riff wears thin over a whole soundtrack. *The Land of Karamoon* uses three, each repeated two to four times |
 | 2026-12-20 | Each stage's music builds in three parts, following the opening, middle and closing sections | Fits a fight of any length, and tells the player how it's going. Shared samples keep it cheap |
 | 2026-12-20 | To try: the music is written as notes by Claude, starting with a placeholder test piece | Fits three channels and three parts from the start, and single notes can be changed |
 | 2026-12-20 | The test piece sets the mood for the game's music | The user listened and agreed it feels right |

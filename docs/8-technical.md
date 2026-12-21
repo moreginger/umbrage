@@ -15,7 +15,7 @@ A **memory slot** is one turn at the memory. The display, blitter and processor 
 | Figures | Heroine and torch flame are sprites. Beast, brother, arrow and stones are blitted |
 | Scrolling | Mostly one direction per stage, with a small drift the other way |
 | To try | Flipping figures while playing, and drawing on a single screen |
-| Sound | Three channels for music, one for effects |
+| Sound | Three channels for music, one for effects and an echo |
 | Tools | C with 68000 assembly, amiga-debug for VS Code, tested on an emulator for now |
 
 ## Display
@@ -185,6 +185,10 @@ Only the processor can reach it, so it works as a store. Data is copied to chip 
 
 - **One channel is reserved for effects.** Music uses the other three.
 - **Parts are mixed into single samples beforehand,** such as chords, drums with bass, and echoes. This costs no processor time, and short loops can be cut from generated music.
+- **The effects channel plays a quiet echo of the tune** when no effect needs it. An effect interrupts only the echo, never the tune. It needs no extra samples.
+- **No echo inside the drum channel.** It was tried at several strengths, and the plain drums sounded best.
+- **To try: mix effects into the drum channel,** so the tune's echo is never interrupted. Effects would start up to one update later. It only works if every drum is stored at the same rate and never changes pitch, as the current drums are. Estimated at 3 to 5% of each update and about 4 KB of chip RAM, not yet measured.
+- **Effects play at slightly different speeds each time,** for variety. That is free on their own channel. Mixed into the drums, it costs more processor time.
 - *(Proposed)* Long loops are fed in from the expansion, at about 1% of the processor's worst-case time per channel.
 - *(Proposed)* When two effects clash, the more useful one wins: the beast's warnings, then hits and parries, then weapons and stones, then footsteps.
 - **Efficiency decides the music format,** not which tools can open it.

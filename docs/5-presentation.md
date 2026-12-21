@@ -40,7 +40,8 @@ Generated music usually comes as a finished recording, which is far too large. I
 
 - **Style:** mournful, with a beat. Inspired by *Shadow of the Beast*, but original: no borrowed tunes or samples.
 - **Mood references:** "The Plains" from *Beast* (the faster tune, with a full beat), and "The Land of Karamoon", "Karamoon Oasis" and "The Goblin Hideout" from *Beast II*.
-- **A hurdy-gurdy carries the main tune.** It is cut from [free recordings](../music/placeholder/recordings/SOURCES.md) of a real one, with one sample for low notes and one for high, filtered so the two sound alike. A little simulated string underneath gives it weight.
+- **A hurdy-gurdy carries the main tune.** It is [simulated](../music/placeholder/gurdy.py), not recorded, at three pitches through the same wooden body. [Listen](../music/placeholder/hook-2-gurdy-echo.mp3).
+- **A quiet echo of the tune plays on the fourth channel** when no effect needs it, so an effect interrupts the echo and never the tune.
 - *(Proposed)* Build tracks the way the references are built: long held low notes, steady drums, and a tune that arrives late. That is one part for each music channel. *Beast*'s "Plains" file already fits all its drums on one channel.
 - **Each stage's music builds in three parts,** matching the [opening, middle and closing sections](3-gameplay.md#what-makes-it-feel-like-a-journey). Each part repeats until the fight moves on.
   - *(Proposed)* Opening: low drone, light drums, hints of the tune. Middle: full beat and the tune. Closing: busier drums and the tune at its most intense.
@@ -56,9 +57,10 @@ Generated music usually comes as a finished recording, which is far too large. I
   | Roof | The fullest version, with the heaviest drums |
   | Endings | Almost bare. Warmer if the beacon is lit, unfinished in defeat |
 
-- **Test piece:** [listen](../music/placeholder/test-piece-v3c.mp3). A 90-second placeholder with the three parts, three channels and 80 KB of samples. **Its mood is right,** so it sets the direction for the rest. It is built by [scripts](../music/placeholder/two_pitch.py), so any note or sound can be changed. The drums and plucked string are simulated. Earlier versions are in the same folder.
-- The recordings are low-quality previews. Replace them with the originals before release.
-- Music and effects play together: three channels for music, one for effects.
+- **Test piece:** [listen](../music/placeholder/test-piece-v5b.mp3). A 90-second placeholder with the three parts, built by a [script](../music/placeholder/test_piece_v5.py), so any note or sound can be changed. The [first version](../music/placeholder/test-piece-v3c.mp3) set the mood, and [version 4](../music/placeholder/test-piece-v4.mp3) used tune 3 alone.
+- **Three riffs per piece.** Tune 3 is riff A. [Riff B](../music/placeholder/riffs.py) climbs where tune 3 falls, in quicker notes. Riff C is the biggest, with long high notes. The middle plays A then B, and the closing plays C, then A comes back.
+- **The main tune grows from the [third](../music/placeholder/tune3.py) of three ideas,** a short pattern that steps downward. It is played plainly over bigger drums, with no echo on the drums. Long notes run into the next one, which starts with a light bow stroke: [listen](../music/placeholder/tune-3-accent-more.mp3). 60 KB of samples.
+- Music and effects play together: three channels for music, one for effects and the echo.
 - Which events must be heard for the game to play well?
 
 ## Screens
