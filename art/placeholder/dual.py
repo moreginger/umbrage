@@ -15,8 +15,8 @@ def mixes(ids):
     c = d.RGB[ids].astype(float); out, err = [], []
     opts = [(i, i, 0) for i in range(len(ids))]+[(i, j, k) for i, j in itertools.permutations(range(len(ids)), 2) for k in (1, 2) if k == 1 or i < j]
     mix = np.array([c[i]+(c[j]-c[i])*k/4 for i, j, k in opts]); rough = np.array([dist(c[i], c[j])*.045 for i, j, k in opts])
-    for v in range(len(d.NAMES)):
-        e = dist(mix, d.RGB[v].astype(float))+rough; b = e.argmin(); i, j, k = opts[b]; out.append((ids[i], ids[j], k)); err.append(e[b])
+    e = dist(mix[:, None], d.RGB.astype(float)[None])+rough[:, None]
+    for v, b in enumerate(e.argmin(0)): i, j, k = opts[b]; out.append((ids[i], ids[j], k)); err.append(e[b, v])
     return out, np.array(err)
 def choose(counts, n=7, keep=('ink',)):
     """Pick the n colours that best cover what is drawn, by swapping until nothing improves."""
@@ -59,14 +59,18 @@ SKY = ramp((0, '115'), (40, '325'), (75, '637'), (110, 'a47'), (142, 'd66'), (17
 # 2-plane back: three registers, each rewritten by the copper as the picture goes down
 NEAR, FAR = ramp((0, '325'), (120, '637'), (160, '647'), (211, '537')), ramp((0, 'ffa'), (74, 'ffa'), (105, 'fd8'), (136, 'fa7'), (137, '436'), (175, '547'), (211, '436'))
 TREE = ramp((0, '213'), (110, '325'), (185, '325'), (211, '213'))
-def back2(b):
-    img = np.zeros((H, b.shape[1], 3), np.uint8); reg = np.full(b.shape, -1); y, x = np.mgrid[:H, :b.shape[1]]
+def regs2(b):
+    """Which of the three copper registers each pixel uses, or -1 for sky."""
+    reg = np.full(b.shape, -1); y, x = np.mgrid[:H, :b.shape[1]]
     for names, r in ((('sky2',), 0), (('far', 'fire2', 'skin2'), 1), (('hide1', 'hide0'), 2)):
         for n in names: reg[b == I[n]] = r
     chk = BAY[y % 2, x % 2]
     reg[(b == I['skin2']) & (chk < 1)] = 0                               # shaded side of the moon
     hill = (b == I['sky2']) & (y > 150); reg[hill & (chk < np.clip((y-150)//14, 0, 2))] = 1   # near hills fade into the far ones
     reg[(b == I['hide1']) & (y > 186) & (chk < 1)] = 1                   # lit tops of the bushes
+    return reg
+def back2(b):
+    img = np.zeros((H, b.shape[1], 3), np.uint8); reg = regs2(b); y = np.mgrid[:H, :b.shape[1]][0]
     for r, c in enumerate((NEAR, FAR, TREE)): m = reg == r; img[m] = c[y[m]]
     return reg >= 0, img
 def back3(b):

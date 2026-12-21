@@ -1,0 +1,17 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "amiga",
+            "request": "launch",
+            "name": "Prototype step 1",
+            "config": "A500",
+            "program": "${workspaceFolder}/prototype/step1/build/a",
+            "kickstart": "${config:amiga.rom-paths.A500}",
+            "chipmem": "512k",
+            "slowmem": "512k",
+            "ntsc": true,
+            "emuargs": ["--uae_ntsc=true"]
+        }
+    ]
+}

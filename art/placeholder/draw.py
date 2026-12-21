@@ -207,13 +207,21 @@ BRO=[('idle',dict(weapon='torch',wave=-8,arm=((-8,10),(48,112)))),
  ('ward off',dict(thigh=(30,-32),flex=(34,8),torso=-10,arm=((-30,10),(88,104)),weapon='torch',wave=-14)),
 ]
 
-def beast(pose='prowl'):
-    """A gaunt, bear-like thing with goat horns. No tail, and every pose fits a small rectangle."""
+def beast(pose='prowl', walk=None):
+    """A gaunt, bear-like thing with goat horns. No tail, and every pose fits a small rectangle.
+    walk: 0 to 1, how far through a walking step to draw it."""
     f=Fig(112,80,46,74)
     P={'prowl':dict(head=(26,-35),jaw=9,fa=((24,-20),(21,-4)),na=((5,-20),(12,-4)),sh=(9,-38)),
        'swipe':dict(head=(25,-42),jaw=28,fa=((19,-21),(15,-4)),na=((20,-25),(36,-27)),sh=(7,-39)),
        'recoil':dict(head=(16,-43),jaw=22,fa=((20,-25),(32,-35)),na=((6,-21),(1,-4)),sh=(1,-38))}[pose]
-    sh=P['sh']; hip=(-20,-31); hd=P['head']
+    hip=(-20,-31); step=lambda ph:(0,0)
+    if walk is not None:  # each foot swings and lifts in turn
+        step=lambda ph:(5*math.cos(2*math.pi*(walk+ph)),-5*max(0,math.sin(2*math.pi*(walk+ph))))
+        bob=(0,-1.2*abs(math.sin(2*math.pi*walk)))
+        for k,ph in(('fa',.75),('na',.25)):
+            e,h=P[k]; q=step(ph); P[k]=(add(e,(q[0]*.4,q[1]*.5)),add(h,q))
+        P['sh'],P['head'],hip=add(P['sh'],bob),add(P['head'],bob),add(hip,bob)
+    sh=P['sh']; hd=P['head']
     def claws(p,c,up):
         for o in(-2.4,0,2.4):
             q=add(p,(o+1.2,1)); f.part([('poly',[add(q,(-.9,-1)),add(q,(.9,-1)),add(q,(3.8,2.6) if not up else (5.2,1.4))])],c,1,edge=False)
@@ -221,8 +229,8 @@ def beast(pose='prowl'):
         e,h=a; f.part([('cap',sh,e,7.4*k,4.2*k),('cap',e,h,4.0*k,2.9*k),('cap',add(h,(-1,.8)),add(h,(3,1.4)),3.1*k,2.4*k)],ramp,2.4)
         f.part([('poly',[add(e,(-3.4,-3)),add(e,(-2.6,2.6)),add(e,(-6.4,1.6))])],ramp[:2],1.2)  # ragged elbow
         claws(add(h,(4,1.2)),BONE if ramp is HIDE else R('bone0'),up)
-    def leg(o,ramp,k):
-        kn=(hip[0]+9+o,-19); a=(hip[0]-2+o,-10); t=(hip[0]+1+o,-3.4)
+    def leg(o,ramp,k,ph):
+        q=step(ph); kn=(hip[0]+9+o+q[0]*.5,-19+q[1]*.5); a=(hip[0]-2+o+q[0]*.9,-10+q[1]*.9); t=(hip[0]+1+o+q[0],-3.4+q[1])
         f.part([('cap',(hip[0]+o*.4,hip[1]),kn,7.2*k,4.4*k),('cap',kn,a,4.4*k,2.8*k),('cap',a,t,2.8*k,2.6*k),('cap',t,add(t,(6,.9)),2.7*k,2.1*k)],ramp,2.6)
         claws(add(t,(6.4,.6)),BONE if ramp is HIDE else R('bone0'),False)
     def horn(o,ramp,k=1):  # goat horn: up, then sweeping back over the neck
@@ -230,7 +238,7 @@ def beast(pose='prowl'):
         f.part([('cap',a,b,2.5-.5*i,2.0-.5*i if i<3 else .3) for i,(a,b) in enumerate(zip(pts,pts[1:]))],ramp,1.5)
         for q in pts[1:4]: f.px(q[0],q[1]+.5,ramp[0])  # ridges
         return pts
-    leg(12,FARHIDE,.9); horn(5,R('wood0','bone0'),.92); arm(P['fa'],FARHIDE,.9,pose=='recoil')
+    leg(12,FARHIDE,.9,.5); horn(5,R('wood0','bone0'),.92); arm(P['fa'],FARHIDE,.9,pose=='recoil')
     for i,b in enumerate([add(sh,(-21,-4)),add(sh,(-16,-8)),add(sh,(-10,-11)),add(sh,(-4,-12.5)),add(sh,(2,-11.5))]):
         f.part([('poly',[add(b,(-3,3)),add(b,(3,3)),add(b,(-6,-3.5-i*.5))])],R('ink','hide0','hide1'),1.4)
     f.part([('cap',(hip[0]+1,hip[1]-1),(-7,-34),7.6,8.4),('cap',(-7,-34),sh,8.6,12)],HIDE,4,bias=.03)
@@ -238,7 +246,7 @@ def beast(pose='prowl'):
         x=-13+i*4.4; f.part([('cap',(x,-36),(x+2.4,-28.5+i*.2),.5,.8)],R('hide1'),edge=False)
     for i in range(5):  # ragged belly
         b=(-13+i*4.4,-27+i*.4); f.part([('poly',[add(b,(-2,-2)),add(b,(2,-2)),add(b,(-2,4))])],R('hide0','hide1'),1.2,edge=False)
-    leg(0,HIDE,1)
+    leg(0,HIDE,1,0)
     f.part([('cap',add(sh,(3,-2)),add(hd,(-3,1)),9,5.6)],HIDE,3,bias=.02)
     j=math.radians(P['jaw']); jr=lambda x,y:add(hd,(x*math.cos(j)-y*math.sin(j),x*math.sin(j)+y*math.cos(j)))
     f.part([('poly',[jr(-3,2),jr(6,3.4),jr(15,2.8),jr(14,5),jr(4,6.6),jr(-4,4.6)])],HIDE,1.8)

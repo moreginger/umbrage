@@ -2,7 +2,7 @@
 
 How the game uses the machine, and why. Items marked *(Proposed)* are suggestions, not yet agreed.
 
-**All costs here are paper estimates** unless they are listed under [What has been checked](#what-has-been-checked). Prototype step 1 exists to replace them with measurements.
+**Costs marked as measured come from [prototype step 1](#results),** run in an emulator, not on a real machine. The rest are paper estimates.
 
 A **memory slot** is one turn at the memory. The display, blitter and processor all share them, so slots are the common currency for speed.
 
@@ -14,7 +14,7 @@ A **memory slot** is one turn at the memory. The display, blitter and processor 
 | Display | Dual playfield: 7-colour front layer, 3-colour back layer, sky and back colours changed by the copper |
 | Figures | Heroine and torch flame are sprites. Beast, brother, arrow and stones are blitted |
 | Scrolling | Mostly one direction per stage, with a small drift the other way |
-| To try | Flipping figures while playing, and drawing on a single screen |
+| Tried in step 1 | Flipping figures while playing (fits for the beast and brother, not the heroine as well), and drawing on a single screen (not needed so far) |
 | Sound | Three channels for music, one for effects and an echo |
 | Tools | C with 68000 assembly, amiga-debug for VS Code, tested on an emulator for now |
 
@@ -45,11 +45,17 @@ The chosen look is the lower picture, E. See it [scrolling](../art/placeholder/d
 | Object | Drawn by | Notes |
 |---|---|---|
 | Heroine | Sprites 0 to 5, joined in three pairs | Every pose fits in 48 pixels wide, hair and weapon included. Any height |
-| Torch flame | Sprite 6 | Placed over the brother's torch |
+| Torch flame | Sprite 6, fed by the copper *(Proposed)* | One spare sprite is left (see below) |
 | Beast, brother | Blitter, front layer | |
 | Arrow, stones | Blitter, front layer | Small |
 
-- Sprite 7 is lost while scrolling sideways.
+- **Sprites 6 and 7 need help from the copper.** While the picture scrolls sideways, the chipset can't load sprite 7, or half of sprite 6 ([a fault in the original chipset](https://eab.abime.net/showthread.php?t=89276)). The sprites still work, so the copper can write their picture data on every line instead.
+- **Measured in the emulator:** both show correctly while scrolling, in the forest and the tower. The one flaw is sprite 7 in the leftmost 5 pixels of the screen, where a single line can be wrong. It is probably the line where the picture wraps round in memory.
+- **Sprite 6 costs nothing extra as the flame:** it takes the same time as blitting the flame, plus 4 KB of chip RAM for longer copper lists. It also gives back the front-layer colour the blitted flame uses.
+- **Either could be used several times down the screen,** with the copper moving it between uses (not tried). Sprite 6 is kept open for something other than the flame.
+- **Sprite 7 on top** would cost about 1.5% of an update on average, 2 to 3% at worst, and another 4 KB.
+- **Limits:** each is 16 pixels wide, and shares its 3 colours with the last 3 of the heroine's 15. Joining the two for 15 colours should work, but wasn't tried.
+- The prototype normally blits the flame. `make -B FEED=2` builds it with the sprite.
 - **The heroine is always in front** of the beast and brother.
 - **Changes the art needs:** her slide (52 pixels) and strike (53) must fit in 48, and she must use 15 colours instead of 16.
 - **Her hair is drawn into her frames,** not made of separate moving shapes.
@@ -72,21 +78,23 @@ The chosen look is the lower picture, E. See it [scrolling](../art/placeholder/d
 
 Masks are not stored. Colour 0 is transparent, so combining a frame's three bitplanes gives its mask, and the blitter does that once per new pose.
 
-### Flipping while playing (to try)
+### Flipping while playing
 
-Figures are stored facing one way and flipped when needed. The machine has no hardware flip, so this costs time:
+The machine has no hardware flip, so facing the other way costs either memory or time. **Measured:** flipping all three figures while playing is too slow, but flipping only the beast and brother fits.
 
-| New flipped pose | Share of the worst-case time left |
-|---|---|
-| Heroine, in one update | 22% |
-| Beast, over two updates | 20% of each |
-| Brother, over two updates | 9% of each |
-
-- The beast and brother commit to a move one update early, so the flip is ready in time.
+- **The heroine** is stored facing both ways, in the expansion. She answers to the player, so her poses can't be known early.
+- **The beast and brother** are flipped while playing. They commit to a pose one update early, and each flip is spread over two updates.
+- **Their art is stored half flipped.** A flip takes the blitter four passes. Two are done in advance, so facing left needs only the other two, and facing right undoes the first two. Both directions cost the same, which halves the worst case.
+- **What it saves:** about 84 KB of the expansion (the beast's 65 KB and the brother's 19 KB).
+- **If time runs short,** give the beast and brother a new pose every three updates (10 a second instead of 15). That lowers the average by 4 points, but the worst update hardly at all.
+- **If that isn't enough,** store both directions of everything in the expansion and copy frames across. This costs about 130 KB of the expansion.
 - *(Proposed)* When something can't be planned, such as the beast being hit, the old pose holds for one more update.
-- *(Proposed)* The beast and brother never flip in the same update.
-- Time can be borrowed from the AI while a flip is running.
-- **If it's too slow:** store both directions in the expansion and copy frames across. This costs about 130 KB of the expansion, and the stored artwork on disk stays the same.
+
+**Tried and dropped:**
+
+- **A 128 KB lookup table** that flips 16 pixels at a time. The beast's worst update took 15.0%, against 9.3% for half-flipped art, and the table is bigger than the memory saved.
+- **Cutting figures into strips** to skip empty space. It would skip about 13% of the beast and 8% of the brother (calculated, not built).
+- **Letting the processor work while the blitter flips.** No gain with the AI stand-in, which reads memory all the time. Real AI code that calculates more might gain a little.
 
 ## Scrolling
 
@@ -106,7 +114,11 @@ Figures are stored facing one way and flipped when needed. The machine has no ha
 
 Every line has the same layout: wait, sky colour, then three back colours. The waits and the sky never change. When the back layer moves up or down, the blitter copies its colours from a table covering the full height of the background. Two lists are used in turn, so the copper never reads a half-changed one.
 
-## Drawing on one screen (to try)
+## Drawing on one screen (tried: not needed so far)
+
+**Measured:** one screen with a master copy works in the forest, with little to spare, but flickers in the tower. One screen alone flickers in both. *(Proposed)* Use the safe version, and keep this in reserve in case memory runs out. See the [results](#results).
+
+The estimates below are from before the test.
 
 The front layer has one copy instead of three. The picture is shown twice per update, and the figures are erased and redrawn after the display has passed them the second time, before it returns.
 
@@ -169,10 +181,10 @@ Only the processor can reach it, so it works as a store. Data is copied to chip 
 | Contents | KB |
 |---|---|
 | Program and working data | 70 |
-| Heroine, facing one way | 45 |
+| Heroine, facing both ways | 90 |
 | Section maps, tables and music score | 30 |
 | Brother, facing one way | 19 |
-| **Total** | **164, leaving 348** |
+| **Total** | **209, leaving 303** |
 
 *(Proposed)* Uses for the space left: more scenery tiles, long sounds fed in piece by piece, cutscene pictures, and part of the next stage loaded early.
 
@@ -206,14 +218,63 @@ Only the processor can reach it, so it works as a store. Data is copied to chip 
 | Engine | Our own. *(Proposed)* [ACE](https://github.com/AmigaPorts/ACE) is a useful reference |
 | Testing | Emulator for now. A real Amiga 500 may be possible later |
 
-- **The extension can run NTSC programs, but its profiler assumes PAL:** 313 lines and 50 refreshes a second. The cost of single jobs should still be right, but shares of a frame won't be. This is the first thing to test.
+- **The extension's profiler works for NTSC,** although its display is laid out for PAL's 313 lines. On Linux its NTSC setting does nothing by itself: the emulator also needs `uae_ntsc = true` ([how](../prototype/step1/README.md#ntsc-in-the-emulator)).
 - **Timing bars:** the program also changes the border colour while each job runs. This shows its cost in any emulator and on a real machine.
 - The emulator needs a Kickstart 1.3 ROM.
 - **Emulator only is a risk for the single screen,** which depends on exact timing. Check it on a real machine before relying on it for release.
 
 ## Prototype step 1
 
-Three figures moving and overlapping over a scrolling, layered background. This defines step 1 of the [prototype plan](7-prototype.md). The contents and pass marks are *(Proposed)*.
+Three figures moving and overlapping over a scrolling, layered background. This defines step 1 of the [prototype plan](7-prototype.md).
+
+**Built and measured in an emulator on 2026-12-21:** [program and instructions](../prototype/step1/README.md).
+
+### Results
+
+**It fits, using the safe version** (two screens and a master copy) with the heroine stored facing both ways and the beast and brother [flipped while playing](#flipping-while-playing).
+
+| Part | Question | Answer |
+|---|---|---|
+| 1a | Do the profiler and the program's own timing agree? | Yes, to within 0.4% for every job |
+| 1b | Does the design fit? | Yes. No late updates in the five-minute worst case. No flicker or tearing in the 78 updates compared picture by picture, forest and tower |
+| 1c | Can we afford flipping while playing? | For the beast and brother, yes, from half-flipped art. For all three, no: 435 late updates with the blitter and 766 with the processor |
+| 1d | Is one screen free of flicker? | With a master copy, yes in the forest and no in the tower. Alone, no |
+| 1e | Will the tower work? | Yes. No late updates in the five-minute worst case |
+
+| Version (five-minute worst case) | Average update | Worst update | Late, of 8,992 | Chip RAM left |
+|---|---|---|---|---|
+| **Forest, recommended** | 79.1% | 91.8% | 0 | 89 KB |
+| **Tower, recommended** | 81.9% | 96.9% | 0 | 89 KB |
+| Forest, recommended with 10 poses a second | 75.1% | 90.3% | 0 | 89 KB |
+| Tower, recommended with 10 poses a second | 77.9% | 96.7% | 0 | 89 KB |
+| Forest, beast and brother flipped from normal art | 79.4% | 99.1% | 2 | 89 KB |
+| Tower, beast and brother flipped from normal art | 81.8% | 101.7% | 206 | 89 KB |
+| Forest, everything stored in the expansion | 72.9% | 85.2% | 0 | 89 KB |
+| Tower, everything stored in the expansion | 75.1% | 90.1% | 0 | 89 KB |
+| Forest, the beast's two directions in chip RAM | 71.1% | 82.4% | 0 | 28 KB |
+| Forest, all flipped by the blitter | 81.2% | 108.3% | 435 | 89 KB |
+| Forest, all flipped by the processor | 82.7% | 113.3% | 766 | 89 KB |
+| Forest, everything stored, one screen and a master copy | 76.1% | 87.9% | 0 | 122 KB |
+
+- **Chip RAM left** is after setting aside 160 KB for sound, 36 beast frames, 256 tiles and 10 KB for other uses.
+- **Little time is left at the worst moment in the tower.** The AI stand-in uses 40,000 cycles. From these figures, it could grow by about 6,000 in the tower and 16,000 in the forest before anything ran late, or by about 19,000 in the tower with everything stored. At 64,000 cycles, a short run of the recommended version was late in 53 of 386 updates in the forest and 100 of 386 in the tower.
+- **The last four rows** come from a slightly earlier build. Forest with everything stored in the expansion was run on both, and differed by less than half a point.
+- **Not covered:** the tower's back layer only drifts, so a taller one that scrolls further still has to be added. The background's 240-pixel repeat sometimes shows two moons.
+- **One screen in the tower** fails when a new row of tiles arrives, because drawing has to wait for the bottom of the picture. A layer 16 lines taller might cure it. Not tried.
+
+Where the time goes, in the recommended version. The estimate was a share of the free memory slots, and the measurement is a share of the whole update's time, so they compare only roughly.
+
+| Job | Estimated | Average | Worst, forest | Worst, tower |
+|---|---|---|---|---|
+| AI stand-in | – | 20.4% | 20.5% | 20.5% |
+| Logic | – | 1.3% | 1.5% | 1.4% |
+| Heroine pose | – | 2.5% | 6.1% | 6.1% |
+| Beast pose, with flip | – | 8.1% | 9.6% | 10.2% |
+| Brother pose, with flip | – | 5.2% | 8.1% | 7.9% |
+| New scenery | 8% | 7.0% | 15.5% | 16.6% |
+| Erase figures | with drawing | 8.4% | 10.9% | 11.1% |
+| Draw figures | 22%, with erasing | 21.9% | 24.4% | 26.9% |
+| Copper list | 12%, with colours | 3.9% | 5.9% | 6.0% |
 
 ### What it contains
 
@@ -231,7 +292,7 @@ Three figures moving and overlapping over a scrolling, layered background. This 
 | Part | What | Question it answers |
 |---|---|---|
 | 1a | A nearly empty NTSC program, with timing bars | Does the profiler work for NTSC, and do the two methods agree? |
-| 1b | The full scene in the safe version: three copies, both directions stored | Does the design fit at all? |
+| 1b | The full scene in the safe version: three copies, both directions of every figure stored | Does the design fit at all? |
 | 1c | Flipping while playing | Can we afford it? |
 | 1d | One screen plus a master copy, then one screen alone | Does it stay free of flicker? |
 | 1e | The same scene scrolling up and down | Will the tower work? |
@@ -248,7 +309,7 @@ Attacks, hits, real AI, linked sections, disk loading, music and final art.
 - The heroine in 15 colours, in poses no wider than 48 pixels.
 - The forest split into 16×16 tiles, in the new colours.
 
-### Passes when
+### Passes when (all met, in the emulator)
 
 - The worst-case script runs for five minutes in the emulator with no late updates and the AI stand-in running.
 - No flicker or tearing is visible.
@@ -266,7 +327,9 @@ Attacks, hits, real AI, linked sections, disk loading, music and final art.
 | Scrolling sideways disables sprite 7 | [Hardware manual](https://discmaster.textfiles.com/file/18/Amiga%20Developer%20CD%20v2.1.iso/Reference/HTML/Hardware_Manual_guide/node0089.html?html=true) |
 | The expansion shares the display's memory time | [vAmiga documentation](https://dirkwhoffmann.github.io/vAmiga/docs/References/Configuration/Memory.html) |
 | The mask and flip methods give the right pixels | Tested on the beast's three poses, on a PC. Speed not tested |
-| The profiler's PAL numbers | Read in the extension's source. Not run |
+| The profiler on NTSC | Run. It gives the right numbers once the emulator itself is in NTSC mode |
+| The extension's NTSC setting on Linux | Run. It has no effect: the emulator needs `uae_ntsc = true` as well |
+| Sprite 6 is damaged by sideways scrolling | Seen in the emulator, and described by [WinUAE's author](https://eab.abime.net/showthread.php?t=89276). Not tried on a real machine |
 
 ## Still open
 

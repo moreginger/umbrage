@@ -1,6 +1,6 @@
 # Umbrage of the Beast
 
-A side-scrolling battle against a single monster, for the Amiga 500 (OCS chipset, 1 MB). Currently in the **planning stage**: no code yet.
+A side-scrolling battle against a single monster, for the Amiga 500 (OCS chipset, 1 MB). Currently being **planned and prototyped**. The first [test program](prototype/step1/README.md) shows that the three figures and the scrolling fit the machine.
 
 ## Spec
 

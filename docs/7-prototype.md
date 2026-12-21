@@ -4,6 +4,8 @@ What to test, in what order, and what to do if a test fails. Riskiest first: eac
 
 The technology is chosen in [Technical](8-technical.md), which also [defines step 1 in detail](8-technical.md#prototype-step-1).
 
+**Step 1 passed in an emulator on 2026-12-21** ([results](8-technical.md#results)). Step 2 is next.
+
 Pass marks are *(Proposed)*.
 
 ## Main steps
@@ -47,8 +49,8 @@ A mock-up, not a running game. It is drawn at 320×256 with 32 colours, before t
 | First version (swipe) | 115×84 | 3,780 words |
 | Current version (recoil) | 71×65 | 1,950 words |
 
-- The current [frame budget](8-technical.md#frame-budget) is on paper only, so step 1 is still the real test.
+- The [frame budget](8-technical.md#frame-budget) was a paper estimate. Step 1 has now [measured it](8-technical.md#results).
 - There is also an [animated run](../art/placeholder/run-x4.gif) and an enlarged view of the [people](../art/placeholder/people-x3.png) and the [beast](../art/placeholder/beast-x3.png).
-- Still to draw: crouch and crawl, hauling up, the other aiming directions, hit reactions, the beast's movement and its other three conditions, the brother's wounded versions.
+- Still to draw: crouch and crawl, hauling up, the other aiming directions, hit reactions, the beast's leap and its other three conditions, the brother's wounded versions.
 - **Noticed:** the beast's purple hide sinks into a purple background. The final palette should keep its colours away from the scenery's.
 - `art/placeholder/draw.py` draws all of it. It is a planning aid, not game code, and doesn't commit the project to any technology.
