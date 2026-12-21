@@ -74,6 +74,8 @@
 | 2026-12-20 | The test piece sets the mood for the game's music | The user listened and agreed it feels right |
 | 2026-12-20 | One main tune runs through all four stages and the endings, changing with the story | The game is one long fight, and small changes to a known tune can say a lot without words |
 | 2026-12-21 | The heroine is stored facing both ways. The beast and brother are flipped while playing, from art stored half flipped. Replaces the 2026-12-20 plan to flip all three | Flipping all three was too slow. This had no late updates in the five-minute worst case, and saves about 84 KB of the expansion |
+| 2026-12-21 | The joystick is read near the end of each update, and the heroine placed at once. The camera and the others see where she went one update later | Cuts the wait before the picture from 33 ms to about 7 ms. She is all sprites, so moving her late costs nothing |
+| 2026-12-21 | Draw on one screen with no master copy, and speed up its drawing. Two screens with no master copy was tried and turned down | One screen saves 57 KB of chip RAM and two save only 25. Two also ran late in the tower |
 
 ## Open
 
@@ -84,6 +86,5 @@ In the order worth answering. Proposed answers are in the linked documents.
 | Which tools generate the art and music, and who cleans up the results? | Final art | [Presentation](5-presentation.md#making-the-art-and-music) |
 | Is the village burning, smouldering or deserted? (Needs a prototype) | Stage 2 art | [World](4-world.md#the-state-of-the-village) |
 | What are the characters called? | Story | [World](4-world.md#characters) |
-| Keep the safe version, with two screens and a master copy? *(Proposed: yes, it fits)* | Drawing code | [Technical](8-technical.md#results) |
 | What is sprite 6 for, now that the copper can feed it: the torch flame, or something else, perhaps repeated down the screen? *(Proposed: the flame, which frees a front-layer colour)* | Front layer's colours | [Technical](8-technical.md#figures) |
 | Is a hard drive install wanted, and should it run on PAL machines? | Release | [Technical](8-technical.md#still-open) |

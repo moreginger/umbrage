@@ -13,7 +13,7 @@ Start `umbrage-step1.adf` on an NTSC Amiga 500 with 512 KB of chip RAM, the 512 
 | F1 | Worst-case script, or walk with a joystick in port 2 (up jumps) |
 | F2 | Timing bars: the sky turns the colour of the job being done |
 | F3 | How figures face left (below) |
-| F4 | Two screens and a master copy, one screen and a master copy, or one screen alone |
+| F4 | How many screens (below) |
 | F5 | Forest, or tower |
 | F6 | A new pose for the beast and brother every two, three or four updates (15, 10 or 7.5 a second) |
 | Esc | Results page |
@@ -32,7 +32,17 @@ F3 goes through six versions, in this order:
 
 A flip takes the blitter four passes. Art stored **half flipped** has already had two of them, so facing left needs only the other two. Facing right undoes the first two, so both directions cost the same.
 
-The colours of the timing bars: blue AI stand-in, grey logic, magenta heroine, purple beast, green brother, cyan scenery, orange erasing, red drawing, yellow copper list, black waiting.
+F4 goes through five versions, in this order:
+
+| Version | How it avoids flicker |
+|---|---|
+| One screen, drawn from a list (starts here) | Works out all the drawing first, then does each piece as soon as the beam has passed it |
+| Two screens, no master copy | Draws on the hidden screen. Each screen puts back what was behind its own figures |
+| Two screens and a master copy | Draws on the hidden screen. The safest, and uses the most memory |
+| One screen and a master copy | Draws in one burst after the beam has passed. Flickers in the tower |
+| One screen alone | The same, putting back what was behind each figure. Flickers in both scenes |
+
+The colours of the timing bars: blue AI stand-in, grey logic, magenta heroine, purple beast, green brother, cyan scenery, orange erasing (or working out the list), red drawing, yellow copper list, black waiting.
 
 ## Build it
 
@@ -41,7 +51,7 @@ The colours of the timing bars: blue AI stand-in, grey logic, magenta heroine, p
 | File | Contents |
 |---|---|
 | `src/main.c` | The program |
-| `src/fast.s` | Mirroring, copying and the AI stand-in, in assembly |
+| `src/fast.s` | Mirroring, copying, building the drawing list, starting its blits and the AI stand-in, in assembly |
 | `src/support` | Start-up support from the amiga-debug extension (GPL 3) |
 | `tools/convert.py` | Turns the placeholder art into Amiga data |
 

@@ -114,26 +114,43 @@ The machine has no hardware flip, so facing the other way costs either memory or
 
 Every line has the same layout: wait, sky colour, then three back colours. The waits and the sky never change. When the back layer moves up or down, the blitter copies its colours from a table covering the full height of the background. Two lists are used in turn, so the copper never reads a half-changed one.
 
-## Drawing on one screen (tried: not needed so far)
+## Drawing on one screen
 
-**Measured:** one screen with a master copy works in the forest, with little to spare, but flickers in the tower. One screen alone flickers in both. *(Proposed)* Use the safe version, and keep this in reserve in case memory runs out. See the [results](#results).
+**It works, with no master copy.** The front layer has one copy instead of three, which saves 57 KB of chip RAM. Nothing was late or flickered in the five-minute worst case, forest or tower. See the [results](#results).
 
-The estimates below are from before the test.
+1. **Prepare:** decisions, flips and masks, new scenery just out of sight, and the next copper list.
+2. **Work out the drawing.** Every blit goes on a list, with the line the beam must have passed before it can start.
+3. **Draw** each thing as soon as the beam has passed it. The AI runs in the gaps.
+4. **Read the stick and place the heroine** late, between drawing the small things and the big ones. See [control delay](#control-delay).
 
-The front layer has one copy instead of three. The picture is shown twice per update, and the figures are erased and redrawn after the display has passed them the second time, before it returns.
+- **A taller layer:** 272 lines instead of 256, so a new row of tiles is always drawn out of sight and nothing waits for it.
+- **Never missing:** the beast is drawn together with the scenery behind it, box over box. Only the parts of its old box that stick out are erased. The brother is drawn the same way, except where the two overlap. Then he is erased and drawn over the beast.
+- **Clean scenery** comes from a small patch of memory behind each of the two, which slides along with them. The arrow, stones and flame keep a copy of what was behind them.
+- **The cost:** about 3 to 4 points more of an update than the safe version, mostly for working out the list. Common cases are handled in assembly, and anything unusual, such as a figure cut off at the edge, goes through the C code.
+- **The AI must be able to pause.** In the prototype, the stand-in stops itself at the right line. The game would use a copper interrupt, and nothing it interrupts may use the blitter. *(Not built yet)* In a trial, each interrupt cost about 0.27% of an update (640 cycles). An update might need four to eight, so 1 to 2%. The stand-in's own way of stopping costs about 1.5%, so the change should roughly pay for itself.
+- **The risk:** running far too late shows as flicker or tearing, where two screens would only show the old picture for longer.
+- **Safe version:** two screens plus a master copy stays in the program for comparison.
+- **Erasing straight from the tiles was tried,** with no patches and a tight assembly loop. In short runs the tower took the same time (92%), but the forest rose from 87% to 94%. Of 1,918 updates, 5 ran late and 4 had something drawn too late for the beam, against none with patches.
+- **Why the patches win:** a masked draw has to read the background anyway. Reading it from a clean patch erases most of the old figure for free.
+- **The limit is setting blits up, not blitter speed.** The drawing list uses about 8,000 memory slots per update, out of roughly 70,000 free (an estimate).
 
-1. **Prepare:** controls, decisions, flips and masks, new scenery just off screen, and the next copper list.
-2. **Draw:** erase and redraw all the blitted figures in one quick burst.
+## Control delay
 
-- **What it saves:** about 66 KB of chip RAM.
-- **Estimated fit:** the burst needs about 65% of the safe time with the figures near the ground, and 82% with the beast leaping above the brother. Gaps between blits aren't included.
-- **The risk:** running late shows as flicker or tearing, where two screens would only show the old picture for longer.
-- **Middle step:** one screen plus a clean master copy for erasing. It saves 33 KB and needs about 58% of the safe time.
-- **Safe version:** two screens plus the master copy. The program is built in the same two phases, so it can use any of the three.
+The joystick is read near the end of each update, not the start. The heroine is all sprites, so placing her takes only a few words of the copper list and can wait until just before the picture is shown.
+
+| From reading the stick to the start of the picture | Average |
+|---|---|
+| Read at the start of the update | 33 ms |
+| Read late, one screen | 7 ms |
+| Read late, two screens, no master copy | 5 to 6 ms, varying from 1 to 13 |
+| Read late, two screens and a master copy | 8 ms, varying from 3 to 15 |
+
+- **A press also waits for the next read,** up to 33 ms, or 17 ms on average.
+- **The camera and the other figures see where she went one update later.** Hits will have to allow for that.
 
 ## Frame budget
 
-Worst case for one update, using the safe version with three copies. About 53,900 slots are free after the picture, sprites, sound and other fixed jobs.
+Estimated before the prototype. Worst case for one update, using the safe version with three copies. About 53,900 slots are free after the picture, sprites, sound and other fixed jobs.
 
 | Job | Slots | Share |
 |---|---|---|
@@ -171,7 +188,7 @@ The display, blitter and sound can only use this.
 | Other, including disk loading | 10 |
 | **Total** | **424, leaving 88** |
 
-- With one copy of the front layer, about 154 KB is left.
+- With one copy of the front layer, about 145 KB is left (57 KB more, measured).
 - The tower's larger layers need about 15 KB more.
 
 ### Expansion (512 KB)
@@ -231,22 +248,24 @@ Three figures moving and overlapping over a scrolling, layered background. This 
 
 ### Results
 
-**It fits, using the safe version** (two screens and a master copy) with the heroine stored facing both ways and the beast and brother [flipped while playing](#flipping-while-playing).
+**It fits, on [one screen](#drawing-on-one-screen),** with the heroine stored facing both ways and the beast and brother [flipped while playing](#flipping-while-playing).
 
 | Part | Question | Answer |
 |---|---|---|
 | 1a | Do the profiler and the program's own timing agree? | Yes, to within 0.4% for every job |
 | 1b | Does the design fit? | Yes. No late updates in the five-minute worst case. No flicker or tearing in the 78 updates compared picture by picture, forest and tower |
 | 1c | Can we afford flipping while playing? | For the beast and brother, yes, from half-flipped art. For all three, no: 435 late updates with the blitter and 766 with the processor |
-| 1d | Is one screen free of flicker? | With a master copy, yes in the forest and no in the tower. Alone, no |
+| 1d | Is one screen free of flicker? | Yes, alone, when the drawing is worked out ahead. No flicker in the 234 updates compared picture by picture. Simpler ways flickered |
 | 1e | Will the tower work? | Yes. No late updates in the five-minute worst case |
 
 | Version (five-minute worst case) | Average update | Worst update | Late, of 8,992 | Chip RAM left |
 |---|---|---|---|---|
-| **Forest, recommended** | 79.1% | 91.8% | 0 | 89 KB |
-| **Tower, recommended** | 81.9% | 96.9% | 0 | 89 KB |
-| Forest, recommended with 10 poses a second | 75.1% | 90.3% | 0 | 89 KB |
-| Tower, recommended with 10 poses a second | 77.9% | 96.7% | 0 | 89 KB |
+| **Forest, one screen, recommended** | 86.1% | 106.1% | 0 | 146 KB |
+| **Tower, one screen, recommended** | 91.8% | 108.9% | 0 | 146 KB |
+| Forest, safe version | 77.8% | 90.8% | 0 | 89 KB |
+| Tower, safe version | 80.5% | 95.4% | 0 | 89 KB |
+| Forest, safe version with 10 poses a second | 75.1% | 90.3% | 0 | 89 KB |
+| Tower, safe version with 10 poses a second | 77.9% | 96.7% | 0 | 89 KB |
 | Forest, beast and brother flipped from normal art | 79.4% | 99.1% | 2 | 89 KB |
 | Tower, beast and brother flipped from normal art | 81.8% | 101.7% | 206 | 89 KB |
 | Forest, everything stored in the expansion | 72.9% | 85.2% | 0 | 89 KB |
@@ -257,12 +276,35 @@ Three figures moving and overlapping over a scrolling, layered background. This 
 | Forest, everything stored, one screen and a master copy | 76.1% | 87.9% | 0 | 122 KB |
 
 - **Chip RAM left** is after setting aside 160 KB for sound, 36 beast frames, 256 tiles and 10 KB for other uses.
-- **Little time is left at the worst moment in the tower.** The AI stand-in uses 40,000 cycles. From these figures, it could grow by about 6,000 in the tower and 16,000 in the forest before anything ran late, or by about 19,000 in the tower with everything stored. At 64,000 cycles, a short run of the recommended version was late in 53 of 386 updates in the forest and 100 of 386 in the tower.
-- **The last four rows** come from a slightly earlier build. Forest with everything stored in the expansion was run on both, and differed by less than half a point.
-- **Not covered:** the tower's back layer only drifts, so a taller one that scrolls further still has to be added. The background's 240-pixel repeat sometimes shows two moons.
-- **One screen in the tower** fails when a new row of tiles arrives, because drawing has to wait for the bottom of the picture. A layer 16 lines taller might cure it. Not tried.
+**One screen, after its list building was moved to assembly** (short runs from four parts of the test):
 
-Where the time goes, in the recommended version. The estimate was a share of the free memory slots, and the measurement is a share of the whole update's time, so they compare only roughly.
+| | Average update | Worst update | Late | Building the list |
+|---|---|---|---|---|
+| Forest | 80% (was 87%) | about 100% (was 106%) | 0 of 2,105 | 13% (was 19%) |
+| Tower | 84% (was 92%) | 103% (was 109%) | 0 of 2,105 | 13% (was 19%) |
+
+- **Pictures:** identical to the safe version at every point compared, with no flicker in the 78 updates checked picture by picture.
+- **Room for more AI:** 20,000 more cycles in the forest and 16,000 more in the tower still ran with nothing late, in 573 updates each. More than that was not tried.
+- **What made it slow:** the picture's own memory use roughly halves the processor's speed while the screen is drawn, so the fix was fewer instructions and fewer memory accesses, not faster drawing.
+
+- **One screen can go over 100% without being late.** The drawing can finish a little after the update ends, as long as it stays ahead of the beam. It was always at least 80 lines ahead. The next update then makes up the time.
+- **The safe version leaves a little more in the tower.** The AI stand-in uses 40,000 cycles. From these figures, it could grow by about 6,000 in the tower and 16,000 in the forest before anything ran late, or by about 19,000 in the tower with everything stored. At 64,000 cycles, a short run of the recommended version was late in 53 of 386 updates in the forest and 100 of 386 in the tower.
+- **The five-minute runs** were made before the list building was sped up. The first four rows come from the last build before that. The last four come from the earliest. Forest with everything stored in the expansion was run on both, and differed by less than half a point.
+- **Not covered:** the tower's back layer only drifts, so a taller one that scrolls further still has to be added. The background's 240-pixel repeat sometimes shows two moons.
+
+**Two screens with no master copy** is a middle way. Each screen saves what was behind its own figures and puts it back. It needs no waiting for the beam, no interrupts and no extra 16 lines. Measured in short runs, with the AI stand-in at 40,000 cycles:
+
+| | Mean | Worst | Late | Chip RAM free |
+|---|---|---|---|---|
+| Forest | 86% | 96% | 0 of 1,719 | 114 KB |
+| Tower | 89% | 99.8% | 11 of 2,865 | 114 KB |
+| Tower, AI at 36,000 cycles | 87% | 98% | 0 of 2,865 | 114 KB |
+
+- **The tower needs about 4,000 cycles back.** The forest has about 4,000 to spare: with 8,000 more, 1 of 573 was late.
+- **A late update shows the old picture for one more frame.** It can't tear or flicker.
+- **Drawing the beast with its scenery, as one screen does, was slower here.** In the tower it was late more often, so it was left out.
+
+Where the time goes, in the safe version. One screen spends about 4 points more on erasing, because that includes working out the list. The estimate was a share of the free memory slots, and the measurement is a share of the whole update's time, so they compare only roughly.
 
 | Job | Estimated | Average | Worst, forest | Worst, tower |
 |---|---|---|---|---|
@@ -275,6 +317,27 @@ Where the time goes, in the recommended version. The estimate was a share of the
 | Erase figures | with drawing | 8.4% | 10.9% | 11.1% |
 | Draw figures | 22%, with erasing | 21.9% | 24.4% | 26.9% |
 | Copper list | 12%, with colours | 3.9% | 5.9% | 6.0% |
+
+### If we need more speed later
+
+Good enough for now (2026-12-21). Ideas, most promising first:
+
+1. **Spread out the scenery work.** It averages about 10% of an update but peaks at 19% in the forest and 22% in the tower, when an edge of the layer and a figure's patch need tiles in the same update. Some of that could wait an update, because it is out of sight.
+2. **Skip what hasn't changed.** The test moves everything in every update. A figure that keeps its pose and place, with nothing touching it, needs no drawing at all.
+3. **Trim the list further.** It still takes about 13%. What is left is spread over the small things (about 3%), the big figures (about 2%) and the C code around them.
+4. **Slow the poses.** Ten poses a second instead of 15 saved about 3 points in the safe version.
+5. **Give the AI less time,** or spread its decisions over several updates.
+
+Still to do before the game relies on this:
+
+- **Build the copper interrupt,** so that drawing can cut in on the AI. Only its cost has been tried. Nothing it interrupts may use the blitter.
+- **Allow for the late joystick read in hits.** The camera and the others see where the heroine went one update later.
+- **Run on a real Amiga.** Everything so far is from an emulator.
+- **Repeat the five-minute worst case.** The latest build has only had short runs.
+
+Tried and not worth repeating: two screens with no master copy, and erasing straight from the tiles. Both are described above.
+
+A trap in `fast.s`: the compiler may keep its stack frame in register A5, so the assembly must save it before using it.
 
 ### What it contains
 
