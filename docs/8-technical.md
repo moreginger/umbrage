@@ -119,14 +119,21 @@ The machine has no hardware flip, so facing the other way costs either memory or
 
 - **Front layer:** sections are maps of 16×16 tiles, 256 pixels wide, that can follow each other in any order. Only the strip about to appear is drawn, and the picture wraps around in memory, so a stage can be any length. The forest has 12 sections, made from 646 tiles, and 24 more for the leaves and the candle that move. **682 is the most a stage can have,** because the map stores where each one starts in 16 bits, and a tile is 96 bytes. Storing tile numbers instead would lift that, for a little more work on each tile drawn.
 - **Which section comes next** is picked as it's needed, from the ones for the part of the music being played. The same one never comes twice in a row.
-- **Back layer:** a repeating picture that scrolls more slowly and needs almost no drawing. In the forest it is 384 pixels wide, so its trees are slow to repeat, and it scrolls at a quarter of the ground's speed. The colour behind it is the sky's, which also fills the borders at the left and right of the screen. *(Proposed)* It can change between the opening, middle and closing sections, to bring the destination into view.
+- **Back layer:** a repeating picture that scrolls more slowly and needs almost no drawing. In the forest it is 384 pixels wide, so its trees are slow to repeat, and it scrolls at a quarter of the ground's speed. The colour behind it is the sky's. *(Proposed)* It can change between the opening, middle and closing sections, to bring the destination into view.
 - **The sky stays fixed to the screen.**
 - **The village must fit in one screen height,** rooftops included, and the tower is one screen wide.
 - *(Proposed)* The camera drifts gently instead of copying every jump, so aiming stays comfortable.
 
 ### The copper list
 
-Every line has the same layout: wait, sky colour, three back colours, then one front colour. The waits and the sky never change. When a layer moves up or down, the blitter copies its colours from a table covering its full height. Two lists are used in turn, so the copper never reads a half-changed one.
+Every line waits for the right edge of the picture, then changes one back colour and one front colour. One of the three back colours is enough, because each is never more than one step in 16 from what it should be. The upper 165 lines are longer, for the sky, and for the stars, moon and sun. When a layer moves up or down, the blitter copies its colours from a table covering its full height. Two lists are used in turn, so the copper never reads a half-changed one.
+
+**The borders are black.** The Amiga fills them with colour 0, which is also the sky. So each line with sky in it sets that colour to black at the right edge, and to the sky at the left edge of the next line. *Shadow of the Beast* does the same.
+
+- **It costs about 0.3% of an update,** and 2 KB of chip RAM. Done on every line, with nothing else changed, it cost nearly 2% and made updates late.
+- **The picture is 316 pixels wide,** not 320, because the copper can only change a colour at certain places. The last 4 pixels on the right are border.
+- **The eyes in the undergrowth** are a back colour that turns orange for one line, so no sky colour is needed that low.
+- **Not checked:** a real Amiga.
 
 **Tried and dropped:** scrolling the undergrowth twice as fast as the trees behind it. It broke up the picture.
 

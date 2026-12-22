@@ -67,6 +67,7 @@
 | 2026-12-22 | A parry is only a matter of timing: fire, just before the blow lands. Replaces tapping away from the beast | Nothing extra to remember, and it rewards reading the attack |
 | 2026-12-22 | She leans on an obstacle that stops her, looking back, and doesn't push it. Hands held out against it were tried first | It shows that it won't move, and that she is tired and hunted |
 | 2026-12-22 | The forest's background scrolls as one layer, and the fog in the earth at half the ground's speed | Two speeds in the background broke up the picture, and faster fog whizzed by |
+| 2026-12-22 | The borders at the left and right of the picture are black | They showed the sky's colours, with nothing in front of them |
 | 2026-12-20 | One sound channel is reserved for effects. Music uses the other three, with several parts mixed into single samples to make them sound fuller | Effects never interrupt the music, and mixing makes up for the lost channel |
 | 2026-12-20 | Written in C, with 68000 assembly for the time-critical parts, using the amiga-debug extension for VS Code (GCC) and our own engine | Gameplay will change often, while flipping, copper and drawing need exact control. Its profiler shows memory use within a frame |
 | 2026-12-20 | Testing is on an emulator for now | A real Amiga 500 may be possible later |

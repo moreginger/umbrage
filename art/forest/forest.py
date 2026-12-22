@@ -500,6 +500,7 @@ SKY = slide((0, '102'), (40, '113'), (72, '315'), (98, '625'), (118, 'a35'), (13
 BACK_A = slide((0, '103'), (50, '214'), (90, '425'), (120, '634'), (142, '844'), (156, '857'), (170, '668'), (188, '668'), (200, '557'), (212, '446'), (247, '334'))
 BACK_B = slide((0, '102'), (50, '113'), (90, '314'), (125, '424'), (140, '534'), (152, '757'), (168, '879'), (184, '89a'), (194, '89a'), (208, '779'), (220, '557'), (247, '446'))
 BACK_C = slide((0, '001'), (60, '102'), (110, '213'), (150, '103'), (178, '214'), (196, '325'), (212, '224'), (247, '112'))
+EYES = 207; BACK_A[EYES] = SKY[146]                                           # one line where the first colour is the orange of the horizon, for a pair of eyes. No sky shows that low, so the borders can stay black
 CROWS = (("..##....", ".####...", "#..###..", "...####.", "...#####", "....####", ".....#.##", ".....#..#"), ("...##..", "#####..", "#..###.", "...####", "....###", ".....#.#", ".....#.#"))
 def crows(a, log, fade):
     """Three crows, thin and hunched, in the cold light of the mist. Two are on a dead snag, and one is on the fallen trunk. log: the end of a branch of it. fade: thresholds that thin out the foot of the snag."""
@@ -619,11 +620,12 @@ def back():
     for v in range(174, 206):                                                 # the veil. It is thickest where the trees meet the brush
         for i in range(w):
             if a[v, i] and (veil[v, i]-.64-abs(v-189)*.012)*9 > .12+.88*b[v, i]: a[v, i] = 2
-    for X, Y, gap in ((306, 207, 3),):                                         # one pair of eyes. They are holes, and the sky's colour behind them is still the orange of the horizon
+    for X, Y, gap in ((306, EYES, 3),):                                        # one pair of eyes, on the line where the first colour is orange, so nothing else there can use it
         for i in range(-3, gap+4):
             for v in range(-3, 4):
                 if math.hypot((i-gap/2)/(gap/2+3), v/3.2) < 1: a[Y+v, (X+i) % w] = 3       # something dark around them
-        for i in (0, gap): a[Y, (X+i) % w] = 0
+        q = np.where(a[Y] == 1)[0]; a[Y, q] = np.where(a[Y-1, q] != 1, a[Y-1, q], np.where(q % 2, 2, 3))
+        for i in (0, gap): a[Y, (X+i) % w] = 1
     return a
 
 # ---- the sky: stars, a new moon and the tip of the sun -------------------------------------------------------------------------

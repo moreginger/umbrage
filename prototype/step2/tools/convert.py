@@ -123,7 +123,13 @@ table('lawns', [(g[1]-kinds[g[0]][0])*256+g[0]+1 if g else 0 for q in secs for g
 
 # ---- back layer: repeating, 2 bitplanes, three copper colours a line. --
 reg = W.back(); write('back', planes(reg, 2)); hdr.append(f'enum {{ BACK_H={W.BACK_H}, BACK_W={W.BACK_W} }};')
-table('sky_table', [rgb4(c*17) for c in W.SKY[:240]]); table('back_table', [rgb4(t[y]*17) for y in range(W.BACK_H) for t in (W.BACK_A, W.BACK_B, W.BACK_C)])
+table('sky_table', [rgb4(c*17) for c in W.SKY[:240]]); # One of the three changes on each line, whichever is furthest from what it should be, or has waited longest
+SKY_ENDS = 165; hdr.append(f'enum {{ SKY_ENDS={SKY_ENDS} }};   // from here down there is no sky, moon or sun'); assert not (reg[SKY_ENDS-1:] == 0).any()
+now = [np.array(t[0]) for t in (W.BACK_A, W.BACK_B, W.BACK_C)]; hdr.append('static const UWORD back_top[3] = {%s};' % ','.join(str(rgb4(q*17)) for q in now)); pairs = []; since = [0]*3; off = 0
+for y in range(W.BACK_H):
+    want = [np.array(t[y]) for t in (W.BACK_A, W.BACK_B, W.BACK_C)]; k = max(range(3), key=lambda k: (int((np.abs(want[k]-now[k])**2).sum()), y-since[k])); now[k] = want[k]; since[k] = y; pairs += [0x192+k*2, rgb4(want[k]*17)]
+    far = [int(np.abs(p-q).max()) for p, q in zip(want, now)]; off += sum(far); assert max(far) <= 1
+table('back_table', pairs); print('back colours:', off, 'times one step off, in', W.BACK_H*3)
 
 H, _, stars = W.heavens(); hdr.append('// the stars, moon and sun: two copper writes for each line of the screen. Then the stars that can twinkle: the line, and the 16 pixels')
 table('heavens_table', [v for q in H for w in q for v in w]); table('stars', [v for q in stars for v in q]); hdr.append(f'enum {{ STARS={len(stars)} }};')

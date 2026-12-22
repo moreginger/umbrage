@@ -27,9 +27,9 @@ static void fog_setup(void) {
 INLINE UWORD *fog_row(struct CopList *l, UWORD y) { return l->fog + FOG_ENTRY + muluw(y, FOG_ROW * 2) / 2; }
 static void fog_place(struct CopList *l, WORD at) {              // at: the line of the screen where those two lines are
     UWORD *c;
-    if (l->fog_at >= 0) { c = l->lines + (l->fog_at - 1) * BLOCK + 12; c[0] = c[2] = 0x1fe; if (l->fog_at + FOG_ROWS < 240) l->lines[(l->fog_at + FOG_ROWS) * BLOCK + 12] = 0x1fe; }
-    l->fog_at = at; c = l->lines + (at - 1) * BLOCK + 12; c[0] = 0x086; c[1] = (ULONG)l->fog; c[2] = 0x08a; c[3] = 0;
-    if (at + FOG_ROWS < 240) { c = l->lines + (at + FOG_ROWS) * BLOCK + 12; c[0] = 0x086; c[1] = (ULONG)l->side; }   // the picture may still have to wrap round below
+    if (l->fog_at >= 0) { c = line_at(l, l->fog_at - 1); c[6] = c[8] = 0x1fe; if (l->fog_at + FOG_ROWS < 240) line_at(l, l->fog_at + FOG_ROWS)[6] = 0x1fe; }
+    l->fog_at = at; c = line_at(l, at - 1); c[6] = 0x086; c[7] = (ULONG)l->fog; c[8] = 0x08a; c[9] = 0;
+    if (at + FOG_ROWS < 240) { c = line_at(l, at + FOG_ROWS) + 6; c[0] = 0x086; c[1] = (ULONG)l->side; }   // the picture may still have to wrap round below
     UWORD line = TOP + at - 1; l->fog[2] = (line & 255) << 8 | 0xd1; c = l->fog + FOG_ENTRY;
     for (UWORD y = 0; y < FOG_ROWS; y++, c += FOG_ROW) { *(UBYTE *)c = line++; *(UBYTE *)(c + 4) = line; }
 }

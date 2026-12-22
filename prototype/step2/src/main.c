@@ -444,7 +444,20 @@ static void hero_pose(UWORD frame, UWORD left) {
 // ---- the copper list: sprites, picture addresses, then the same five instructions for each line -----
 struct CopList { UWORD *mem, *planes, *scroll, *sprptr, *sprpos, *lines, *side; WORD back_y, front_y; UWORD *patched; UWORD patched_was; WORD fl_y, fl_h; UWORD *fog, *fog_art; WORD fog_at; };
 static struct CopList list[2]; static UBYTE *back_chip; static UWORD *back_cols, *front_cols;
-enum { HEAVENS = FEED ? 0 : 2, BLOCK = 12 + (HEAVENS + FEED) * 2, BACK_MOD = BACK_ROW * 2 - 42 };   // each line: wait, sky, three back colours, one front colour. Then two words for the sprites that draw the stars, moon and sun
+enum { HEAVENS = FEED ? 0 : 2, EDGES = FEED ? 0 : 4, BLOCK = 8 + (HEAVENS + FEED) * 2 + EDGES, BACK_MOD = BACK_ROW * 2 - 42 };
+#ifndef EDGE_R
+#define EDGE_R 0xdd
+#define EDGE_S 0xdb
+#define EDGE_L 0x3d
+#endif
+// The lines come in three lengths. Only the upper ones show any sky, so only they have to change it, and only they have room for:
+//   wait for the right edge, black, a back colour, a front colour, two words for the sprites that draw the stars, moon and sun, wait for the left edge, the sky. So the borders are black.
+// Then, down to where the fog can start: wait, a back colour, a front colour. The rest have room for two more, which the fog uses.
+enum { SKY_LINES = EDGES ? SKY_ENDS : 240, FOG_LINES = EDGES ? FOG_TOP - 18 : 240, MID_BLOCK = 6, LOW_BLOCK = 10 };
+INLINE UWORD *line_at(const struct CopList *l, UWORD i) {
+    if (i <= SKY_LINES) return l->lines + muluw(i, BLOCK);
+    return i <= FOG_LINES ? l->lines + SKY_LINES * BLOCK + (i - SKY_LINES) * MID_BLOCK : l->lines + SKY_LINES * BLOCK + (FOG_LINES - SKY_LINES) * MID_BLOCK + (i - FOG_LINES) * LOW_BLOCK;
+}
 #define REG(r) (offsetof(struct Custom, r))
 static UWORD pat(UWORD i, UWORD k, UWORD w) { UWORD v = (i + 1) * (k ? 0x6b5d : 0x4a37) + w * 0x9e3b * (i + 3); v ^= v >> 7; return w ? v : v | 0x8001; }
 static UWORD fl_spr[2][FLAME_FRAMES][16];
@@ -453,9 +466,10 @@ struct View { WORD x, y, back_x, back_y; };
 INLINE void put_ptr(UWORD *c, ULONG a) { c[1] = a >> 16; c[3] = a; }
 #include "fog.h"
 static void build_list(struct CopList *l) {
-    UWORD *c = l->mem = chip(6200 + 240 * 4 * (FEED + HEAVENS)); l->fl_y = -1; l->side = chip(64); l->back_y = l->front_y = -1; l->patched = 0;
+    UWORD *c = l->mem = chip(6212 + 240 * 4 * (FEED + HEAVENS) + SKY_LINES * 2 * EDGES); l->fl_y = -1; l->side = chip(64); l->back_y = l->front_y = -1; l->patched = 0;
     *c++ = 0x084; *c++ = (ULONG)l->side >> 16; *c++ = 0x086; *c++ = (ULONG)l->side; if (HEAVENS) { for (UWORD i = 0; i < 12; i += 4) { *c++ = 0x1a2 + i * 2; *c++ = pal_hero[i]; *c++ = 0x1a4 + i * 2; *c++ = pal_hero[i + 1]; *c++ = 0x1a6 + i * 2; *c++ = pal_hero[i + 2]; } }   // the fog changes these
     for (UWORD i = 0; i < 7; i++) { *c++ = 0x182 + i * 2; *c++ = pal_front[i]; }   // the front colours as they are at the top
+    for (UWORD i = 0; i < 3; i++) { *c++ = 0x192 + i * 2; *c++ = back_top[i]; }
     l->sprptr = c; for (UWORD i = 0; i < 16; i++) { *c++ = 0x120 + i * 2; *c++ = 0; }
     l->scroll = c + 1; *c++ = 0x102; *c++ = 0;
     l->planes = c; for (UWORD i = 0; i < 10; i++) { *c++ = 0x0e0 + i * 2; *c++ = 0; }
@@ -463,15 +477,16 @@ static void build_list(struct CopList *l) {
     l->sprpos = c; for (UWORD i = 0; i < 8; i++) { *c++ = 0x140 + i * 8; *c++ = 0; *c++ = 0x142 + i * 8; *c++ = 0; }
     l->lines = c;
     for (UWORD i = 0; i < 240; i++) {
-        *c++ = ((TOP - 1 + i) & 255) << 8 | 0xdf; *c++ = 0xfffe; *c++ = cfg.bars ? 0x1fe : 0x180; *c++ = sky_table[i];
-        for (UWORD k = 0; k < 3; k++) { *c++ = 0x192 + k * 2; *c++ = 0; }
-        *c++ = 0x1fe; *c++ = 0;
+        *c++ = ((TOP - 1 + i) & 255) << 8 | (EDGES ? EDGE_R : 0xdf); *c++ = 0xfffe;
+        if (i >= SKY_LINES) { for (UWORD k = i < FOG_LINES ? 2 : 4; k; k--) { *c++ = 0x1fe; *c++ = 0; } continue; }
+        *c++ = cfg.bars ? 0x1fe : 0x180; *c++ = EDGES ? 0 : sky_table[i]; for (UWORD k = 0; k < 2; k++) { *c++ = 0x1fe; *c++ = 0; }
         if (HEAVENS) for (UWORD k = 0; k < 4; k++) *c++ = heavens_table[i * 4 + k];
 #if FEED                                                        // the words that scrolling takes from sprites 6 and 7. DATA goes last, because it switches the sprite on
         for (UWORD k = 0; k < FEED / 2; k++) { *c++ = 0x176 + k * 8; *c++ = cfg.s6 ? pat(i, k, 1) : 0; *c++ = 0x174 + k * 8; *c++ = cfg.s6 ? pat(i, k, 0) : 0; }
 #endif
+        if (EDGES) { *c++ = ((TOP + i) & 255) << 8 | EDGE_L; *c++ = 0xfffe; *c++ = cfg.bars ? 0x1fe : 0x180; *c++ = i < SKY_LINES - 1 ? sky_table[i] : 0; }
     }
-    *c++ = ((TOP + 239) & 255) << 8 | 0xdf; *c++ = 0xfffe; *c++ = cfg.bars ? 0x1fe : 0x180; *c++ = 0; *c++ = 0xffff; *c++ = 0xfffe;
+    *c++ = ((TOP + 239) & 255) << 8 | (EDGES ? EDGE_R : 0xdf); *c++ = 0xfffe; *c++ = cfg.bars ? 0x1fe : 0x180; *c++ = 0; *c++ = 0xffff; *c++ = 0xfffe;
     if (HEAVENS) { fog_build(l); if (((ULONG)l->mem ^ (chip_next - 1)) >> 16) stats.fault |= 4; }   // it leaves the top half of COP2LC alone, so all of this has to be in the same 64 KB
 }
 static WORD fl_x, fl_y; static UWORD fl_f, test_t;
@@ -486,11 +501,16 @@ static void patch_hero(struct CopList *l, WORD hx, WORD hy) {   // she is all sp
 }
 static UWORD twinkling;
 INLINE void set_star(struct CopList *l, UWORD i, UWORD how) {    // how: 0 is out, 1 is dim, 2 is bright
-    const UWORD *s = stars + (i * 11 % STARS) * 2; UWORD *c = l->lines + muluw(s[0], BLOCK) + 13; c[0] = how ? s[1] : 0; c[2] = how > 1 ? s[1] : 0;
+    const UWORD *s = stars + (i * 11 % STARS) * 2; UWORD *c = line_at(l, s[0]); c[9] = how ? s[1] : 0; c[11] = how > 1 ? s[1] : 0;
 }
 static void twinkle(struct CopList *l) {                        // every other update one star flickers, and the one before last is bright again. Both lists get the same change
     UWORD i = twinkling++ >> 1; set_star(l, i + STARS - 2, 2); set_star(l, i, i >> 1 & 1);
     if (twinkling == STARS * 256) twinkling = 0;
+}
+static void line_colours(struct CopList *l, UWORD word, const UWORD *s) {   // a register and its colour for every line, from a table. word: where they go in the upper lines
+    blit_copy(l->lines + word, s, 2, SKY_LINES, BLOCK * 2 - 4, 0); if (!EDGES) return;
+    word -= 2; blit_copy(line_at(l, SKY_LINES) + word, s + SKY_LINES * 2, 2, FOG_LINES - SKY_LINES, MID_BLOCK * 2 - 4, 0);
+    blit_copy(line_at(l, FOG_LINES) + word, s + FOG_LINES * 2, 2, 240 - FOG_LINES, LOW_BLOCK * 2 - 4, 0);
 }
 static void patch_list(struct CopList *l, const struct Layer *s, const struct View *v) {
     WORD xw = ((v->x + 15) >> 4) - 1, bw = ((v->back_x + 15) >> 4) - 1, rel = v->y - s->y; static const UBYTE order[3] = { 0, 8, 16 };
@@ -503,13 +523,13 @@ static void patch_list(struct CopList *l, const struct Layer *s, const struct Vi
     if (HEAVENS) { fog = FOG_TOP - v->y; if (l->fog_at != fog) fog_place(l, fog); fog_fill(l, v); }
     WORD cut = s->split - rel;                                 // the line where the picture wraps round in memory
     if (cut > 0 && cut < 240) {
-        UWORD *p = HEAVENS && cut >= fog && cut < fog + FOG_ROWS ? fog_row(l, cut - fog) : l->lines + cut * BLOCK, *c = l->side; ULONG back = (ULONG)(p + 2);
+        UWORD *p = HEAVENS && cut >= fog && cut < fog + FOG_ROWS ? fog_row(l, cut - fog) : line_at(l, cut), *c = l->side; ULONG back = (ULONG)(p + 2);
         l->patched = p; l->patched_was = p[0]; p[0] = 0x08a; p[1] = 0;
-        *c++ = (l->patched_was & 0xff00) | 0xd9; *c++ = 0xfffe; a = (ULONG)spot(s, xw, s->split);
+        *c++ = (l->patched_was & 0xff00) | (EDGES ? EDGE_S : 0xd9); *c++ = 0xfffe; if (EDGES) { *c++ = 0x180; *c++ = 0; } a = (ULONG)spot(s, xw, s->split);
         for (UWORD i = 0; i < 3; i++, a += ROW) { *c++ = 0x0e0 + order[i]; *c++ = a >> 16; *c++ = 0x0e2 + order[i]; *c++ = a; }
-        *c++ = 0x084; *c++ = back >> 16; *c++ = 0x086; *c++ = back; *c++ = 0x08a; *c++ = 0;
+        if (!EDGES) { *c++ = 0x084; *c++ = back >> 16; } *c++ = 0x086; *c++ = back; *c++ = 0x08a; *c++ = 0;
     }
-    if (HEAVENS) fog_row(l, FOG_ROWS)[1] = cut == fog + FOG_ROWS ? (ULONG)l->side : (ULONG)(l->lines + (fog + FOG_ROWS) * BLOCK);
+    if (HEAVENS) fog_row(l, FOG_ROWS)[1] = cut == fog + FOG_ROWS ? (ULONG)l->side : (ULONG)line_at(l, fog + FOG_ROWS);
     put_ptr(l->sprptr + 24, (ULONG)nothing); put_ptr(l->sprptr + 28, (ULONG)nothing);
 #if FEED
     UWORD *c = l->sprpos + 24;
@@ -529,9 +549,9 @@ static void patch_list(struct CopList *l, const struct Layer *s, const struct Vi
 #endif
     if (l->back_y != v->back_y) {                              // the back layer's colours move with it
         l->back_y = v->back_y;
-        for (UWORD k = 0; k < 3; k++) blit_copy(l->lines + 5 + k * 2, back_cols + muluw(v->back_y, 3) + k, 1, 240, BLOCK * 2 - 2, 4);
+        line_colours(l, 4, back_cols + v->back_y * 2);
     }
-    if (l->front_y != v->y) { l->front_y = v->y; blit_copy(l->lines + 10, front_cols + v->y * 2, 2, 240, BLOCK * 2 - 4, 0); wait_blit(); }   // and so do the front layer's
+    if (l->front_y != v->y) { l->front_y = v->y; line_colours(l, 6, front_cols + v->y * 2); wait_blit(); }   // and so do the front layer's
 }
 
 // ---- the scene ----------------------------------------------------------------------------------------
@@ -619,7 +639,7 @@ static void setup(void) {
     { ULONG full = 65 * 1024L - BEAST_BYTES; full += 160 * 1024L - SAMPLE_BYTES + 10 * 1024L; chip(full); }
     stats.chip_reserved = chip_next + 0x80000 - chip_end;
     // display
-    hw.bplcon0 = 0x5600; hw.bplcon2 = FEED ? 0x24 : 0x1b; hw.diwstrt = TOP << 8 | 0x81; hw.diwstop = ((TOP + 240) & 255) << 8 | 0xc1; hw.ddfstrt = 0x30; hw.ddfstop = 0xd0;
+    hw.bplcon0 = 0x5600; hw.bplcon2 = FEED ? 0x24 : 0x1b; hw.diwstrt = TOP << 8 | (0x81 - !!EDGES); hw.diwstop = ((TOP + 240) & 255) << 8 | (EDGES ? 0xbc : 0xc1); hw.ddfstrt = 0x30; hw.ddfstop = 0xd0;   // with black borders the picture is 316 pixels wide, to end where the copper can change the sky
     hw.bpl1mod = LINE - 42; hw.bpl2mod = BACK_MOD;
     for (UWORD i = 0; i < 32; i++) hw.color[i] = 0;
     for (UWORD i = 0; i < 7; i++) hw.color[i + 1] = pal_front[i];
