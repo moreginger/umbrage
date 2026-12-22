@@ -18,7 +18,7 @@ _start:
     jmp     main
 
     .text
-    .globl sector_data, sector_head, unpack, down, both, light, disk_int, blank_int, sum
+    .globl sector_data, sector_head, unpack, down, down4, disk_int, blank_int, sum
     .extern disk_done, blank_done
 disk_int:
     movem.l %d0-%d7/%a0-%a6,-(%sp)
@@ -185,67 +185,16 @@ down:
     add.w   %d1,%a1
     dbra    %d0,1b
     rts
-# The heroine, both ways. a0 = a packed column, a1 = its place facing right, a2 = facing left, a3 = mirror table, d0 = lines / 4
-both:
-    moveq   #0,%d1
+# The same for the heroine, whose sprites have 4 bytes from one line to the next. d0 = lines / 4
+down4:
     subq.w  #1,%d0
-1:
-    .irp k,0,4,8,12
-    move.b  (%a0)+,%d1
-    move.b  %d1,\k(%a1)
-    move.b  (%a3,%d1.w),\k(%a2)
-    .endr
+1:  move.b  (%a0)+,(%a1)
+    move.b  (%a0)+,4(%a1)
+    move.b  (%a0)+,8(%a1)
+    move.b  (%a0)+,12(%a1)
     lea     16(%a1),%a1
-    lea     16(%a2),%a2
     dbra    %d0,1b
     rts
-# Lights the marked pixels in one column. a0 = marks, a1 = her first sprite of the pair, a2 = the second, a3 = what changes in each colour, d0 = lines
-light:
-    movem.l %d2-%d4,-(%sp)
-    subq.w  #1,%d0
-1:  move.b  (%a0)+,%d1
-    bne.s   3f
-2:  addq.l  #4,%a1
-    addq.l  #4,%a2
-    dbra    %d0,1b
-    movem.l (%sp)+,%d2-%d4
-    rts
-3:  move.b  %d1,%d2
-    neg.b   %d2
-    and.b   %d1,%d2
-    eor.b   %d2,%d1
-    moveq   #0,%d3
-    .irp k,1,2,4,8
-    .if \k == 1
-    move.b  (%a1),%d4
-    .elseif \k == 2
-    move.b  2(%a1),%d4
-    .elseif \k == 4
-    move.b  (%a2),%d4
-    .else
-    move.b  2(%a2),%d4
-    .endif
-    and.b   %d2,%d4
-    beq.s   7f
-    addq.w  #\k,%d3
-7:
-    .endr
-    move.b  (%a3,%d3.w),%d3
-    lsr.b   #1,%d3
-    bcc.s   7f
-    eor.b   %d2,(%a1)
-7:  lsr.b   #1,%d3
-    bcc.s   7f
-    eor.b   %d2,2(%a1)
-7:  lsr.b   #1,%d3
-    bcc.s   7f
-    eor.b   %d2,(%a2)
-7:  lsr.b   #1,%d3
-    bcc.s   7f
-    eor.b   %d2,2(%a2)
-7:  tst.b   %d1
-    bne     3b
-    bra     2b
 # a0 = data, d0 = words. A checksum, for the test
 sum:
     movem.l %d2-%d3,-(%sp)

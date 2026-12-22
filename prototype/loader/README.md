@@ -16,7 +16,7 @@ Start `umbrage-loader.adf` on an NTSC Amiga 500 with 512 KB of chip RAM, the 512
 
 ## How the heroine is stored
 
-She is stored once, plus a mark for each sunlit pixel, for each direction. The A500 mirrors her and then recolours the marked pixels from a table. The marks are part of the art, so any pixel can be lit, but each colour always turns into the same lit colour. `prepare.py` stops with an error if the art breaks that rule.
+She is two complete sets of pictures, one facing each way, with the sunlit edge drawn in. Nothing about one depends on the other, so either can be changed freely.
 
 ## Results
 
@@ -24,17 +24,19 @@ On the emulated A500, with the motor already running:
 
 | | Seconds since the start |
 |---|---|
-| Heroine unpacked | 2.1 |
-| Disk finished (51,184 bytes) | 2.5 |
-| Heroine rebuilt | 4.0 |
-| Everything ready (298 KB) | 4.8 |
+| Heroine ready, facing right | 2.4 |
+| Disk finished (77,246 bytes) | 3.5 |
+| Heroine ready, facing left | 4.0 |
+| Everything ready (298 KB) | 4.7 |
 
 | Pretend fault | Everything ready | Result |
 |---|---|---|
 | One sector damaged, read again once | 5.0 | Every byte right |
 | One sector damaged, read again five times | 6.2 | Every byte right |
-| Damage near the end of the file | 4.8 | Every byte right |
+| The last track damaged once | 4.8 | Every byte right |
 | No data for two seconds | 6.8 | Every byte right |
+
+An earlier version stored her once and made both directions while loading. It used 50 KB of disk instead of 75, and took 4.8 seconds.
 
 **Not tested:** a real Amiga or a real drive, starting the motor from a standstill, swapping disks, and music playing while it loads.
 
@@ -45,7 +47,7 @@ As in [step 2](../step2/README.md#build-it), which must be built first. `make` t
 | File | Contents |
 |---|---|
 | `src/disk.h` | The loader |
-| `src/disk.s` | Decoding, unpacking and rebuilding, in assembly |
+| `src/disk.s` | Decoding, unpacking and reordering, in assembly |
 | `src/main.c` | The test |
 | `src/boot.s`, `src/link.ld` | The boot block, and where the program goes in memory |
 | `prepare.py`, `disk.py` | Pack the art, and make the disk image |

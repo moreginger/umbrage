@@ -2,8 +2,8 @@
 import os, re, signal, socket, struct, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__)); PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 2873
-NAMES = ('motor and finding track 0', 'heroine unpacked', 'lit pixels unpacked', 'heroine rebuilt', 'everything ready', 'disk finished')
-FORM = '>I3H6H2I4H'; FAIL = struct.calcsize('>I3H6H2I')
+NAMES = ('motor and finding track 0', 'heroine facing right', 'heroine facing left', 'everything ready', 'disk finished')
+FORM = '>I3H5H2I4H'; FAIL = struct.calcsize('>I3H5H2I')
 
 class Emulator:
     def __init__(s, adf, port):
@@ -38,10 +38,10 @@ def results(e):
         if v[0] == 0x554d4252 and v[1]: return v
     raise SystemExit(f'it never finished: {v}')
 def report(name, v):
-    print(f'{name}: {"every byte right" if not v[2] else f"{v[2]} parts WRONG"}, {v[10]} tracks read again, {v[11]} times no data')
-    print('   '+', '.join(f'{n} {t/1000:.2f} s' for t, n in sorted(zip(v[4:10], NAMES))))
+    print(f'{name}: {"every byte right" if not v[2] else f"{v[2]} parts WRONG"}, {v[9]} tracks read again, {v[10]} times no data')
+    print('   '+', '.join(f'{n} {t/1000:.2f} s' for t, n in sorted(zip(v[4:9], NAMES))))
     return not v[2]
-CASES = [('good disk', 0, 0, 0), ('a bad track, right on the second try', 83, 1, 0), ('a bad track, right on the sixth try', 84, 5, 0), ('the second-last track bad once', 88, 1, 0), ('no data for two seconds', 0, 0, 2)]
+CASES = [('good disk', 0, 0, 0), ('a bad track, right on the second try', 83, 1, 0), ('a bad track, right on the sixth try', 84, 5, 0), ('the last track bad once', 93, 1, 0), ('no data for two seconds', 0, 0, 2)]
 def case(i):
     name, *fault = CASES[i]; d = bytearray(open(HERE+'/umbrage-loader.adf', 'rb').read()); at = 1024+AT-0x60000                 # the faults are settings in the program
     assert d[at:at+4] == b'UMBR'; struct.pack_into('>3H', d, at+FAIL, *fault); adf = f'{HERE}/build/test{i}.adf'; open(adf, 'wb').write(d)

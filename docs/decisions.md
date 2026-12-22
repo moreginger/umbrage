@@ -83,8 +83,8 @@
 | 2026-12-21 | The heroine is stored facing both ways. The beast and brother are flipped while playing, from art stored half flipped. Replaces the 2026-12-20 plan to flip all three | Flipping all three was too slow. This had no late updates in the five-minute worst case, and saves about 84 KB of the expansion |
 | 2026-12-21 | The joystick is read near the end of each update, and the heroine placed at once. The camera and the others see where she went one update later | Cuts the wait before the picture from 33 ms to about 7 ms. She is all sprites, so moving her late costs nothing |
 | 2026-12-21 | Draw on one screen with no master copy, and speed up its drawing. Two screens with no master copy was tried and turned down | One screen saves 57 KB of chip RAM and two save only 25. Two also ran late in the tower |
-| 2026-12-22 | The art is packed in a ZX0-style format, and reordered first so it packs better | 298 KB becomes 50. Deflate, as zip and *Dread* use, is slightly smaller but far slower to unpack |
-| 2026-12-22 | The heroine's sunlit edge is stored in her art, not added by a rule while loading | More freedom for the art, for about 8 KB |
+| 2026-12-22 | The art is packed in a ZX0-style format, and reordered first so it packs better | 298 KB becomes 75. Deflate, as zip and *Dread* use, is slightly smaller but far slower to unpack |
+| 2026-12-22 | On disk, the heroine is two complete sets of pictures, one facing each way, with the sunlit edge drawn in | Each can be changed exactly as we like. Costs about 34 KB more than making them while loading, and loads as fast |
 | 2026-12-22 | Our own disk loader, without the operating system | The game takes over the machine anyway, and it can unpack while it loads |
 | 2026-12-22 | No hard drive install for now | Not a priority. It could be added later |
 
