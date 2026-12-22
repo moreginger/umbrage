@@ -449,7 +449,7 @@ enum { HEAVENS = FEED ? 0 : 2, BLOCK = 12 + (HEAVENS + FEED) * 2, BACK_MOD = BAC
 static UWORD pat(UWORD i, UWORD k, UWORD w) { UWORD v = (i + 1) * (k ? 0x6b5d : 0x4a37) + w * 0x9e3b * (i + 3); v ^= v >> 7; return w ? v : v | 0x8001; }
 static UWORD fl_spr[2][FLAME_FRAMES][16];
 static void build_list(struct CopList *l);
-struct View { WORD x, y, back_x, back_y, low_x; };               // low_x: the undergrowth, which scrolls faster than the rest of the back layer
+struct View { WORD x, y, back_x, back_y; };
 INLINE void put_ptr(UWORD *c, ULONG a) { c[1] = a >> 16; c[3] = a; }
 #include "fog.h"
 static void build_list(struct CopList *l) {
@@ -532,10 +532,6 @@ static void patch_list(struct CopList *l, const struct Layer *s, const struct Vi
         for (UWORD k = 0; k < 3; k++) blit_copy(l->lines + 5 + k * 2, back_cols + muluw(v->back_y, 3) + k, 1, 240, BLOCK * 2 - 2, 4);
     }
     if (l->front_y != v->y) { l->front_y = v->y; blit_copy(l->lines + 10, front_cols + v->y * 2, 2, 240, BLOCK * 2 - 4, 0); wait_blit(); }   // and so do the front layer's
-    // Where the undergrowth starts, the back layer changes speed: one line with a longer or shorter step to the next moves the rest sideways, and the fine scroll follows
-    // two lines later. That borrows the front colour of three lines, where it never changes, and the back layer is one flat colour there.
-    { UWORD *c = l->lines + (SPLIT - 1 - v->back_y) * BLOCK + 10; WORD low = ((v->low_x + 15) >> 4) - 1;
-      c[0] = 0x10a; c[1] = BACK_MOD + (low - bw) * 2; c += BLOCK; c[0] = 0x10a; c[1] = BACK_MOD; c += BLOCK; c[0] = 0x102; c[1] = (-v->x & 15) | (-v->low_x & 15) << 4; }
 }
 
 // ---- the scene ----------------------------------------------------------------------------------------
@@ -550,7 +546,7 @@ static WORD look;                                              // the view leans
 static void camera(struct View *v) {
     if (her.mode < M_STRIKE) look = toward(look, her.left ? -36 : 36, 2);
     v->x = (WORD)(her.x >> 4) + look - 160; WORD h = ((her.h >> 4) - ground_at((WORD)(her.x >> 4))) >> 2; v->y = h > 16 ? 0 : 16 - h;
-    v->back_x = (v->x >> 2) % BACK_W; v->low_x = (v->x >> 1) % BACK_W; v->back_y = v->y >> 1;
+    v->back_x = (v->x >> 2) % BACK_W; v->back_y = v->y >> 1;
 }
 
 // ---- input --------------------------------------------------------------------------------------------

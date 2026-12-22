@@ -1,8 +1,9 @@
-// Leaves that stir as gusts go by, and grass that leans away from her feet. Leaves are tiles, swapped for others in the map and on the screen. Grass is drawn again in another pose.
+// Leaves that stir as gusts go by, a candle that flickers, and grass that leans away from her feet. Leaves are tiles, swapped for others in the map and on the screen. Grass is drawn again in another pose.
 // It is done while the processor would only be waiting for the beam, a column at a time, so it doesn't make an update late: what doesn't fit waits for the next.
 enum { AT_ONCE = 11, STIR_LINES = 20, GUST = 128, GUST_LENGTH = 26, NEAR = 26 };   // at most this many columns in an update, each when there are this many lines to spare. A gust every 128 updates
 static struct Rect before[8]; static UWORD before_n;            // where things were in the last picture. They may still be on the screen, waiting to be erased
 static UWORD breeze_col;
+static const UBYTE flicker[32] = { 0, 0, 1, 0, 0, 2, 0, 0, 0, 1, 0, 3, 2, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 3, 0, 1, 0, 0, 2, 3, 0, 0 };   // the candle in the shrine. Each lasts 4 updates
 static const UBYTE gust_pose[GUST_LENGTH] = { 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 2, 2, 1, 1, 1 };
 INLINE UWORD in_box(WORD x, WORD y, WORD tall, WORD bx, WORD by, WORD w, WORD h) { return x >= bx && x < bx + w && y + tall > by && y < by + h; }
 static UWORD covered(const struct Layer *l, WORD x, WORD y, WORD tall) {     // part of a figure's clean patch, or under something small: leave it alone, or the figure would lose a piece
@@ -35,7 +36,7 @@ static void breeze(struct Layer *l, const struct View *v, UWORD t, UWORD usual) 
     UWORD gust = (UWORD)(t - x * 2) & (GUST - 1), wind = gust < GUST_LENGTH ? gust_pose[gust] : 0; UWORD *leaves = ring + muluw(i, MAP_ROWS);
     if (m != end) tile_setup();
     for (; m != end; m++) {
-        UWORD pose = wind; WORD y = m->row << 4;
+        UWORD pose = m->row < 8 ? wind : flicker[t >> 2 & 31]; WORD y = m->row << 4;   // only the candle is that low
         UWORD o = m->tile[pose]; if (leaves[m->row] == o || covered(l, x, y, 16)) continue;
         WORD b = beam(), line = y - v->y + TOP; if (b > line - 5 && b < line + 17) continue;   // the beam is there now
         leaves[m->row] = o; WORD left = l->split - (y - l->y); UBYTE *d = spot(l, x, y - l->y); const UBYTE *s = tiles + o;

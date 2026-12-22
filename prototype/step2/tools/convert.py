@@ -121,8 +121,8 @@ write('grass', G); hdr.append('// how far each kind reaches above the ground, it
 hdr.append(f'struct Kind {{ UWORD up, h, at[4]; }}; static const struct Kind grass_kinds[] = {{{",".join("{%d,%d,{%s}}" % (u, h, ",".join(map(str, a))) for u, h, a in kinds)}}}; enum {{ KINDS={len(kinds)}, GRASS_BYTES={len(G)}, BRAMBLE={W.BRAMBLE} }};')
 table('lawns', [(g[1]-kinds[g[0]][0])*256+g[0]+1 if g else 0 for q in secs for g in q.lawn]); print('grass', len(G)*2, 'bytes when it is laid out for the blitter')
 
-# ---- back layer: repeating, 2 bitplanes, three copper colours a line. It scrolls at two speeds, which meet at SPLIT --
-reg = W.back(); write('back', planes(reg, 2)); hdr.append(f'enum {{ BACK_H={W.BACK_H}, BACK_W={W.BACK_W}, SPLIT={W.SPLIT} }};')
+# ---- back layer: repeating, 2 bitplanes, three copper colours a line. --
+reg = W.back(); write('back', planes(reg, 2)); hdr.append(f'enum {{ BACK_H={W.BACK_H}, BACK_W={W.BACK_W} }};')
 table('sky_table', [rgb4(c*17) for c in W.SKY[:240]]); table('back_table', [rgb4(t[y]*17) for y in range(W.BACK_H) for t in (W.BACK_A, W.BACK_B, W.BACK_C)])
 
 H, _, stars = W.heavens(); hdr.append('// the stars, moon and sun: two copper writes for each line of the screen. Then the stars that can twinkle: the line, and the 16 pixels')

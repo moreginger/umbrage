@@ -489,24 +489,42 @@ def rock(pic, x0, w, h, seed, flat=0):
             pic[y0+j, x0+i] = shade(v, x0+i, y0+j)
 
 # ---- the distance: two bitplanes, so three colours, and the copper changes all three on every line -----------------------
-# Rows above SPLIT hold the sun, the hills and the far trees, and scroll at a quarter of the speed. Rows below it hold the undergrowth, at half.
-BACK_W, BACK_H, SPLIT = 384, 248, 186
+# It all scrolls at a quarter of the speed. The undergrowth starts at row LOW.
+BACK_W, BACK_H, LOW = 384, 248, 193
 def slide(*stops):
     """One colour a line, from (line, colour) stops. Neighbouring lines round up and down in turn, which hides the steps."""
     ys = [y for y, _ in stops]; cs = np.array([hx(c) for _, c in stops]); g = np.stack([np.interp(np.arange(BACK_H), ys, cs[:, k]) for k in range(3)], 1)
     return np.floor(g+np.where(np.arange(BACK_H) % 2, .75, .25)[:, None]).clip(0, 15).astype(int)
 SKY = slide((0, '102'), (40, '113'), (72, '315'), (98, '625'), (118, 'a35'), (134, 'd54'), (146, 'e73'), (247, 'e73'))
 # A: the furthest trees and the hills, then bushes.  B: the trees between, then the mist.  C: the nearest of the far trees, then the undergrowth
-BACK_A = slide((0, '103'), (50, '214'), (90, '425'), (120, '634'), (142, '733'), (160, '634'), (186, '545'), (194, '545'), (212, '435'), (247, '324'))
-BACK_B = slide((0, '102'), (50, '113'), (90, '314'), (125, '424'), (142, '523'), (152, '534'), (166, '644'), (186, '755'), (192, '755'), (206, '545'), (247, '324'))
-BACK_C = slide((0, '001'), (60, '102'), (110, '213'), (150, '213'), (182, '324'), (194, '424'), (206, '324'), (247, '112'))
+BACK_A = slide((0, '103'), (50, '214'), (90, '425'), (120, '634'), (142, '844'), (156, '857'), (170, '668'), (188, '668'), (200, '557'), (212, '446'), (247, '334'))
+BACK_B = slide((0, '102'), (50, '113'), (90, '314'), (125, '424'), (140, '534'), (152, '757'), (168, '879'), (184, '89a'), (194, '89a'), (208, '779'), (220, '557'), (247, '446'))
+BACK_C = slide((0, '001'), (60, '102'), (110, '213'), (150, '103'), (178, '214'), (196, '325'), (212, '224'), (247, '112'))
+CROWS = (("..##....", ".####...", "#..###..", "...####.", "...#####", "....####", ".....#.##", ".....#..#"), ("...##..", "#####..", "#..###.", "...####", "....###", ".....#.#", ".....#.#"))
+def crows(a, log, fade):
+    """Three crows, thin and hunched, in the cold light of the mist. Two are on a dead snag, and one is on the fallen trunk. log: the end of a branch of it. fade: thresholds that thin out the foot of the snag."""
+    h, w = a.shape; q = random.Random(5)
+    def limb(pts, foot=0):
+        for X, Y, R in curve(pts, 1):
+            for v in range(int(Y-R+.5), int(Y+R+.5)+1):
+                for i in range(int(X-R+.5), int(X+R+.5)+1):
+                    if not foot or (v-foot)/9 < fade[v % len(fade), i % w]: a[v, i % w] = 3
+    def crow(which, x, y, flip=False):
+        """Its claws go on (x, y), and its tail hangs past the perch."""
+        P = CROWS[which]
+        for j, z in enumerate(P):
+            for i, f in enumerate(z):
+                if f == '#': a[y-len(P)+j, (x+(5-i if flip else i-5)) % w] = 3
+    X = 57; limb([(X+1, 192, 3.2), (X, 186, 2.4), (X+2, 176, 1.8), (X+1, 168, 1.4), (X+1, 163, 1.3)], 183)
+    limb([(X+1, 182, 1.2), (X+7, 177, .9), (X+13, 176, .5), (X+22, 176, .4)]); limb([(X+1, 176, 1), (X-6, 173, .6), (X-10, 167, .4)]); limb([(X+1, 186, 1), (X-6, 183, .5), (X-10, 184, .4)]); limb([(X+10, 177, .5), (X+13, 182, .4)])
+    crow(0, X+1, 162); crow(1, X+18, 176); crow(0, log[0], log[1])
 def back():
     """0 is clear, and 1 to 3 are A, B and C."""
     w, h = BACK_W, BACK_H; rng = random.Random(12); a = np.zeros((h, w), int); y, x = np.mgrid[:h, :w]; b = np.tile(BAYER, (h//4+1, w//4+1))[:h, :w]
     top = noise(w, 8, 64, 8, 3)[0]*8+noise(w, 8, 24, 8, 4)[0]*3; depth = np.zeros((h, w)); deep = [0]
-    for X in range(w): a[int(158-top[X]):SPLIT, X] = 1                      # the horizon
+    for X in range(w): a[int(158-top[X]):LOW, X] = 1                      # the horizon
     def dot(v, i, c):
-        if 0 <= v < SPLIT: a[v, i % w] = c; depth[v, i % w] = deep[0]
+        if 0 <= v < LOW: a[v, i % w] = c; depth[v, i % w] = deep[0]
     def stem(pts, c):
         for X, Y, R in curve(pts, 1):
             for v in range(int(Y-R), int(Y+R)+1):
@@ -514,8 +532,13 @@ def back():
                 for i in range(int(X-k), int(X+k)+1): dot(v, i, c)
     def far_tree(X, wd, seed, lean, c, leafy):
         """A bent trunk that forks and forks again, up into thin leaves with gaps. How deep it stands in the mist is its own."""
-        r = random.Random(seed); f = SPLIT-r.uniform(56, 82); m = X+lean*.55; deep[0] = r.uniform(-12, 12) if c < 3 else (14, -14, 2, 20, -6, -18, 8)[int(X/52) % 7]; b = r.uniform(-5, 5)
-        stem([(X-1, SPLIT+3, wd*.9), (X+b*.3, SPLIT-14, wd*.6), (X+lean*.15+b, SPLIT-36, wd*.5), (m, f, wd*.44)], c)
+        r = random.Random(seed); f = 186-r.uniform(56, 82); m = X+lean*.55; deep[0] = r.uniform(-8, 8) if c < 3 else (4, -90, 1, 7, -90, -5, -90)[int(X/52) % 7]; b = r.uniform(-5, 5)
+        near = deep[0] < -50                                                  # a few stand this side of the mist, with their roots in the brush
+        if near: rooted.append((X, wd, r.randrange(999)))
+        stem([(X-1, LOW+3, wd*.9), (X+b*.3, LOW-14, wd*.6), (X+lean*.15+b, LOW-36, wd*.5), (m, f, wd*.44)], c)
+        if c > 1 and not near:                                                # roots that spread at the foot, where it stands in the mist
+            foot = (0, 0, 176, 186)[c]-deep[0]*.6
+            for q in (-1, -.5, .6, 1.1): stem([(X+q*wd*.25, foot-wd*1.2, wd*.26), (X+q*wd*.6, foot-wd*.35, wd*.16), (X+q*wd*1.25, foot+1, .5)], c)
         for side in (-1, 1):
             ex, ey = m+side*r.uniform(8, 24)+lean*.4, r.uniform(64, 92); stem([(m, f+3, wd*.36), (m+side*r.uniform(3, 8), f-14, wd*.28), (ex-side*r.uniform(2, 8), (f+ey)/2-4, wd*.2), (ex, ey, .7)], c)
             for _ in range(3): q = r.uniform(.25, .85); bx, by = m+(ex-m)*q, f+(ey-f)*q; d = r.choice((-1, 1)); stem([(bx, by, wd*.12+.3), (bx+d*7, by-r.uniform(1, 6), .8), (bx+d*r.uniform(10, 18), by-r.uniform(6, 18), .5)], c)
@@ -524,31 +547,83 @@ def back():
                 for _ in range(int(rx*ry*1.0)):
                     q, z = r.uniform(0, 6.283), math.sqrt(r.random())*1.1
                     for dx, dy in r.choice(LEAVES): dot(max(0, int(cy+math.sin(q)*z*ry+dy)), int(cx+math.cos(q)*z*rx+dx), c)
+    rooted = []
     # Three rows of trees, one behind another. Their gaps are uneven, and none is a multiple of another's, so the 384 pixels don't look like a pattern when they come round again
     r = random.Random(77)
     for c, gap, wide, leafy in ((1, 15, (2.0, 3.6), 1), (2, 25, (3.6, 5.6), 2), (3, 52, (6, 10), 3)):
         n = round(w/gap); at = r.uniform(0, gap)
         for i in range(n): far_tree(at+(i+r.uniform(-.38, .38))*w/n, r.uniform(*wide), r.randrange(9999), r.uniform(-24, 24), c, leafy)
     # The mist rises in front of them, stippled: thin and ragged above, solid below. Every tree goes into it at a height of its own, the further ones sooner
-    drift = noise(w, SPLIT, 48, 12, 31)*.6+noise(w, SPLIT, 16, 7, 32)*.4; b8 = b[:SPLIT]
-    row = np.array([10, 13, 6, -1])[a[:SPLIT]]; m = (y[:SPLIT]-161+row+depth[:SPLIT]+(drift-.5)*30)/np.array([22, 22, 28, 26])[a[:SPLIT]]; m = np.maximum(m, (y[:SPLIT]-177)/5)
-    a[:SPLIT][(m > b8) & (y[:SPLIT] > 146)] = 2
-    # ---- below the split: mist, then undergrowth. The rows around the split are one flat colour, so the step doesn't show
-    a[SPLIT-4:SPLIT+5] = 2; a[SPLIT+5:] = 2
-    low = noise(w, 8, 32, 8, 20)[0]*9+noise(w, 8, 12, 8, 21)[0]*5
-    def bush(cx, cy, rx, ry, c):
+    drift = noise(w, LOW, 48, 12, 31)*.6+noise(w, LOW, 16, 7, 32)*.4; b8 = b[:LOW]
+    row = np.array([10, 8, -3, -15])[a[:LOW]]; m = (y[:LOW]-161+row+depth[:LOW]+(drift-.5)*np.array([26, 26, 20, 10])[a[:LOW]])/np.array([22, 22, 24, 15])[a[:LOW]]; m = np.where(depth[:LOW] < -50, -1, np.maximum(m, (y[:LOW]-(LOW-7))/5))
+    a[:LOW][(m > b8) & (y[:LOW] > 146)] = 2
+    veil = noise(w, h, 44, 3, 35)*.7+noise(w, h, 14, 2, 36)*.3                # long thin streaks of mist, which pass in front of whatever is there
+    def log(X, Y, L, R, lean, c, seed, haze):
+        """A fallen trunk with its roots in the air. haze: how much of it the mist hides, more towards the ground."""
+        q = random.Random(seed); t = np.zeros_like(a); jag = [q.uniform(-7, 3) for _ in range(40)]; wide = lambda u: R*(1.2-.55*u)+.45*math.sin(u*23+seed)
+        for i in range(L):
+            u = i/L; cy = Y-lean*u+.8*math.sin(u*5+seed)
+            for v in range(int(cy-wide(u)), int(cy+wide(u))+1):
+                if i < L+jag[v % 40]: t[v, (X+i) % w] = c
+        def limb(px, py, ang, n, thick):
+            for k in range(n):
+                ang += q.uniform(-.22, .22); px += math.cos(ang); py -= math.sin(ang); z = max(.5, thick*(1-k/n))
+                for v in range(int(py-z), int(py+z)+1):
+                    for i in range(int(px-z), int(px+z)+1): t[max(0, min(h-1, v)), i % w] = c
+        for k in range(7): limb(X+2, Y+q.uniform(-R, R), 1.0+k*.42, q.randrange(7, 13), 1.4)       # the roots
+        for u in (.35, .62, .85): limb(X+L*u, Y-lean*u-R*.6, q.choice((.9, 1.3, 1.9)), q.randrange(8, 15), 1.3)
+        for v in range(h):
+            for i in range(w):
+                if t[v, i] and not (c == 1 and a[v, i] == 3) and (haze+(v-Y)/(R*2.2)+(drift[v % LOW, i]-.5)*.7 < b[v, i]): a[v, i] = 1 if c == 3 and not t[v-1, i] and (i+v) % 5 else c   # its top catches a little light
+    log(203, 183, 50, 3.0, 6, 3, 4, .12); log(272, 177, 44, 2.8, -4, 1, 9, 0); log(106, 176, 44, 2.6, 5, 1, 13, 0)            # far off, at the feet of the trees
+    crows(a, (251, 167), b)
+    # ---- lower down: brush that gets bigger, darker and closer together as it comes nearer, with mist left lying in the gaps. No line divides it from the trees: some of those stand in it
+    a[LOW:] = 2
+    for X, wd, seed in rooted:
+        q = random.Random(seed); foot = 209
+        for v in range(LOW-1, foot+4):
+            k = wd*(.9+max(0, (v-foot+12)/12)**2*.5)
+            for i in range(int(X-1-k), int(X-1+k)+1): a[v, i % w] = 3
+        for d in (-1, -.55, .5, 1.05):                                        # roots
+            L = wd*q.uniform(1.5, 2.3)
+            for k in range(int(L*2)):
+                u = k/(L*2); Y = foot-7*(1-u)**2+u*4; z = max(.5, wd*.34*(1-u))
+                for v in range(int(Y-z), int(Y+z)+1): a[v, int(X+d*(wd*.5+u*L)) % w] = 3
+    r = random.Random(41)
+    def bush(cx, cy, rx, ry, c, haze=0.0):
+        """haze: how far up the mist in front of it comes."""
         for _ in range(int(rx*ry*2.2)):
             q, m = r.uniform(0, 6.283), math.sqrt(r.random())*1.05; X, Y = cx+math.cos(q)*m*rx, cy+math.sin(q)*m*ry
-            if Y < SPLIT+5: continue
-            for dx, dy in r.choice(LEAVES): a[min(h-1, int(Y+dy)), int(X+dx) % w] = c
-    for k in range(16): bush(r.uniform(0, w), r.uniform(207, 212), r.uniform(12, 24), r.uniform(8, 13), 1)
-    for k in range(14): bush(r.uniform(0, w), r.uniform(217, 224), r.uniform(14, 28), r.uniform(9, 14), 3)
-    for X in range(w): a[int(222-low[X]*.4):, X] = 3
-    for k in range(26):                                                       # ferns
-        cx, base = r.uniform(0, w), 220
-        for q in range(-3, 4):
-            ang = q*.36+r.uniform(-.1, .1); px, py = cx, base; L = r.uniform(12, 20)
-            for m in range(int(L)): px += math.sin(ang)*1.0; py -= math.cos(ang)*(1.15-m/L*1.5*abs(math.sin(ang))); a[max(SPLIT+5, int(py)), int(px) % w] = 3; a[max(SPLIT+5, int(py)+1), int(px-1) % w] = 3 if m % 2 else a[max(SPLIT+5, int(py)+1), int(px-1) % w]
+            for dx, dy in r.choice(LEAVES):
+                v, i = min(h-1, int(Y+dy)), int(X+dx) % w
+                if haze and (a[v, i] == 3 or (v-cy)/ry*.6+haze > b[v, i]): continue
+                a[v, i] = c
+    def twigs(cx, base, n, tall, c):
+        for q in range(-(n//2), n//2+1):
+            ang = q*.3+r.uniform(-.12, .12); px, py = cx+q*.6, base; L = r.uniform(.6, 1)*tall
+            for m in range(int(L)):
+                px += math.sin(ang); py -= math.cos(ang)*(1.1-m/L*1.3*abs(math.sin(ang))); a[int(py), int(px) % w] = c
+                if c == 3 and m % 2: a[int(py)+1, int(px-1) % w] = c
+    feet = [22, 97, 153, 190, 266, 328, 378]
+    for X in feet+[60, 124, 226, 296, 352]:                                   # far brush, in low clumps round the feet of the trees
+        for k in range(3): bush(X+r.uniform(-20, 20), r.uniform(184, 192), r.uniform(6, 13), r.uniform(2.5, 5), 1, .42)
+        if r.random() < .6: twigs(X+r.uniform(-14, 14), r.uniform(186, 192), 3, 9, 1)
+    for k in range(22): bush(r.uniform(0, w), r.uniform(195, 204), r.uniform(9, 20), r.uniform(4, 8), 1, .22)
+    for k in range(16): bush(r.uniform(0, w), r.uniform(206, 213), r.uniform(12, 24), r.uniform(6, 11), 1)
+    tall = noise(w, 8, 48, 8, 20)[0]*.7+noise(w, 8, 19, 8, 21)[0]*.3; tall = ((tall-tall.min())/(tall.max()-tall.min()))**1.4       # near brush: thickets in some places, almost nothing in others
+    for k in range(60):
+        X = r.uniform(0, w); t = tall[int(X)]; bush(X, 222-t*r.uniform(6, 25), r.uniform(5, 13)*(1.25-.5*t), r.uniform(3.5, 7), 3)
+    for X in range(w): a[int(223-tall[X]*12):, X] = 3
+    for k in range(34): X = r.uniform(0, w); twigs(X, 219-tall[int(X)]*20, 7 if k % 3 else 3, r.uniform(9, 15) if k % 3 else r.uniform(14, 21), 3)
+    log(148, 207, 66, 3.8, 8, 3, 15, -.35); log(326, 205, 46, 3.2, -5, 3, 22, -.35)       # nearer, in the undergrowth
+    for v in range(174, 206):                                                 # the veil. It is thickest where the trees meet the brush
+        for i in range(w):
+            if a[v, i] and (veil[v, i]-.64-abs(v-189)*.012)*9 > .12+.88*b[v, i]: a[v, i] = 2
+    for X, Y, gap in ((306, 207, 3),):                                         # one pair of eyes. They are holes, and the sky's colour behind them is still the orange of the horizon
+        for i in range(-3, gap+4):
+            for v in range(-3, 4):
+                if math.hypot((i-gap/2)/(gap/2+3), v/3.2) < 1: a[Y+v, (X+i) % w] = 3       # something dark around them
+        for i in (0, gap): a[Y, (X+i) % w] = 0
     return a
 
 # ---- the sky: stars, a new moon and the tip of the sun -------------------------------------------------------------------------
@@ -646,14 +721,35 @@ def rings(pic, cx, cy, r, seed):
             pic[cy+j, cx+i] = c
 def stump(pic, x0, w, h, seed):
     """A sawn stump, with its roots still in the ground. A low one she can walk past. A tall one is in her way."""
-    c = x0+w/2; y0 = GROUND-h; a = np.zeros_like(pic); tall = h > 20; r = w/2-(7 if tall else 5); q = 1.5 if tall else 1
-    grow(a, [([(c, GROUND+6, r+2.5), (c, GROUND-h*.45, r+.3), (c, y0+6, r)], seed, 0, 0), ([(c-r*.5, GROUND-9*q, 7), (c-r*1.05, GROUND-2, 4), (c-r*1.5, GROUND+3, 2)], seed+1, 0, 2), ([(c+r*.5, GROUND-9*q, 7), (c+r*1.05, GROUND-2, 4), (c+r*1.5, GROUND+3, 2)], seed+2, .04, 2), ([(c-1, GROUND-9*q, 6), (c+2, GROUND+4, 5)], seed+3, .04, 0)])
-    a[:y0+5] = 0; pic[a > 0] = a[a > 0]; R = r+1; f = 5.2 if tall else 4.4
-    for i in range(int(-R), int(R)+1):                                        # the cut top, a flat oval with its rings
-        t = f*math.sqrt(max(0, 1-(i/R)**2))
-        for j in range(int(f+.1-t), int(f+.1+t)+1): d = math.hypot(i/R, (j-f-.1)/(f+.2)); pic[y0+j, int(c)+i] = (LIT if i > -r*.3 or j < 4 else MID) if d > .82 else INK if d < .12 or (tall and i > 0 and abs(j-f-i*.12) < .5) else WOOD if int(d*(9 if tall else 6.5)) % 2 else MID
-    if tall:                                                                  # an axe, left in it
-        for i in range(17): X, Y = int(c-3-i*.8), int(y0-1-i*.75); pic[Y, X] = LIT if i % 4 else MID; pic[Y+1, X] = INK
+    c = x0+w/2; y0 = GROUND-h; a = np.zeros_like(pic); tall = h > 20; r = w/2-(8 if tall else 5.5); f = 3.2 if tall else 2.3; g = GROUND; R = r+.6
+    limbs = [((-.75, 15, 5.5), (-1.25, 5, 4), (-1.75, -3, 1.6)), ((.8, 13, 5.5), (1.25, 4, 4), (1.7, -3, 1.6)), ((-.25, 12, 5), (-.45, 3, 4.4), (-.7, -4, 2.6)), ((.35, 10, 5), (.5, 2, 4.2), (.8, -4, 2.4))]
+    q = 1 if tall else .55
+    grow(a, [([(c, g+6, r+1.5), (c-.5, g-h*.4, r+.1), (c, y0+f, r)], seed, .01, 0)]+[([(c+x*r, g-y*q, t*(.62+.38*q)) for x, y, t in p], seed+1+k, (.0, .05, -.03, .04)[k], 2) for k, p in enumerate(limbs)])
+    a[:int(y0+f)] = 0; n = noise(64, 64, 5, 5, seed+9)
+    for i in range(int(-R)-1, int(R)+2):                                       # under the rim the bark is in shadow, then it catches the light
+        for j in range(4):
+            Y, X = int(y0+f+f*math.sqrt(max(0, 1-(i/(R+1))**2)))+j, int(c)+i
+            if a[Y, X] and j < 2 and (j == 0 or (X+Y) % 2): a[Y, X] = INK if i < R*.4 else DARK
+    for Y in range(int(y0+f), g+3):                                            # moss on the side away from the light, thickest low down
+        for X in range(int(x0)-4, int(x0+w*.62)):
+            if a[Y, X] and n[Y % 64, X % 64]+.34*(Y-y0)/h-.5*max(0, (X-x0)/w-.12) > .92: a[Y, X] = LEAF if BAYER[Y % 4, X % 4] < .6 else DARK
+    pic[a > 0] = a[a > 0]
+    for i in range(int(-R), int(R)+1):                                        # the cut top, a flat oval with its rings, off centre
+        for j in range(int(2*f)+2):
+            u, v = (i+.5)/R, (j+.5-f)/f; d = math.hypot(u, v)
+            if d > 1.04: continue
+            e = math.hypot(u-.16*(1-d), v+.1*(1-d)); ring = (e*(6.2 if tall else 4.4)+.25*(n[(j*5) % 64, (i*2) % 64]-.5)) % 1; B = BAYER[(y0+j) % 4, (int(c)+i) % 4]; light = .56+.26*u-.16*v
+            k = LIT if light+(B-.5)*.4 > .62 else MID
+            if d > .86: k = (LIT if v < 0 or u > .45 else WOOD) if d < 1 else DARK                 # the bark around it
+            elif ring < .34: k = WOOD
+            if e < .13 or (tall and .1 < u < .75 and abs(v-.55*u) < .16) or (-.8 < u < -.25 and abs(v+.3*u) < (.14 if tall else .2)): k = INK if e < .13 or B < .7 else WOOD
+            pic[y0+j, int(c)+i] = k
+    if tall:
+        for k, (X, Y) in enumerate(((int(c+r*.45), g-15), (int(c+r*.62), g-11))):   # two shelves of fungus
+            for i in range(-3, 4):
+                pic[Y, X+i] = LIT if abs(i) < 3 else MID
+                if abs(i) < 3: pic[Y+1, X+i] = WOOD if i < 1 else MID; pic[Y+2, X+i] = INK if (i+k) % 3 else DARK
+        for i in range(17): X, Y = int(c-3-i*.8), int(y0-1-i*.75); pic[Y, X] = LIT if i % 4 else MID; pic[Y+1, X] = INK   # an axe, left in it
         for j in range(-4, 4):
             for i in range(-3, 3): pic[y0+j-1, int(c)-1+i-(j < 0)] = LIT if i == 2 else MID if i > -1 else INK
 def wall(pic, x0, x1, h):
@@ -677,31 +773,57 @@ def wall(pic, x0, x1, h):
             if v < -.35 and Y > 5 and n1[(Y//2+17) % 64, (X+40) % 128] > .66 and edge > .55: c = LEAF if v < -.62 or (X+Y) % 2 else c
             pic[y0+Y, x0+X] = c
 def fence(pic, x0, x1):
-    """Split rails between leaning posts. One has snapped, and hangs to the ground. Passed, not climbed."""
-    a = np.zeros_like(pic); g = GROUND
-    def rail(X0, Y0, X1, Y1, seed):
-        for X in range(X0, X1):
-            q = (X-X0)/(X1-X0); y = Y0+(Y1-Y0)*q+.9*math.sin(X*.21+seed); n = GRAIN[0][(X+seed*17) % 128, 7*seed % 64]
-            for j in range(-3, 3): a[int(round(y))+j, X] = INK if j in (-3, 2) else (LIT if n > .3 else MID) if j == -2 else MID if j == -1 and (X+seed) % 7 else WOOD if j < 1 or n > .45 else DARK
+    """Split rails between leaning posts, in the same wood as the trees. One rail has snapped, and hangs to the ground. Passed, not climbed."""
+    a = np.zeros_like(pic); g = GROUND; back = np.zeros_like(pic)
+    def rail(pts, seed, glow=0.0): wood(a, [(x0+x, g-y, t) for x, y, t in pts], seed, glow)
     def post(X, top, lean, seed):
-        for Y in range(g-top, g+3):
-            q = (g-Y)/top; c = X+lean*q; w = 3.2+.8*(1-q)
-            for i in range(-6, 7):
-                u = (i+.5-(c-int(c)))/w; P = int(c)+i
-                if abs(u) > 1.12 or (Y < g-top+3 and u < 1-(Y-(g-top))*.75): continue           # its top is cut at a slant
-                n = GRAIN[0][(Y+seed*31) % 128, (P*3+seed*9) % 64]; v = .50+.30*u+(n-.5)*.55; a[Y, P] = INK if abs(u) > .95 else LIT if Y < g-top+4 and u > .3 else shade(v, P, Y, .2) if v > .4 else WOOD if n > .3 else INK
-    rail(x0+3, g-24, x0+42, g-23, 1); rail(x0+36, g-23, x1-1, g-26, 2); rail(x0+1, g-12, x0+39, g-11, 3); rail(x0+39, g-11, x1-3, g-2, 4)
-    for X, top, lean, seed in ((x0+9, 33, 1.5, 1), (x0+37, 31, -2.5, 2), (x1-7, 34, 2, 3)): post(X, top, lean, seed)
-    for X, Y in ((x0+3, g-24), (x0+1, g-12), (x1-2, g-26)):                    # sawn ends
-        for j in range(-2, 2): a[Y+j, X] = LIT if j < 1 else MID
-    pic[a > 0] = a[a > 0]
+        b = np.zeros_like(pic); wood(b, [(X-lean*.1, g+3, 4.1), (X+lean*.4, g-top*.5, 3.7), (X+lean, g-top-2, 3.4)], seed, .03)
+        for i in range(-6, 7):                                                # its top is split off at a slant
+            P = int(X+lean)+i; e = g-top+int((3-i)*.6); b[:e, P] = 0
+            if b[e, P]: b[e, P] = LIT; b[e+1, P] = LIT if i > -1 else MID
+        m = b > 0; sh = np.roll(m, 2, 1) & ~m & (a > 0); a[sh & ((np.indices(a.shape).sum(0) % 2) == 0)] = INK   # its shadow on the rails
+        a[m] = b[m]
+    rail([(2, 24, 2.6), (14, 23.4, 3), (28, 22.4, 2.8), (42, 23, 2.5)], 31, .05); rail([(37, 22, 2.5), (48, 23.6, 2.9), (62, 26, 2.6)], 37, .05)
+    rail([(1, 12, 2.6), (13, 12.6, 3), (27, 11, 2.8), (41, 11.6, 2.5)], 42, .02); rail([(38, 11, 2.7), (48, 6.5, 2.7), (60, 0, 2.1)], 45, .02)
+    for X, top, lean, seed in ((x0+10, 33, 1.5, 51), (x0+37, 30, -2.5, 53), (x1-7, 34, 1.5, 56)): post(X, top, lean, seed)
+    for x, y in ((2, 24), (1, 12)):                                            # sawn ends
+        for j in range(-2, 2): a[g-y+j, x0+x-1] = LIT if j < 1 else MID
+    a[:, :x0-2] = 0; a[:, x1:] = 0; pic[a > 0] = a[a > 0]
 def shrine(pic, x0):
-    """A wayside post with a little roof over it: the first sign of people."""
-    for j in range(50): pic[GROUND-48+j, x0+13:x0+19] = [INK, WOOD, WOOD, WOOD if j % 7 else INK, MID, LIT]
-    for j in range(11):
-        for i in range(-2-j, 4+j): pic[GROUND-60+j, x0+15+i] = INK if j == 10 or i == -2-j else LIT if i >= 2+j else DARK if (i+j) % 4 else INK
-    pic[GROUND-49:GROUND-31, x0+7:x0+25] = WOOD; pic[GROUND-49:GROUND-31, x0+7] = INK; pic[GROUND-49:GROUND-31, x0+24] = LIT; pic[GROUND-32, x0+7:x0+25] = INK; pic[GROUND-49, x0+7:x0+25] = INK
-    pic[GROUND-46:GROUND-34, x0+11:x0+21] = INK; pic[GROUND-40:GROUND-34, x0+15:x0+17] = LIT; pic[GROUND-41, x0+15:x0+17] = FIRE; pic[GROUND-43:GROUND-41, x0+15] = FIRE   # a candle, still lit
+    """A wayside shrine: a box on a post, no taller than she is, with a candle in it, and the first sign of people. x0: a multiple of 16. The candle is all in the middle column, so only that has to be drawn again when it flickers."""
+    a = np.zeros_like(pic); g = GROUND; C = x0+24; n = noise(64, 64, 5, 4, 77)
+    for X, Y, rx, ry, t in ((C-6, g-1, 5, 3.4, -.06), (C+5, g-1, 5.5, 4, .06)):                                                              # stones around its foot
+        for y in range(int(Y-ry), g+2):
+            for x in range(int(X-rx), int(X+rx)+1):
+                u, v = (x+.5-X)/rx, (y+.5-Y)/ry; d = math.hypot(u, v)
+                if d < 1: a[y, x] = shade(.48+t+.24*u-.30*v+(n[(y+9) % 64, x % 64]-.5)*.3-(.3 if d > .8 and u-v < 0 else 0), x, y)
+    wood(a, [(C-.5, g-1, 3.4), (C-.5, g-14, 3), (C, g-32, 3)], 71, .03)                                                                      # the post, and two braces
+    wood(a, [(C-2, g-22, 1.5), (C-7, g-31, 1.5)], 72, -.04); wood(a, [(C+2, g-22, 1.5), (C+7, g-31, 1.5)], 73, .08)
+    T, B, W2 = g-49, g-32, 9                                                                                                                 # the box: its top, its floor, and half its width
+    flick = (0, 1, -1, 2)[POSE]; fx, fy = C-.5, B-7; arch = lambda x, y: abs(x+.5-C) < 5.2 and y < B-2 and (y >= B-9 or math.hypot(x+.5-C, y+.5-(B-9)) < 5.3)
+    for y in range(T, B+1):
+        for x in range(C-W2-2, C+W2+2):
+            u = (x+.5-C)/W2; far = math.hypot(x+.5-fx, (y+.5-fy)*.9)
+            if y >= B-1:                                                      # the sill, with light on it from above
+                if y < B or abs(u) < 1: a[y, x] = FIRE if abs(x+.5-fx) < 4 and y < B and (x+y) % 2 else LIT if y < B and u > -.6 else MID if y < B else INK
+            elif abs(u) >= 1: continue
+            elif arch(x, y):                                                  # inside: the light falls away from the flame
+                v = 1.12-far/6.6+.05*flick+(BAYER[y % 4, x % 4]-.5)*.5; a[y, x] = FIRE if v > .74 else WOOD if v > .34 else DARK if v > .16 else INK
+            elif any(arch(x+i, y+j) for i, j in ((1, 0), (-1, 0), (0, 1))): a[y, x] = FIRE if (x+y) % 2 and y > T+5 else LIT if u > 0 else MID        # its carved edge glows
+            else: a[y, x] = INK if u < -.88 else LIT if u > .88 and y % 5 else MID if u > .5 or (u > 0 and (x+y) % 2) else WOOD if (x+y) % 2 or u < -.6 else DARK
+    a[B-5:B-2, C-1:C+1] = [MID, LIT]                                          # the candle, and its flame
+    for j, (l, w) in enumerate({0: ((-1, 2), (-1, 2), (0, 1)), 1: ((-1, 2), (0, 2), (1, 1)), 2: ((-1, 2), (-2, 2), (-2, 1)), 3: ((-1, 2), (-1, 1))}[POSE]):
+        for i in range(-1, w+1): a[B-6-j, C+l+i] = FIRE
+        for i in range(w): a[B-6-j, C+l+i] = LIT if j < 2 else FIRE
+    for y in range(T-11, T+4):                                                # the roof: two slopes of split shingles that hang over the sides, light on the right
+        for x in range(C-15, C+15):
+            u = x+.5-C; d = y-(T-10+abs(u)*.78)
+            if not 0 <= d < 5 or abs(u) > 13: continue
+            part = (abs(u)+int(d/2.5)*1.9+(u > 0)*1.3) % 4; v = (.62 if u > 0 else .38)+(n[y % 64, (x*2) % 64]-.5)*.4-(.32 if part < .9 else 0)
+            a[y, x] = LIT if d < 1 and u > -9 else INK if d >= 4 else shade(v, x, y)
+            if d < 2 and u < -3 and n[(y+20) % 64, (x+11) % 64] > .6: a[y, x] = LEAF                                                       # moss
+    for k in range(3): a[T-11-k, C+k//2] = LIT; a[T-11-k, C-1-k//2] = MID       # the ends of the gable boards cross at the top
+    pic[a > 0] = a[a > 0]
 # ---- the sections -----------------------------------------------------------------------------------------------------------------
 # Each is 256 wide, and starts and ends on open ground at the same height, so any can follow any. SOLID blocks her from every side, and LEDGE only holds her from above.
 # ROOTS are solid, but her hands can't catch hold of them, and nor can she of a BRAMBLE, which goes when it has been cut twice. A box is (left, right, top, bottom, kind), in pixels above GROUND.
@@ -784,12 +906,19 @@ def fog():
         q = f*2*math.pi/FOG_FRAMES; row = []
         for g, hs in enumerate(FOG_BANDS):
             for b, h in enumerate(hs):
-                i = g*3+b; a = np.zeros((h, 48), int); n = NOISE[i]
+                i = g*3+b; a = np.zeros((h, 48), int); n = NOISE[i]; q2 = random.Random(640+i); S = []; N = 3 if h < 9 else 4
+                for k in range(N):                                                          # each strand: its height, where it starts and ends, how it curls, and how thick it is
+                    x0 = q2.uniform(0, 20); S.append(((k+.5)*h/N+q2.uniform(-.4, .4), x0, min(48, x0+q2.uniform(20, 38)), q2.uniform(.5, 1.5), q2.uniform(.13, .24), q2.uniform(0, 6), q2.uniform(.55, 1.0)))
                 for y in range(h):
                     for x in range(48):
-                        u = (x+.5)/24-1; v = (y+.5)/h*2-1+.22*math.sin(x*.17+i*2+.6*math.sin(q)); lump = n[(y*2+round(1.5*math.sin(q+1))) % 64, (x+round(5*math.cos(q))) % 64]
-                        e = (1-abs(u)**2.4)*max(0, 1-abs(v)**2.2)*(.15+1.6*lump); t = SCATTER[y+i*9, x]
-                        if e > .08+.36*t: a[y, x] = 1 if e > .66+.75*t else 2 if e > .28+.52*t else 3
+                        e = 0
+                        for k, (cy, x0, x1, bend, turn, at, thick) in enumerate(S):
+                            u = (x+.5-x0)/(x1-x0)+.04*math.sin(q+k)
+                            if 0 < u < 1:
+                                c = cy+bend*math.sin(x*turn+at+.9*math.sin(q+k*2)); lump = n[(k*17+5) % 64, (x*2+round(6*math.cos(q+k))) % 64]
+                                e = max(e, (4*u*(1-u))**.8*(.10+1.35*lump)*max(0, 1-((y+.5-c)/(1.5*thick))**2))
+                        t = SCATTER[y+i*9, x]
+                        if e > .10+.34*t: a[y, x] = 1 if e > .62+.5*t else 2 if e > .30+.45*t else 3
                 row.append(a)
         out.append(row)
     return out
@@ -816,10 +945,11 @@ def moving():
 def tiles(pic):
     """The picture as 16x16 tiles, column by column."""
     return [pic[y:y+16, x:x+16].astype(np.uint8).tobytes() for x in range(0, pic.shape[1], 16) for y in range(0, pic.shape[0], 16)]
+CANDLES = {('a wayside shrine', 8)}                                           # the section and the column with a candle, whose low tiles may move too
 def cells():
     """For each section, the tiles that move: (column, row, the tile in each pose). The grass isn't in the tiles, and moves by itself."""
-    P = [[tiles(s.pic) for s in p] for p in moving()]; out = [[(k//16, k % 16, [p[i][k] for p in P]) for k in range(256) if len({p[i][k] for p in P}) > 1] for i in range(len(P[0]))]
-    return [[q for q in s if q[1] < 8] for s in out]
+    all = moving(); sections_names = [s.name for s in all[0]]; P = [[tiles(s.pic) for s in p] for p in all]; out = [[(k//16, k % 16, [p[i][k] for p in P]) for k in range(256) if len({p[i][k] for p in P}) > 1] for i in range(len(P[0]))]
+    return [[q for q in s if q[1] < 8 or (sections_names[i], q[0]) in CANDLES] for i, s in enumerate(out)]
 if __name__ == '__main__':
     S = sections(); seen = {}
     for s in S: n = len(seen); [seen.setdefault(t, len(seen)) for t in tiles(s.pic)]; print(f'{s.name:28} {len(seen)-n:4} new tiles')

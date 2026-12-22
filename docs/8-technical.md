@@ -116,9 +116,9 @@ The machine has no hardware flip, so facing the other way costs either memory or
 | Tower climb | Up and down | 32 pixels sideways |
 | Tower roof | Not at all | |
 
-- **Front layer:** sections are maps of 16×16 tiles, 256 pixels wide, that can follow each other in any order. Only the strip about to appear is drawn, and the picture wraps around in memory, so a stage can be any length. The forest has 12 sections, made from 643 tiles, and 19 more for the leaves that move. **682 is the most a stage can have,** because the map stores where each one starts in 16 bits, and a tile is 96 bytes. Storing tile numbers instead would lift that, for a little more work on each tile drawn.
+- **Front layer:** sections are maps of 16×16 tiles, 256 pixels wide, that can follow each other in any order. Only the strip about to appear is drawn, and the picture wraps around in memory, so a stage can be any length. The forest has 12 sections, made from 646 tiles, and 24 more for the leaves and the candle that move. **682 is the most a stage can have,** because the map stores where each one starts in 16 bits, and a tile is 96 bytes. Storing tile numbers instead would lift that, for a little more work on each tile drawn.
 - **Which section comes next** is picked as it's needed, from the ones for the part of the music being played. The same one never comes twice in a row.
-- **Back layer:** a repeating picture that scrolls more slowly and needs almost no drawing. In the forest it is 384 pixels wide, so its trees are slow to repeat, and the undergrowth scrolls twice as fast as the trees behind it. *(Proposed)* It can change between the opening, middle and closing sections, to bring the destination into view.
+- **Back layer:** a repeating picture that scrolls more slowly and needs almost no drawing. In the forest it is 384 pixels wide, so its trees are slow to repeat, and it scrolls at a quarter of the ground's speed. The colour behind it is the sky's, which also fills the borders at the left and right of the screen. *(Proposed)* It can change between the opening, middle and closing sections, to bring the destination into view.
 - **The sky stays fixed to the screen.**
 - **The village must fit in one screen height,** rooftops included, and the tower is one screen wide.
 - *(Proposed)* The camera drifts gently instead of copying every jump, so aiming stays comfortable.
@@ -127,7 +127,7 @@ The machine has no hardware flip, so facing the other way costs either memory or
 
 Every line has the same layout: wait, sky colour, three back colours, then one front colour. The waits and the sky never change. When a layer moves up or down, the blitter copies its colours from a table covering its full height. Two lists are used in turn, so the copper never reads a half-changed one.
 
-**Two speeds in one layer:** where the undergrowth starts, one line of the back layer takes a longer or shorter step to the next, which moves everything below it sideways. The fine scroll follows two lines later. This borrows the front colour of three lines, so it needs a place where the front colours don't change and the back layer is one flat colour.
+**Tried and dropped:** scrolling the undergrowth twice as fast as the trees behind it. It broke up the picture.
 
 ### Leaves and grass that move
 
@@ -141,6 +141,7 @@ Every line has the same layout: wait, sky colour, three back colours, then one f
 Now and then a gust stirs the low leaves and the grass, and grass leans away from the heroine's feet. For leaves, the tile is swapped for another in the map, then drawn again on the screen. Grass is drawn again in another pose. [`breeze.h`](../prototype/step2/src/breeze.h) does it.
 
 - **It only uses time spent waiting for the beam,** at most 11 columns an update. When there is no such time, the leaves wait.
+- **The candle in the wayside shrine flickers** the same way, all the time, with a table of poses in place of the wind.
 - **Leaves and grass near the beast, her brother or an arrow stay still,** because drawing them again would cut into the figure.
 - **Anything in the map can move this way,** at 96 bytes for each extra tile.
 
@@ -154,8 +155,8 @@ The heroine never reaches the layer of earth under the grass, so her six sprites
 
 - **Two lines of the picture set it up.** They have a copper list of their own, which the main list jumps to, and which jumps back. It gives the sprites new pictures, places and colours. [`fog.h`](../prototype/step2/src/fog.h) does this.
 - **After that it costs the copper nothing.** Each sprite draws three pieces, one below the other, and the data itself says where the next one goes.
-- **The wisps are nearer than the earth.** They scroll 1.25 to 1.8 times as fast, the lowest ones most. They also drift by 8 to 17 pixels a second when the view stands still, and their shapes change in a cycle of 4 frames.
-- **Their dither has no pattern.** A regular pattern that slides over the earth's own dither makes moire. They have three colours, light in the middle.
+- **The wisps scroll at half the speed of the ground.** Faster than the ground looked odd, whizzing by. They also drift by 4 to 11 pixels a second, and their shapes change in a cycle of 4 frames. `FOG_SCROLL` sets the speed.
+- **Their dither has no pattern.** A regular pattern that slides over the earth's own dither makes moire. They have three colours, light in the middle. They are thin, broken strands, so the earth shows between them.
 - **It takes about 5 KB of chip RAM,** and hardly any processor time.
 - **Sprites 6 and 7 can't help.** Scrolling takes away the memory reads that would give them pictures.
 - **An earlier version** showed sprites 6 and 7 over and over across the screen, on 12 lines over the grass. It made moire, and it cost about 3% of an update.
@@ -520,7 +521,7 @@ The heroine's movement and weapons, on step 1's single screen: [program and inst
 | With the new trees and moving leaves: the demo, and three random runs | 86 to 88% | 99% | 0 of 6,788 | 0 |
 | With the denser distance, and the stars, moon and sun: the same four runs | 87 to 89% | 102% | 0 of 6,788 | 0 |
 | With the grass layer, and new ground and objects: the demo twice, and two random runs, one of them longer | 85 to 88% | 110%, still shown on time | 0 of 9,867 | 0 |
-| With slopes, brambles, the tunnel and fog: the demo, and two random runs | 88 to 89% | 119%, still shown on time | 0 of 4,683 | 0 |
+| With slopes, brambles, the tunnel and fog: the demo, and two random runs | 88 to 89% | 119%, still shown on time | 0 of 4,786 | 0 |
 
 - **Where the time went:** about 3% on what she can stand on and how the beast and brother climbed the banks it had then, 1% on the copper list, and the rest on drawing.
 - **The moving leaves account for the higher average.** They fill time that was spent waiting.
