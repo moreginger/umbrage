@@ -6,7 +6,7 @@
 - Which images capture it?
 - How are the player, companion, beast and scenery told apart at a glance, even when they overlap?
 - The companion's torch needs a few bright colours in every stage.
-- The player has 15 colours of her own. The companion, the beast and the front scenery share 7, so each stage's 7 must suit all three. See [Technical](8-technical.md#display).
+- The player has 15 colours of her own. The companion, the beast and the front scenery share 7, so each stage's 7 must suit all three. In the forest, the leaves above and the earth below have colours of their own. See [Technical](8-technical.md#the-forests-colours).
 - Artwork uses dithering to suggest more colours.
 
 ## Making the art and music

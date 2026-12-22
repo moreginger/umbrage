@@ -80,6 +80,24 @@ INLINE UBYTE *spot(const struct Layer *l, WORD x, WORD rel) {
 }
 INLINE void tile_setup(void) { wait_blit(); hw.bltcon0 = 0x09f0; hw.bltcon1 = 0; hw.bltafwm = hw.bltalwm = 0xffff; hw.bltamod = 0; hw.bltdmod = ROW - 2; }
 INLINE void tile_part(UBYTE *d, const UBYTE *s, UWORD lines) { wait_blit(); hw.bltapt = (APTR)s; hw.bltdpt = d; hw.bltsize = (lines * 3) << 6 | 1; }
+// Grass is laid over the tiles whenever a column of them is drawn, so it covers the foot of whatever stands behind it.
+enum { RING = 64 };                                            // the map is a loop of this many columns: see sections.h
+static UWORD ring[RING * MAP_ROWS], lawn[RING]; static UBYTE lean[RING];   // lawn: the top line and the kind of grass in each column, or 0. lean: the pose it is in
+static UBYTE *grass_art; static UWORD to_list;                 // to_list: scenery goes on the list, not straight to the blitter
+static void later_grass(UBYTE *d, const UBYTE *mask, const UBYTE *art, UWORD lines, WORD dmod);
+INLINE void grass_part(UBYTE *d, const UBYTE *mask, const UBYTE *art, UWORD lines, WORD dmod) {
+    if (to_list) { later_grass(d, mask, art, lines, dmod); return; }
+    wait_blit(); hw.bltcon0 = 0x0fca; hw.bltcon1 = 0; hw.bltafwm = hw.bltalwm = 0xffff; hw.bltamod = hw.bltbmod = 0; hw.bltcmod = hw.bltdmod = dmod;
+    hw.bltapt = (APTR)mask; hw.bltbpt = (APTR)art; hw.bltcpt = d; hw.bltdpt = d; hw.bltsize = (lines * 3) << 6 | 1;
+}
+// Lays the grass of one column on lines y to y + h, which start at d. The memory is a loop: "left" lines before it goes back by "total".
+static void lay_grass(UBYTE *d, WORD left, UWORD line, UWORD total, WORD x, WORD y, WORD h) {
+    UWORD i = x & (RING - 1), g = lawn[i]; if (!g) return;
+    const struct Kind *k = grass_kinds + (g & 255) - 1; WORD from = (g >> 8) - y, n = k->h; UWORD skip = 0; if (from < 0) { skip = -from; n += from; from = 0; } if (from + n > h) n = h - from; if (n <= 0) return;
+    const UBYTE *mask = grass_art + k->at[lean[i]] * 2 + skip * 6, *art = mask + k->h * 6; if (from) d += muluw(from, line); if (from >= left) { d -= total; left = 0x7fff; } else left -= from;
+    if (left < n) { grass_part(d, mask, art, left, line / 3 - 2); d += muluw(left, line); d -= total; mask += left * 6; art += left * 6; n -= left; }
+    grass_part(d, mask, art, n, line / 3 - 2);
+}
 static void tile_column(struct Layer *l, WORD x) {
     UWORD c = (UWORD)x % map_cols, r = (UWORD)(l->y >> 4) % map_rows; const UWORD *m = map + c * map_rows + r, *end = map + (c + 1) * map_rows;
     UBYTE *d = l->mem + l->start + ((x - l->x) << 1); WORD left = l->split; tile_setup();
@@ -89,8 +107,9 @@ static void tile_column(struct Layer *l, WORD x) {
         if (left > 0 && left < 16) { tile_part(d, s, left); d -= TOTAL; tile_part(d + line_ofs[left], s + left * 6, 16 - left); }
         else tile_part(d, s, 16);
     }
+    lay_grass(l->mem + l->start + ((x - l->x) << 1), l->split, LINE, TOTAL, x, l->y, LINES);
 }
-static void tile_row(struct Layer *l, WORD y) {                // a row can run off the end of memory and carry on at the start, like a column
+static void tile_row(struct Layer *l, WORD y) {                // a row can run off the end of memory and carry on at the start, like a column. The only rows it draws are at the very top of the map, far above the grass
     UWORD r = (UWORD)(y >> 4) % map_rows, c = (UWORD)l->x % map_cols; WORD rel = y - l->y, left = l->split - rel; UBYTE *d = spot(l, l->x, rel); tile_setup();
     const UWORD *m = map + muluw(c, map_rows) + r; UWORD whole = left <= 0 || left >= 16, more = whole ? 0 : line_ofs[left];
     for (UWORD i = COLS; i; i--, d += 2) {
@@ -194,7 +213,9 @@ static void check_marks(void) {                               // afterwards: was
 }
 // ---- one screen, no master copy: the layer is 16 lines taller, and each big figure has a small clean patch of scenery behind it ----
 static UWORD blank;                                            // the empty tile
-static UWORD to_list;                                          // scenery goes on the list, not straight to the blitter
+static void later_grass(UBYTE *d, const UBYTE *mask, const UBYTE *art, UWORD lines, WORD dmod) {
+    struct Op *o = new_op(); o->con = 0x0fca0000; o->masks = 0xffffffff; o->c = d; o->b = art; o->a = mask; o->d = d; o->mods_ad = PAIR(0, dmod); o->mods_cb = PAIR(dmod, 0); o->size = (lines * 3) << 6 | 1;
+}
 INLINE void column_part(UBYTE *d, const UBYTE *s, UWORD lines, UWORD con, WORD dmod) {
     if (to_list) { later_copy(d, s, 1, lines * 3, dmod, 0); op_end[-1].con = (ULONG)con << 16; return; }
     wait_blit(); hw.bltcon0 = con; hw.bltapt = (APTR)s; hw.bltdpt = d; hw.bltsize = (lines * 3) << 6 | 1; }
@@ -202,6 +223,7 @@ INLINE void column_part(UBYTE *d, const UBYTE *s, UWORD lines, UWORD con, WORD d
 static void column(UBYTE *d, WORD left, UWORD line, UWORD total, WORD x, WORD y, UWORD h) {
     UWORD c = (UWORD)x % map_cols, r = (UWORD)(y >> 4) % map_rows, skip = y & 15; const UWORD *m = map + muluw(c, map_rows), *end = m + map_rows; m += r;
     wait_blit(); hw.bltcon1 = 0; hw.bltafwm = hw.bltalwm = 0xffff; hw.bltamod = 0; hw.bltdmod = line / 3 - 2; if (left <= 0) left = 0x7fff;
+    UBYTE *top = d; WORD top_left = left; UWORD all = h;
     while (h) {
         UWORD n = 16 - skip, o = *m++, con = 0x09f0, k; if (m == end) m -= map_rows; const UBYTE *s = tiles + o + skip * 6; skip = 0;
         if (o == blank) { con = 0x0100; while (n < h && *m == blank) { n += 16; if (++m == end) m -= map_rows; } }
@@ -210,6 +232,7 @@ static void column(UBYTE *d, WORD left, UWORD line, UWORD total, WORD x, WORD y,
         if (left < (WORD)n) { column_part(d, s, left, con, line / 3 - 2); s += left * 6; k = n - left; d += muluw(left, line); d -= total; left = 0x7fff; }
         column_part(d, s, k, con, line / 3 - 2); if (h) { d += muluw(k, line); left -= k; if (!left) { d -= total; left = 0x7fff; } }
     }
+    lay_grass(top, top_left, line, total, x, y, all);
 }
 static void scroll_early(struct Layer *l, WORD x, WORD y, UWORD busy) {   // everything written here is out of sight, now and in the picture still being shown
     if (x < l->x) pending = 0; if (y < l->y) pending_row = 0;     // going back the way it came: the undrawn edge drops out again
@@ -250,6 +273,7 @@ static void patch_column(struct Patch *p, WORD x) {
         if (left > 0 && left < 16) { tile_part(d, s, left); d -= p->total; tile_part(d + muluw(left, p->line), s + left * 6, 16 - left); }
         else tile_part(d, s, 16);
     }
+    lay_grass(p->mem + p->start + (x - p->x) * 2, p->split, p->line, p->total, x, p->y, p->h);
 }
 static void patch_row(struct Patch *p, WORD y) {
     UWORD c = (UWORD)p->x % map_cols, r = (UWORD)(y >> 4) % map_rows, rel = y - p->y; WORD left = p->split - rel; const UWORD *m = map + muluw(c, map_rows) + r;
@@ -259,6 +283,7 @@ static void patch_row(struct Patch *p, WORD y) {
         if (left > 0 && left < 16) { tile_part(d, s, left); tile_part(d + muluw(left, p->line) - p->total, s + left * 6, 16 - left); }
         else tile_part(d, s, 16);
     }
+    for (UWORD i = 0; i < p->w; i++) lay_grass(patch_spot(p, p->x + i, rel), left > 0 ? left : 0x7fff, p->line, p->total, p->x + i, y, 16);
 }
 static void patch_slide(struct Patch *p, WORD d) {
     wait_blit(); patch_split(p); UWORD *a = (UWORD *)p->mem, *b = (UWORD *)(p->mem + p->total), n = p->line / 2;
@@ -278,6 +303,7 @@ static UWORD patch_follow(struct Patch *p, const struct Rect *r) {
 }
 static void put_back(struct Layer *l, const struct Rect *r, const struct Patch *p) {   // the part of an old rectangle that is still in the layer
     WORD x = r->x, y = r->y, w = r->w, h = r->h, cut = l->x - x; UWORD full = r->w * 2;
+    if (!p && drawn_x - x > cut) cut = drawn_x - x;             // the view has moved left, and that column has been drawn since: what was saved there is out of date
     if (cut > 0) { x += cut; w -= cut; } cut = l->y - y; if (cut > 0) { y += cut; h -= cut; }
     if (x + w > l->x + COLS) w = l->x + COLS - x; if (y + h > l->y + (WORD)LINES) h = l->y + LINES - y;
     if (!p && x + w > stale_x) w = stale_x - x; if (!p && y + h > stale_y) h = stale_y - y;
@@ -403,6 +429,7 @@ static void later_figure(struct Layer *l, const struct Big *b, const struct Patc
 #include "../../loader/src/art.h"
 #include "load.h"
 #include "music.h"
+#include "sections.h"
 
 // ---- the heroine: sprites ---------------------------------------------------------------------------
 enum { SPR_BYTES = 6 * (HERO_MAXH * 4 + 8) + 72 };
@@ -415,15 +442,20 @@ static void hero_pose(UWORD frame, UWORD left) {
 }
 
 // ---- the copper list: sprites, picture addresses, then the same five instructions for each line -----
-struct CopList { UWORD *mem, *planes, *scroll, *sprptr, *sprpos, *lines, *side; WORD back_y; UWORD *patched; UWORD patched_was; WORD fl_y, fl_h; };
-static struct CopList list[2]; static UBYTE *back_chip; static UWORD *back_cols;
-enum { BLOCK = 10 + FEED * 2 };
+struct CopList { UWORD *mem, *planes, *scroll, *sprptr, *sprpos, *lines, *side; WORD back_y, front_y; UWORD *patched; UWORD patched_was; WORD fl_y, fl_h; UWORD *fog, *fog_art; WORD fog_at; };
+static struct CopList list[2]; static UBYTE *back_chip; static UWORD *back_cols, *front_cols;
+enum { HEAVENS = FEED ? 0 : 2, BLOCK = 12 + (HEAVENS + FEED) * 2, BACK_MOD = BACK_ROW * 2 - 42 };   // each line: wait, sky, three back colours, one front colour. Then two words for the sprites that draw the stars, moon and sun
 #define REG(r) (offsetof(struct Custom, r))
 static UWORD pat(UWORD i, UWORD k, UWORD w) { UWORD v = (i + 1) * (k ? 0x6b5d : 0x4a37) + w * 0x9e3b * (i + 3); v ^= v >> 7; return w ? v : v | 0x8001; }
 static UWORD fl_spr[2][FLAME_FRAMES][16];
+static void build_list(struct CopList *l);
+struct View { WORD x, y, back_x, back_y, low_x; };               // low_x: the undergrowth, which scrolls faster than the rest of the back layer
+INLINE void put_ptr(UWORD *c, ULONG a) { c[1] = a >> 16; c[3] = a; }
+#include "fog.h"
 static void build_list(struct CopList *l) {
-    UWORD *c = l->mem = chip(6000 + 240 * 4 * FEED); l->fl_y = -1; l->side = chip(64); l->back_y = -1; l->patched = 0;
-    *c++ = 0x084; *c++ = (ULONG)l->side >> 16; *c++ = 0x086; *c++ = (ULONG)l->side;
+    UWORD *c = l->mem = chip(6200 + 240 * 4 * (FEED + HEAVENS)); l->fl_y = -1; l->side = chip(64); l->back_y = l->front_y = -1; l->patched = 0;
+    *c++ = 0x084; *c++ = (ULONG)l->side >> 16; *c++ = 0x086; *c++ = (ULONG)l->side; if (HEAVENS) { for (UWORD i = 0; i < 12; i += 4) { *c++ = 0x1a2 + i * 2; *c++ = pal_hero[i]; *c++ = 0x1a4 + i * 2; *c++ = pal_hero[i + 1]; *c++ = 0x1a6 + i * 2; *c++ = pal_hero[i + 2]; } }   // the fog changes these
+    for (UWORD i = 0; i < 7; i++) { *c++ = 0x182 + i * 2; *c++ = pal_front[i]; }   // the front colours as they are at the top
     l->sprptr = c; for (UWORD i = 0; i < 16; i++) { *c++ = 0x120 + i * 2; *c++ = 0; }
     l->scroll = c + 1; *c++ = 0x102; *c++ = 0;
     l->planes = c; for (UWORD i = 0; i < 10; i++) { *c++ = 0x0e0 + i * 2; *c++ = 0; }
@@ -433,14 +465,15 @@ static void build_list(struct CopList *l) {
     for (UWORD i = 0; i < 240; i++) {
         *c++ = ((TOP - 1 + i) & 255) << 8 | 0xdf; *c++ = 0xfffe; *c++ = cfg.bars ? 0x1fe : 0x180; *c++ = sky_table[i];
         for (UWORD k = 0; k < 3; k++) { *c++ = 0x192 + k * 2; *c++ = 0; }
+        *c++ = 0x1fe; *c++ = 0;
+        if (HEAVENS) for (UWORD k = 0; k < 4; k++) *c++ = heavens_table[i * 4 + k];
 #if FEED                                                        // the words that scrolling takes from sprites 6 and 7. DATA goes last, because it switches the sprite on
         for (UWORD k = 0; k < FEED / 2; k++) { *c++ = 0x176 + k * 8; *c++ = cfg.s6 ? pat(i, k, 1) : 0; *c++ = 0x174 + k * 8; *c++ = cfg.s6 ? pat(i, k, 0) : 0; }
 #endif
     }
     *c++ = ((TOP + 239) & 255) << 8 | 0xdf; *c++ = 0xfffe; *c++ = cfg.bars ? 0x1fe : 0x180; *c++ = 0; *c++ = 0xffff; *c++ = 0xfffe;
+    if (HEAVENS) { fog_build(l); if (((ULONG)l->mem ^ (chip_next - 1)) >> 16) stats.fault |= 4; }   // it leaves the top half of COP2LC alone, so all of this has to be in the same 64 KB
 }
-INLINE void put_ptr(UWORD *c, ULONG a) { c[1] = a >> 16; c[3] = a; }
-struct View { WORD x, y, back_x, back_y; };
 static WORD fl_x, fl_y; static UWORD fl_f, test_t;
 static void patch_hero(struct CopList *l, WORD hx, WORD hy) {   // she is all sprites, so placing her takes only a few words of the list
     ULONG a = (ULONG)hero_buf[hero_use]; for (UWORD i = 0; i < 6; i++, a += hero_h * 4 + 8) put_ptr(l->sprptr + i * 4, a);
@@ -451,20 +484,32 @@ static void patch_hero(struct CopList *l, WORD hx, WORD hy) {   // she is all sp
         c[1] = y << 8 | (x >> 1 & 255); c[3] = e << 8 | 0x80 | (y >> 8 & 1) << 2 | (e >> 8 & 1) << 1 | (x & 1);
     }
 }
+static UWORD twinkling;
+INLINE void set_star(struct CopList *l, UWORD i, UWORD how) {    // how: 0 is out, 1 is dim, 2 is bright
+    const UWORD *s = stars + (i * 11 % STARS) * 2; UWORD *c = l->lines + muluw(s[0], BLOCK) + 13; c[0] = how ? s[1] : 0; c[2] = how > 1 ? s[1] : 0;
+}
+static void twinkle(struct CopList *l) {                        // every other update one star flickers, and the one before last is bright again. Both lists get the same change
+    UWORD i = twinkling++ >> 1; set_star(l, i + STARS - 2, 2); set_star(l, i, i >> 1 & 1);
+    if (twinkling == STARS * 256) twinkling = 0;
+}
 static void patch_list(struct CopList *l, const struct Layer *s, const struct View *v) {
     WORD xw = ((v->x + 15) >> 4) - 1, bw = ((v->back_x + 15) >> 4) - 1, rel = v->y - s->y; static const UBYTE order[3] = { 0, 8, 16 };
     *l->scroll = (-v->x & 15) | (-v->back_x & 15) << 4;
     ULONG a = (ULONG)spot(s, xw, rel); for (UWORD i = 0; i < 3; i++, a += ROW) put_ptr(l->planes + order[i], a);
     a = (ULONG)back_chip + muluw(v->back_y, BACK_ROW * 2) + bw * 2; put_ptr(l->planes + 4, a); put_ptr(l->planes + 12, a + BACK_ROW);
+    if (HEAVENS) twinkle(l);
     if (l->patched) { *l->patched = l->patched_was; l->patched[1] = 0xfffe; l->patched = 0; }
+    WORD fog = l->fog_at;
+    if (HEAVENS) { fog = FOG_TOP - v->y; if (l->fog_at != fog) fog_place(l, fog); fog_fill(l, v); }
     WORD cut = s->split - rel;                                 // the line where the picture wraps round in memory
     if (cut > 0 && cut < 240) {
-        UWORD *p = l->lines + cut * BLOCK, *c = l->side; ULONG back = (ULONG)(p + 2);
+        UWORD *p = HEAVENS && cut >= fog && cut < fog + FOG_ROWS ? fog_row(l, cut - fog) : l->lines + cut * BLOCK, *c = l->side; ULONG back = (ULONG)(p + 2);
         l->patched = p; l->patched_was = p[0]; p[0] = 0x08a; p[1] = 0;
         *c++ = (l->patched_was & 0xff00) | 0xd9; *c++ = 0xfffe; a = (ULONG)spot(s, xw, s->split);
         for (UWORD i = 0; i < 3; i++, a += ROW) { *c++ = 0x0e0 + order[i]; *c++ = a >> 16; *c++ = 0x0e2 + order[i]; *c++ = a; }
         *c++ = 0x084; *c++ = back >> 16; *c++ = 0x086; *c++ = back; *c++ = 0x08a; *c++ = 0;
     }
+    if (HEAVENS) fog_row(l, FOG_ROWS)[1] = cut == fog + FOG_ROWS ? (ULONG)l->side : (ULONG)(l->lines + (fog + FOG_ROWS) * BLOCK);
     put_ptr(l->sprptr + 24, (ULONG)nothing); put_ptr(l->sprptr + 28, (ULONG)nothing);
 #if FEED
     UWORD *c = l->sprpos + 24;
@@ -486,20 +531,26 @@ static void patch_list(struct CopList *l, const struct Layer *s, const struct Vi
         l->back_y = v->back_y;
         for (UWORD k = 0; k < 3; k++) blit_copy(l->lines + 5 + k * 2, back_cols + muluw(v->back_y, 3) + k, 1, 240, BLOCK * 2 - 2, 4);
     }
+    if (l->front_y != v->y) { l->front_y = v->y; blit_copy(l->lines + 10, front_cols + v->y * 2, 2, 240, BLOCK * 2 - 4, 0); wait_blit(); }   // and so do the front layer's
+    // Where the undergrowth starts, the back layer changes speed: one line with a longer or shorter step to the next moves the rest sideways, and the fine scroll follows
+    // two lines later. That borrows the front colour of three lines, where it never changes, and the back layer is one flat colour there.
+    { UWORD *c = l->lines + (SPLIT - 1 - v->back_y) * BLOCK + 10; WORD low = ((v->low_x + 15) >> 4) - 1;
+      c[0] = 0x10a; c[1] = BACK_MOD + (low - bw) * 2; c += BLOCK; c[0] = 0x10a; c[1] = BACK_MOD; c += BLOCK; c[0] = 0x102; c[1] = (-v->x & 15) | (-v->low_x & 15) << 4; }
 }
 
 // ---- the scene ----------------------------------------------------------------------------------------
 struct Actor { WORD x, y; UWORD left, frame; };
 #include "control.h"
+#include "breeze.h"
 static void actor(struct Actor *a, UWORD who) {               // 1 beast, 2 brother
-    a->y = GROUND + 1; if (who == 1) { a->x = foe.x >> 4; a->left = foe.left; a->frame = foe.frame; } else { a->x = bro.x >> 4; a->left = bro.left; a->frame = bro.frame; }
+    if (who == 1) { a->y = GROUND + 1 - foe.h; a->x = foe.x >> 4; a->left = foe.left; a->frame = foe.frame; } else { a->y = GROUND + 1 - bro.h; a->x = bro.x >> 4; a->left = bro.left; a->frame = bro.frame; }
     if (!cfg.company) a->x = -2000;                            // out of sight
 }
 static WORD look;                                              // the view leans towards where she is facing
 static void camera(struct View *v) {
     if (her.mode < M_STRIKE) look = toward(look, her.left ? -36 : 36, 2);
-    v->x = (WORD)(her.x >> 4) + look - 160; WORD h = her.h >> 6; v->y = h > 16 ? 0 : 16 - h;
-    v->back_x = (v->x >> 1) % 240; v->back_y = v->y >> 1;
+    v->x = (WORD)(her.x >> 4) + look - 160; WORD h = ((her.h >> 4) - ground_at((WORD)(her.x >> 4))) >> 2; v->y = h > 16 ? 0 : 16 - h;
+    v->back_x = (v->x >> 2) % BACK_W; v->low_x = (v->x >> 1) % BACK_W; v->back_y = v->y >> 1;
 }
 
 // ---- input --------------------------------------------------------------------------------------------
@@ -533,14 +584,17 @@ static void setup(void) {
     LINES = 272; TOTAL = (LONG)LINES * LINE; pending_row = 0;
     for (UWORD i = 0; i <= LINES; i++) line_ofs[i] = i * LINE;
     hw.dmacon = DMAF_SETCLR | DMAF_MASTER | DMAF_BLITTER | DMAF_BLITHOG;
+    build_list(&list[0]); build_list(&list[1]); if (HEAVENS) fog_setup();   // first, as each list has to be in one 64 KB
     // picture memory
-    const UBYTE *t = tiles = chip_tiles;
-    for (blank = 0; blank < 256 * 96; blank += 96) { UWORD i = 0; while (i < 96 && !t[blank + i]) i++; if (i == 96) break; }
-    map = map_bin; map_cols = MAP_COLS; map_rows = MAP_ROWS;
     screen.mem = (UBYTE *)chip(TOTAL + GUARD + PAD) + PAD;
+    const UBYTE *t = tiles = chip_tiles;
+    for (blank = 0; blank < TILE_BYTES; blank += 96) { UWORD i = 0; while (i < 96 && !t[blank + i]) i++; if (i == 96) break; }
+    map = ring; map_cols = RING; map_rows = MAP_ROWS;
     back_chip = chip_back + 2;
-    back_cols = chip(sizeof back_table); memcpy(back_cols, back_table, sizeof back_table);
-    build_list(&list[0]); build_list(&list[1]);
+    back_cols = chip(sizeof back_table); memcpy(back_cols, back_table, sizeof back_table); front_cols = chip(sizeof front_table); memcpy(front_cols, front_table, sizeof front_table);
+    { UWORD *g = chip(GRASS_BYTES * 2); const UWORD *from = (const UWORD *)grass_bin; grass_art = (UBYTE *)g;   // the mask three times over, then the picture. grass_bin has only the picture
+      for (UWORD k = 0; k < KINDS; k++) for (UWORD i = 0, done = 0xffff; i < 4; i++) { if (grass_kinds[k].at[i] == done || (i == 1 && grass_kinds[k].at[1] == grass_kinds[k].at[3])) continue; done = grass_kinds[k].at[i];
+          UWORD h = grass_kinds[k].h; const UWORD *s = from + done / 2; UWORD *m = (UWORD *)(grass_art + done * 2), *a = m + h * 3; for (UWORD y = 0; y < h; y++, s += 3) { UWORD q = s[0] | s[1] | s[2]; *m++ = q; *m++ = q; *m++ = q; *a++ = s[0]; *a++ = s[1]; *a++ = s[2]; } } }
     // figures
     beast = (struct Figure){ .frames = beast_frames, .art = chip_beast, .in_chip = 1 }; brother = (struct Figure){ .frames = brother_frames, .art = brother_mem };
     UWORD bb = BEAST_MAXW * BEAST_MAXH * 6, rb = BROTHER_MAXW * BROTHER_MAXH * 6;
@@ -569,13 +623,13 @@ static void setup(void) {
     { ULONG full = 65 * 1024L - BEAST_BYTES; full += 160 * 1024L - SAMPLE_BYTES + 10 * 1024L; chip(full); }
     stats.chip_reserved = chip_next + 0x80000 - chip_end;
     // display
-    hw.bplcon0 = 0x5600; hw.bplcon2 = 0x0024; hw.diwstrt = TOP << 8 | 0x81; hw.diwstop = ((TOP + 240) & 255) << 8 | 0xc1; hw.ddfstrt = 0x30; hw.ddfstop = 0xd0;
-    hw.bpl1mod = LINE - 42; hw.bpl2mod = BACK_ROW * 2 - 42;
+    hw.bplcon0 = 0x5600; hw.bplcon2 = FEED ? 0x24 : 0x1b; hw.diwstrt = TOP << 8 | 0x81; hw.diwstop = ((TOP + 240) & 255) << 8 | 0xc1; hw.ddfstrt = 0x30; hw.ddfstop = 0xd0;
+    hw.bpl1mod = LINE - 42; hw.bpl2mod = BACK_MOD;
     for (UWORD i = 0; i < 32; i++) hw.color[i] = 0;
     for (UWORD i = 0; i < 7; i++) hw.color[i + 1] = pal_front[i];
     for (UWORD i = 0; i < 15; i++) hw.color[i + 17] = cfg.s6 && i > 11 ? (UWORD[]){ 0xf0f, 0x0f0, 0x0ff }[i - 12] : pal_hero[i];
     memset(&her, 0, sizeof her); memset(shots, 0, sizeof shots); memset(&foe, 0, sizeof foe); memset(&bro, 0, sizeof bro); flash = 0; look = 36;
-    her.x = PX(1) * 1000L; foe.x = PX(1) * 1130L; bro.x = PX(1) * 950L; foe.here = cfg.company; foe.left = 1;
+    her.x = PX(1) * (START * 256L + 80); foe.x = her.x + PX(1) * 130L; bro.x = her.x - PX(1) * 50L; order_n = 0; memset(thorn, 0, sizeof thorn); mend = 0; order_seed = cfg.demo ? cfg.demo : fields ^ beam(); boxes_at = -1; boxes_near(her.x >> 4); foe.here = cfg.company; foe.left = 1;
 }
 
 // ---- results page ---------------------------------------------------------------------------------------
@@ -620,7 +674,7 @@ static void hero_step(struct CopList *l, const struct View *v, UWORD t, UWORD la
 // ---- one run of the test ----------------------------------------------------------------------------------
 static UWORD run(void) {                                       // returns true to start again straight away
     struct View v; struct Actor a; UWORD t = 0, k = 0, last_flip; const UWORD t0 = 0;
-    setup(); cfg.over = 0; camera(&v); WORD wx = ((v.x + 15) >> 4) - 1, wy = 0; place(&screen, wx, wy);
+    setup(); cfg.over = 0; camera(&v); WORD wx = ((v.x + 15) >> 4) - 1, wy = 0; ring_start(wx); place(&screen, wx, wy);
     for (UWORD i = 0; i < 2; i++) { actor(&a, 1); prepare(&beast, a.frame, a.left, i ? 12 : 3); if (i) { set_side(&beast, a.frame, a.left); beast.use ^= 1; } }
     for (UWORD i = 0; i < 2; i++) { actor(&a, 2); prepare(&brother, a.frame, a.left, i ? 12 : 3); if (i) { set_side(&brother, a.frame, a.left); brother.use ^= 1; } }
     hero_pose(F_IDLE, 0); patch_list(&list[0], &screen, &v); patch_hero(&list[0], 0, -99); memset((void *)&lag, 0, sizeof lag); lag.least = 999; wait_blit();
@@ -629,7 +683,7 @@ static UWORD run(void) {                                       // returns true t
     if (cfg.music) music_resume();
     last_flip = fields; while (fields == last_flip) {} last_flip = fields; k = 1;
     for (UWORD j = 0; j < JOBS; j++) acc[j] = 0; job_last = timer(); job_now = J_LOGIC;
-    static struct { UWORD left, frame; } next_b, next_r;
+    static struct { UWORD left, frame; } next_b, next_r, shown_r;
 
     for (;; t++) {
         struct Layer *s = &screen; struct CopList *l = &list[k];
@@ -637,20 +691,20 @@ static UWORD run(void) {                                       // returns true t
         UWORD c = key(); if (c != 0xff && handle_key(c)) return 1; if (c == 0x45) return 0;
         if (cfg.run && t >= cfg.run) return 0;
         if (cfg.hold && t >= cfg.hold) { hw.intena = 0x7fff; cfg.over = 2; while (cfg.over == 2) {} hw.intena = INTF_SETCLR | INTF_INTEN | INTF_VERTB | INTF_EXTER; last_flip = fields; job_last = timer(); }   // test scripts stop here to look
-        others(t); camera(&v); wx = ((v.x + 15) >> 4) - 1;
+        boxes_near(her.x >> 4); others(t); camera(&v); wx = ((v.x + 15) >> 4) - 1; ring_follow(wx);
         // the beast starts a pose on one update and the brother on the next, two updates before it is shown
         UWORD pb = t & 1, pr = pb ^ 1;
         job(J_BEAST);
         if (!pb) { if (t != t0) beast.use ^= 1; actor(&a, 1); next_b.left = a.left; next_b.frame = a.frame; set_side(&beast, a.frame, a.left); }
         prepare(&beast, next_b.frame, next_b.left, pb ? S_TWO | S_MASK : S_COPY | S_ONE); wait_blit();
         job(J_BROTHER);
-        if (!pr) { if ((UWORD)(t - t0) > 1) brother.use ^= 1; actor(&a, 2); next_r.left = a.left; next_r.frame = a.frame; set_side(&brother, a.frame, a.left); }
+        if (!pr) { if ((UWORD)(t - t0) > 1) brother.use ^= 1; shown_r = next_r; actor(&a, 2); next_r.left = a.left; next_r.frame = a.frame; set_side(&brother, a.frame, a.left); }
         if (t != t0) prepare(&brother, next_r.frame, next_r.left, pr ? S_TWO | S_MASK : S_COPY | S_ONE); wait_blit();
 
         job(J_SCENERY);
         struct Actor b, r; actor(&b, 1); actor(&r, 2);
-        WORD tx = torch_tip[r.frame][0], ty = r.y + torch_tip[r.frame][1]; if (r.left) tx = -tx;   // the flame goes on the torch in the brother's hand
-        fl_f = r.frame != 9 ? (t >> 1) & 3 : 99; fl_x = r.x + tx - 7 - v.x; fl_y = ty - 12 - v.y; test_t = t;
+        WORD tx = torch_tip[shown_r.frame][0], ty = r.y + torch_tip[shown_r.frame][1]; if (shown_r.left) tx = -tx;   // the flame goes on the torch in the brother's hand, in the pose that is on show
+        fl_f = shown_r.frame != 9 ? (t >> 1) & 3 : 99; fl_x = r.x + tx - 7 - v.x; fl_y = ty - 12 - v.y; test_t = t;
         {
             static WORD old_y; static struct Layer after; after.x = wx; after.y = wy;
             big_box(&after, &big[0], &beast.pose[beast.use], b.x, b.y); big_box(&after, &big[1], &brother.pose[brother.use], r.x, r.y); big_over = overlap(&big[0].now, &big[1].now);
@@ -661,16 +715,17 @@ static UWORD run(void) {                                       // returns true t
             // while it is in the layer, unless the line where memory wraps has moved.
             WORD end_y = wy + LINES, end_x = wx + COLS, moved = s->y + s->split - rows_at; if (stale_y < end_y) end_y = stale_y; if (stale_x < end_x) end_x = stale_x;
             if (moved && moved != (WORD)LINES && moved != -(WORD)LINES) still = 0;
-            else for (const struct Rect *q = s->rect, *e = q + s->rects; q != e; q++) if (!q->who && (q->x < wx || q->x + q->w > end_x || q->y < wy || q->y + q->h > end_y)) { still = 0; break; }
+            else for (const struct Rect *q = s->rect, *e = q + s->rects; q != e; q++) if (!q->who && (q->x < wx || (q->x < drawn_x && wx < drawn_x) || q->x + q->w > end_x || q->y < wy || q->y + q->h > end_y)) { still = 0; break; }
             job(J_COPPER); patch_list(l, s, &v);
             job(J_ERASE); op_end = op_next = ops; gate_passed = -999; play_from = last_flip; if (t == t0) old_y = v.y;
             static struct Big small[4]; UWORD n = !FEED && cfg.company ? 4 : 3; static struct Rect was[8]; UWORD olds = 0;
             for (UWORD i = 0; i < 2; i++) { const struct Shot *q = &shots[i]; small[i].p = &arrow[shot_angle(q)]; small[i].y = GROUND + 1 - q->y; small[i].x = q->life && small[i].y - 16 >= v.y ? q->x : -2000; }   // the top 8 lines are for scenery only, and the beam is back there too soon
-            { UWORD p = t % 90; small[2].p = &stone; small[2].x = cfg.company && p < 24 ? (WORD)(bro.x >> 4) + (bro.left ? -p : p) * 5 : -2000; small[2].y = GROUND - 30 - (p * (24 - p) >> 3); }   // her brother's stones
+            { UWORD p = t % 90; small[2].p = &stone; small[2].x = cfg.company && p < 24 ? (WORD)(bro.x >> 4) + (bro.left ? -p : p) * 5 : -2000; small[2].y = GROUND - 30 - bro.h - (p * (24 - p) >> 3); }   // her brother's stones
             if (n == 4) { small[3].p = &flame[(t >> 1) & 3]; small[3].x = r.x + tx; small[3].y = ty; }
             for (UWORD i = 1; i < n; i++) for (UWORD j = i; j && small[j].y < small[j - 1].y; j--) { struct Big q = small[j]; small[j] = small[j - 1]; small[j - 1] = q; }   // highest first: the beam comes back to it soonest
             find_layer(s); later_erase_small(s, old_y, still); back_n = 0;
-            static struct Zone zone[12]; UWORD zones = 0, usual = 1; const struct Zone *now[2];   // where the big ones are, and then where they were
+            static struct Zone zone[12]; before_n = s->rects; for (UWORD i = 0; i < before_n; i++) before[i] = s->rect[i];   // for breeze.h
+            UWORD zones = 0, usual = 1; const struct Zone *now[2];   // where the big ones are, and then where they were
             for (UWORD i = 0; i < 2; i++) { const struct Rect *q = &big[i].now; now[i] = 0; if (q->h) { struct Zone *z = zone + zones++; now[i] = z; z->x = q->x; z->y = q->y; z->x2 = q->x + q->w; z->y2 = q->y + q->h; if (q->x < drawn_x) usual = 0; } }
             UWORD first_old = zones;
             for (const struct Rect *q = s->rect, *e = q + s->rects; q != e; q++) {
@@ -713,18 +768,26 @@ static UWORD run(void) {                                       // returns true t
                 }
             }
             rows_at = s->y + s->split; old_y = v.y; drawn_x = s->x; stale_x = pending ? pending_x : 32767; stale_y = pending_row ? pending_y : 32767;
-            shown_from = last_flip; spare_lines = 999; UWORD left = cfg.ai, turned = 0; job(J_AI);
+            shown_from = last_flip; spare_lines = 999; UWORD left = cfg.ai, turned = 0, stir = AT_ONCE; job(J_AI);
             for (;;) {                                           // the rest of the update's work, with the drawing cutting in as the beam passes each thing. A game would use a copper interrupt
                 UWORD f = fields - last_flip;
                 if (!turned && (f > 1 || (f && beam() >= HERO_LINE))) { turned = 1; hero_step(l, &v, t, last_flip); hw.cop1lc = (ULONG)l->mem; }
                 UWORD done = play(); if (!left && done && turned) break;
-                if (!left) { if (job_now != J_WAIT) job(J_WAIT); continue; }
+                if (!left) {                                       // nothing left but waiting for the beam: time for the leaves and grass
+                    if (stir) {
+                        WORD lines = 999; f = fields - last_flip; if (!turned) lines = HERO_LINE - (WORD)beam() + (f ? 0 : 263);
+                        if (!done) { WORD g = op_next->gate + TOP + 1 - (WORD)beam(); if (!f) g += 263; if (f < 2 && g < lines) lines = g; }
+                        if (f < 2 && lines > STIR_LINES) { job(J_SCENERY); breeze(s, &v, t, usual); stir--; }
+                    }
+                    if (job_now != J_WAIT) job(J_WAIT); continue;
+                }
                 WORD part = left, lines = 0; f = fields - last_flip;
                 if (!f) lines = 263 + HERO_LINE - beam(); else if (!turned) lines = HERO_LINE - (WORD)beam(); else if (!done && f == 1) lines = op_next->gate + TOP + 1 - (WORD)beam(); else lines = 999;
                 if (!done && f < 2) { WORD g = op_next->gate + TOP + 1 - (WORD)beam(); if (!f) g += 263; if (g < lines) lines = g; }
                 if (lines < 100) { lines = lines < 1 ? 1 : lines; lines = lines * 8 + lines; if (lines < part) part = lines; }   // about 9 rounds to a line
                 if (job_now != J_AI) job(J_AI); ai_work(part); left -= part;
             }
+            if (mend && usual && (UWORD)(fields - last_flip) < 3) { job(J_SCENERY); mend_bramble(s); }   // one column, now that everything is drawn. It can run a little into the next update
             wait_blit(); job(J_WAIT); check_marks();
         }
         job(J_WAIT);

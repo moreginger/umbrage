@@ -87,6 +87,12 @@
 | 2026-12-22 | Our own disk loader, without the operating system | The game takes over the machine anyway, and it can unpack while it loads |
 | 2026-12-22 | No hard drive install for now | Not a priority. It could be added later |
 | 2026-12-22 | Our own music player. Replaces the 2026-12-20 plan to try Light Speed Player | Both were measured in the prototype. The game ran at the same speed with either, and our score is smaller |
+| 2026-12-22 | The chase runs towards the right | Scenery can then be made to block or help from one side, such as a hollow log closed by its root ball on the left |
+| 2026-12-22 | To try: floor tiles are bare earth, with grass laid over them as a separate layer | Nothing is stored both with and without grass, and it blends over anything placed behind it |
+| 2026-12-22 | No raised blocks of earth. Obstacles are rocks, stumps, logs and tunnels, and the ground can slope gently | The square blocks didn't look good |
+| 2026-12-22 | No log piles in the forest. The fence, the field wall and the thickets stay, redrawn | The log pile didn't look good either |
+| 2026-12-22 | To try: brambles that block the way until they are cut | Something to slow her down that she can destroy |
+| 2026-12-22 | To try: dithered fog from sprites, in the earth layer only, wispy and with gaps, scrolling at its own speed and drifting | It covers some detail. The heroine's sprites are free there. Over the grass it made moire |
 | 2026-12-22 | The forest stage's music is agreed, with a struck bass, a richer hurdy-gurdy and a developed second riff | The user listened and called it excellent |
 
 ## Open
@@ -98,5 +104,5 @@ In the order worth answering. Proposed answers are in the linked documents.
 | Which tools generate the art and music, and who cleans up the results? | Final art | [Presentation](5-presentation.md#making-the-art-and-music) |
 | Is the village burning, smouldering or deserted? (Needs a prototype) | Stage 2 art | [World](4-world.md#the-state-of-the-village) |
 | What are the characters called? | Story | [World](4-world.md#characters) |
-| What is sprite 6 for, now that the copper can feed it: the torch flame, or something else, perhaps repeated down the screen? *(Proposed: the flame, which frees a front-layer colour)* | Front layer's colours | [Technical](8-technical.md#figures) |
+| What are sprites 6 and 7 for in each stage, now that the copper can feed them? *(Proposed: in the forest, the stars, moon and sun. The flame stays blitted)* | Front layer's colours | [Technical](8-technical.md#figures) |
 | Should it run on PAL machines? | Release | [Technical](8-technical.md#still-open) |

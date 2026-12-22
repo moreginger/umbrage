@@ -24,7 +24,7 @@ def differences(b): return bytes((v-w) & 255 for v, w in zip(b, b'\0'+b))     # 
 
 # The biggest first, so that the disk is still busy while they are rebuilt, and little is left to do when it finishes
 parts = {'samples': differences(rd('samples')), 'right': heroine('hero'), 'left': heroine('hero_left'), 'tiles': tiles(rd('tiles')), 'beast': figures('beast'),
-         'brother': figures('brother'), 'back': picture(rd('back'), 30, 2), 'music': rd('music'), 'map': rd('map')[0::2]+rd('map')[1::2]}
+         'brother': figures('brother'), 'back': picture(rd('back'), int(re.search(r'BACK_W=(\d+)', A)[1])//8, 2), 'music': rd('music'), 'map': rd('map')[0::2]+rd('map')[1::2]}
 def pack(n):
     raw, z = f'{P}/{n}.bin', f'{P}/{n}.z'
     if not (os.path.exists(raw) and os.path.exists(z) and open(raw, 'rb').read() == parts[n]):

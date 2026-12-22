@@ -5,8 +5,8 @@ import math, os, struct, sys
 import numpy as np
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '../../..')
-sys.path[:0] = [os.path.join(ROOT, 'art/placeholder'), os.path.join(ROOT, 'art/heroine')]
-import draw as d, layers as L, dual as D, heroine as H
+sys.path[:0] = [os.path.join(ROOT, 'art/placeholder'), os.path.join(ROOT, 'art/heroine'), os.path.join(ROOT, 'art/forest')]
+import draw as d, dual as D, heroine as H, forest as W
 
 OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True)
 HGT = 256; GROUND = HGT-28; hdr = []; I = d.IDX
@@ -25,15 +25,12 @@ BRO = dict(d.BRO)
 bro = [torch(d.run('bro', i)) for i in range(8)]+[torch(d.person('bro', **BRO[k])) for k in ('idle', 'throw', 'ward off')]
 beast = [d.beast('prowl', walk=i/8) for i in range(8)]+[d.beast(p) for p in ('prowl', 'swipe', 'recoil')]
 
-# ---- one 7-colour palette for everything on the front layer --------------
-L.H, L.G = HGT, GROUND
-front = L.front()
-front[-1:] = np.where(front[-1:] < 0, I['wood0'], front[-1:])
-ids = D.choose(D.count(*[(f.a, 1) for f, _ in bro], *[(f.a, 1.6) for f in beast], (front, .06)), 7, ('ink', 'fire1'))    # fire1 is kept for the torch
-print('front colours:', [d.NAMES[i] for i in ids])
+# ---- the front layer's 7 colours, in the order forest.py numbers them -----
+ids = [I[n] for n in ('ink', 'fire1', 'hide2', 'hide3', 'hide1', 'wood1', 'leaf1')]                # fire1 is kept for the torch
 code = np.zeros(len(d.NAMES)+1, int); code[ids] = np.arange(1, 8)           # -1 lands on the last entry: transparent
-F = code[D.dither(front, ids)]
-hdr.append('// colours 1 to 7: front layer'); table('pal_front', [rgb4(d.RGB[i]) for i in ids])
+lines, seen = W.front_lines(); hexes = lambda t: [int(v, 16) for v in t]
+hdr.append('// colours 1 to 7 at the top of the picture, then one change for each line of the front layer: which colour register, and the new colour'); table('pal_front', hexes(W.CANOPY[i] for i in range(1, 8)))
+table('front_table', [v for r, c in lines for v in (0x180+r*2, int(c, 16))])
 
 def figure(name, figs, keep=0):
     recs = []; blob = b''
@@ -91,42 +88,54 @@ light = light2; s = np.zeros((6, 16), int); s[0, 2:5] = dark; s[1, 1:6] = light;
 write('small', planes(s, 3))
 hdr.append('enum { SMALL_BYTES=36 };')
 
-# ---- forest: 16x16 tiles, map of 60 columns by 16 rows, with a few things to climb -------------------
-def tiles(pic):
-    uniq = {}; m = []
-    for x in range(0, pic.shape[1], 16):
-        for y in range(0, pic.shape[0], 16):
-            t = planes(pic[y:y+16, x:x+16], 3); m.append(uniq.setdefault(t, len(uniq)))
-    return b''.join(uniq), m
-F = np.hstack([F, F]); wd, mo, ik, sh, rk, rl = [code[I[k]] for k in ('wood1', 'leaf1', 'ink', 'hide1', 'hide2', 'hide3')]; boxes = []
-def log(x0, x1, y0, y1, solid):                                              # a fallen trunk with moss on top. Its pattern repeats every tile
-    for x in range(x0, x1):
-        for y in range(y0, y1):
-            u, v, e = x % 16, y-y0, min(x-x0, x1-1-x); n = y1-y0
-            if e < 2 and (v < 2-e or v >= n-2+e): continue
-            c = mo if v < 2 or (v < 4 and u % 5 < 3) else ik if v == n-1 or e == 0 else sh if v >= n-4 and (u+v) % 2 or v > n-3 else ik if (v*7+u) % 23 < (5 if v % 6 == 5 else 0) else wd
-            F[y, x] = c
-    boxes.append((x0, x1, GROUND-y0, GROUND-y1, solid))
-def rock(x0, x1, y0):
-    w = x1-x0; top = [y0+max(0, 3-(x-x0))+max(0, 3-(x1-1-x))+(1 if (x//5) % 3 == 0 else 0) for x in range(x0, x1)]
-    for x in range(x0, x1):
-        for y in range(top[x-x0], GROUND):
-            v = y-top[x-x0]; e = min(x-x0, x1-1-x); F[y, x] = mo if v < 2 else ik if e == 0 or (x*3+y*5) % 37 == 0 else rl if v < 5 and (x+y) % 2 else sh if v > 14 and (x+y) % 2 or x > x1-6 else rk
-    boxes.append((x0, x1, GROUND-y0, 0, 1))
-log(64, 144, 192, 204, 0); log(192, 272, 144, 156, 0); log(544, 624, 160, 190, 1); rock(688, 752, 204)
-hdr.append(f'// left, right, top and bottom (pixels above the ground), and whether it blocks from below and the sides\nstatic const struct Box {{ WORD x0, x1, top, bottom; UWORD solid; }} boxes[] = {{{",".join("{%d,%d,%d,%d,%d}" % b for b in boxes)}}};')
-tb, m = tiles(F); n = len(tb)//96; print('forest tiles', n, 'of 256 allowed'); assert n <= 256
-write('tiles', tb); write('map', struct.pack(f'>{len(m)}H', *[v*96 for v in m]))
-hdr.append(f'enum {{ TILES={n}, MAP_COLS={F.shape[1]//16}, MAP_ROWS={HGT//16}, GROUND={GROUND} }};')
+# ---- forest: 16x16 tiles, and sections of 16 columns by 16 rows that can follow each other in any order --------------
+secs = W.sections(); uniq = {}; m = []; boxes = []; first = []
+for q in secs:
+    for x in range(0, W.SEC, 16):
+        for y in range(0, HGT, 16): m.append(uniq.setdefault(planes(q.pic[y:y+16, x:x+16], 3), len(uniq)))
+    first.append(len(boxes)); boxes += q.boxes
+still = len(uniq); moves = []; starts = []                                    # tiles that move: the row and the tile for each pose, in order of column
+for cells in W.cells():
+    for x in range(W.SEC//16):
+        starts.append(len(moves))
+        for c, r, t in cells:
+            if c == x: moves.append((r, [uniq.setdefault(planes(np.frombuffer(q, np.uint8).reshape(16, 16), 3), len(uniq))*96 for q in t]))
+starts.append(len(moves)); table('move_first', starts)
+hdr.append(f'struct Move {{ UWORD row, tile[{W.POSES}]; }}; static const struct Move moves[] = {{{",".join("{%d,{%s}}" % (r, ",".join(map(str, t))) for r, t in moves)}}};')
+n = len(uniq); print('forest tiles', still, 'and', n-still, 'more that move, in', len(moves), 'places'); assert n <= 682 and GROUND == W.GROUND
+write('tiles', b''.join(uniq)); write('map', struct.pack(f'>{len(m)}H', *[v*96 for v in m]))
+hdr.append(f'// left and right from the start of the section, top and bottom above the ground, and what it is: see forest.py\nstruct Box {{ WORD x0, x1, top, bottom; UWORD kind; }}; static const struct Box section_boxes[] = {{{",".join("{%d,%d,%d,%d,%d}" % b for b in boxes)}}};')
+table('rises', [e for q in secs for e in q.edges], 'BYTE'); hdr.append(f'enum {{ HIGHEST={max(max(q.edges) for q in secs)} }};   // the ground at the 17 edges of the columns of each section')
+table('section_first', first+[len(boxes)], 'UBYTE'); table('section_group', [q.group for q in secs], 'UBYTE')
+hdr.append(f'enum {{ LEDGE, SOLID, ROOTS, THORNS }}; enum {{ TILES={n}, SECTIONS={len(secs)}, SECTION_COLS=16, MAP_ROWS={HGT//16}, GROUND={GROUND}, MOST_BOXES={max(len(q.boxes) for q in secs)} }};')
 
-# ---- back layer: 240 pixels wide and repeating, 2 bitplanes, three copper colours a line --
-L.H, L.G = D.H, 212
-b = L.back(240); reg = D.regs2(b)+1; reg = np.vstack([reg, np.repeat(reg[-2:], 8, 0)])
-write('back', planes(reg, 2)); hdr.append(f'enum {{ BACK_H={reg.shape[0]} }};')
-pad = lambda r: np.vstack([r, np.repeat(r[-1:], BH-240, 0)]); BH = reg.shape[0]
-table('sky_table', [rgb4(c) for c in D.SKY])
-cols = [pad(r) for r in (D.NEAR, D.FAR, D.TREE)]
-table('back_table', [rgb4(cols[r][y]) for y in range(BH) for r in range(3)])
+# ---- grass: masked pieces laid over the tiles, at most one in each column. Three words a line, one for each plane --
+G = b''; kinds = []
+for k in range(len(W.KINDS)):
+    at = []
+    for pose in range(4):
+        if W.poses(k)[pose] != pose: at.append(None); continue
+        up, a = W.grass(k, pose); at.append(len(G)); G += b''.join(np.packbits(row >> k & 1).tobytes() for row in a for k in range(3))
+    kinds.append((up, len(a), [at[W.poses(k)[i]] for i in range(4)]))
+write('grass', G); hdr.append('// how far each kind reaches above the ground, its height, and where each pose is. Then the kind and the top line for each column of each section')
+hdr.append(f'struct Kind {{ UWORD up, h, at[4]; }}; static const struct Kind grass_kinds[] = {{{",".join("{%d,%d,{%s}}" % (u, h, ",".join(map(str, a))) for u, h, a in kinds)}}}; enum {{ KINDS={len(kinds)}, GRASS_BYTES={len(G)}, BRAMBLE={W.BRAMBLE} }};')
+table('lawns', [(g[1]-kinds[g[0]][0])*256+g[0]+1 if g else 0 for q in secs for g in q.lawn]); print('grass', len(G)*2, 'bytes when it is laid out for the blitter')
+
+# ---- back layer: repeating, 2 bitplanes, three copper colours a line. It scrolls at two speeds, which meet at SPLIT --
+reg = W.back(); write('back', planes(reg, 2)); hdr.append(f'enum {{ BACK_H={W.BACK_H}, BACK_W={W.BACK_W}, SPLIT={W.SPLIT} }};')
+table('sky_table', [rgb4(c*17) for c in W.SKY[:240]]); table('back_table', [rgb4(t[y]*17) for y in range(W.BACK_H) for t in (W.BACK_A, W.BACK_B, W.BACK_C)])
+
+H, _, stars = W.heavens(); hdr.append('// the stars, moon and sun: two copper writes for each line of the screen. Then the stars that can twinkle: the line, and the 16 pixels')
+table('heavens_table', [v for q in H for w in q for v in w]); table('stars', [v for q in stars for v in q]); hdr.append(f'enum {{ STARS={len(stars)} }};')
+
+hdr.append('// fog inside the earth, drawn by sprites 0 to 5: for each frame and sprite, three pieces, each with room for the two words that say where the next one goes. See fog.h')
+F = []
+for f in W.fog():
+    for k in range(6):
+        for b in range(3):
+            p = f[k//3*3+b][:, k%3*16:k%3*16+16]; F += [int(v) for v in np.packbits(np.stack([p & 1, p >> 1], 1).astype(np.uint8), axis=2).reshape(-1, 2).astype(int) @ [256, 1]]+[0, 0]
+table('fog_words', F)
+hdr.append(f'enum {{ FOG_TOP={W.FOG_TOP-2}, FOG_FRAMES={W.FOG_FRAMES}, FOG_PIECE={len(F)//6//W.FOG_FRAMES} }}; static const UWORD fog_colours[] = {{{",".join("0x"+c for c in W.FOG_COLOURS)}}}; static const UBYTE fog_high[] = {{{",".join(str(h) for q in W.FOG_BANDS for h in q)}}};')
 
 # ---- small font for the results page --------------------------------------
 from PIL import ImageDraw, ImageFont
@@ -134,8 +143,6 @@ font = ImageFont.load_default_imagefont(); blob = b''
 for c in range(32, 128):
     im = Image.new('1', (8, 8)); ImageDraw.Draw(im).text((1, -2), chr(c), fill=1, font=font); blob += np.packbits(np.asarray(im).astype(np.uint8), axis=1).tobytes()
 write('font', blob)
-for nm in ('flame', 'arrows', 'small', 'font'):                                # the rest is loaded from the disk: see stage.py
+for nm in ('flame', 'arrows', 'small', 'font', 'grass'):                                # the rest is loaded from the disk: see stage.py
     hdr.append(f'EMBED {nm}_bin[] = {{\n#embed "{os.path.abspath(OUT)}/{nm}.bin"\n}};')
 open(os.path.join(OUT, 'assets.h'), 'w').write('\n'.join(hdr)+'\n')
-pal = np.vstack([[90, 90, 120], d.RGB[ids]]); im = F
-Image.fromarray(pal[im].astype(np.uint8)).save(os.path.join(OUT, 'preview.png'))

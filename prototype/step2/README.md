@@ -34,8 +34,9 @@ Use a joystick in port 2, or the arrow keys and the space bar.
 | Esc | Results page |
 | F10 | Start again |
 
-The scenery has two ledges to jump onto, a trunk to slide under and a rock, and then it repeats.
+The forest is 12 [sections](../../art/forest/sections-x2.png) that follow each other in a changing order for as long as you run: branches, gentle slopes, fallen and hollow logs, rocks, a rock tunnel, walls and brambles. The order follows the music, so F5 changes the scenery to come as well. The demo goes through all of them in turn. The beast and her brother walk over the slopes, and pass in front of everything else.
 
+- **Brambles block her** until two swipes of the sickle cut them down. Landing on them hurts.
 - **Small allowances:** a jump counts up to 4 updates after leaving a ledge, or 4 before landing. The aim holds for 4 updates after the stick is let go, so letting go of the stick and fire together still shoots where she was aiming.
 - **A full charge glints,** and takes two thirds of a second. Letting go sooner still shoots, but slower and not as far. A tap is anything shorter than a sixth of a second (`TAP`).
 - **The music moves through its three parts by itself** for now, as there is no fight to follow yet: about 22 seconds of opening, then 36 of middle and 36 of closing. [How it works](../../docs/8-technical.md#the-music-player).
@@ -49,6 +50,9 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 |---|---|
 | `src/control.h` | How she moves and fights, and the demo |
 | `src/main.c` | The engine, cut down from step 1 to its recommended version, with small changes to the drawing order |
+| `src/sections.h` | Puts the sections of the stage in order, and the grass on them |
+| `src/breeze.h` | Moves the leaves and grass, and redraws brambles when they are cut |
+| `src/fog.h` | The fog inside the earth, drawn by the heroine's sprites |
 | `src/music.h` | Plays the music |
 | `src/load.h` | Loads and unpacks the art and music, with the [loader](../loader/README.md) |
 | `src/fast.s`, `src/support` | The same as in step 1, plus the switch to our own stack |
@@ -58,3 +62,4 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 | `tools/flat.py`, `tools/disk.py` | Make the disk image |
 | [`music/forest`](../../music/forest/forest.py) | Writes the forest music, and turns it into data for the player |
 | [`art/heroine/heroine.py`](../../art/heroine/heroine.py) | Draws the heroine |
+| [`art/forest/forest.py`](../../art/forest/forest.py) | Draws the forest, lays out its sections and sets its colours |

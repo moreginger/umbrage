@@ -181,6 +181,7 @@ Charging on the ground is a commitment: she stops because there is an opening, o
 ## View
 
 - Side-on and scrolling.
+- **The chase runs towards the right.** Scenery can block or help differently from each side.
 - Stages 1 to 3 travel: the fight moves through the landscape. Stage 4 is fought in one place, on the tower roof.
 
 ## How a travelling fight works
@@ -208,6 +209,10 @@ The details below are a working draft, to be tested in the prototype.
 - The same section never appears twice in a row.
 - The companion must have a way through each one, or a place to leave and rejoin.
 - Each one offers something to fight with: a ledge, a gap, a low branch to slide under.
+- *(Proposed)* The ground shows what blocks her. Grass grows over the foot of what she can walk past, and what stops her stands on bare earth.
+- **Obstacles are natural shapes:** rocks, tree stumps, fallen and hollow logs, field walls and rock tunnels. The ground itself only rises and falls gently, and everyone can walk over it.
+- **Brambles hold her up** until she cuts them away. *(Proposed: two swipes. They hurt if she lands on them, and the beast and her brother walk straight through.)*
+- *(Proposed)* Low passages make her crawl or slide. Her brother should duck too, but walks through for now.
 
 ### To settle
 

@@ -36,7 +36,7 @@ The chosen look is the lower picture, E. See it [scrolling](../art/placeholder/d
 - **7 colours is a hard limit** for the front layer. The hardware allows three bitplanes per layer.
 - **Why only 3 colours at the back:** it looks nearly as good as 7 and leaves about 30% more time. No figures are drawn there, so the copper can change its colours freely.
 - **Dithering** suggests more colours at no drawing cost. *(Proposed)* Use it on large areas such as hide and bark, and keep faces, hands and other small details solid.
-- *(Proposed)* Each stage picks its own 7 front colours. The copper can also change them in areas the figures never reach, such as the canopy and the earth.
+- *(Proposed)* Each stage picks its own 7 front colours. The copper can also change them on the way down the screen, as the forest does below.
 - **The top and bottom 8 lines are scenery only,** because TVs may hide them.
 - **NTSC makes the art look leaner.** Its pixels are about 6/7 as wide as they are tall, so figures look about 17% taller and thinner than in the first drawings ([comparison](../art/placeholder/ntsc-shape.png)). *(Proposed: accept this.)*
 
@@ -45,17 +45,22 @@ The chosen look is the lower picture, E. See it [scrolling](../art/placeholder/d
 | Object | Drawn by | Notes |
 |---|---|---|
 | Heroine | Sprites 0 to 5, joined in three pairs | Every pose fits in 48 pixels wide, hair and weapon included. Any height |
-| Torch flame | Sprite 6, fed by the copper *(Proposed)* | One spare sprite is left (see below) |
+| Stars, moon, tip of the sun | Sprites 6 and 7, fed by the copper *(Proposed)* | Behind both layers, and still on the screen (see below) |
+| Fog inside the earth | The heroine's six sprites, below her feet *(Proposed)* | In front of the earth (see below) |
+| Torch flame | Blitter, front layer | |
 | Beast, brother | Blitter, front layer | |
 | Arrow, stones | Blitter, front layer | Small |
 
 - **Sprites 6 and 7 need help from the copper.** While the picture scrolls sideways, the chipset can't load sprite 7, or half of sprite 6 ([a fault in the original chipset](https://eab.abime.net/showthread.php?t=89276)). The sprites still work, so the copper can write their picture data on every line instead.
 - **Measured in the emulator:** both show correctly while scrolling, in the forest and the tower. The one flaw is sprite 7 in the leftmost 5 pixels of the screen, where a single line can be wrong. It is probably the line where the picture wraps round in memory.
-- **Sprite 6 costs nothing extra as the flame:** it takes the same time as blitting the flame, plus 4 KB of chip RAM for longer copper lists. It also gives back the front-layer colour the blitted flame uses.
-- **Either could be used several times down the screen,** with the copper moving it between uses (not tried). Sprite 6 is kept open for something other than the flame.
+- **In the forest they draw the sky.** Sprite 6 is every star, one after another down the screen, and one flickers every other update. Sprite 7 is a thin crescent moon, 42 lines tall. It slides sideways as it goes down, so the curve is wider than its 16 pixels. Lower down the two join up as the sun, 32 pixels wide.
+- **The sky takes two copper words a line,** because a sprite keeps showing what it was last given. The moon and sun would need three or four, so [`forest.py`](../art/forest/forest.py) searches for the writes that look closest. The sky adds about 1.5% of an update and 4 KB. It uses the heroine's last three colours: cream, peach and orange.
+- **Sprites 6 and 7 can go behind the scenery while the heroine stays in front.** The chipset sets this for each pair.
+- **Her own six sprites draw fog below her feet.** See [the fog](#fog-inside-the-earth).
+- **Sprite 6 would cost nothing extra as the flame:** it takes the same time as blitting the flame, plus 4 KB of chip RAM for longer copper lists. It also gives back the front-layer colour the blitted flame uses.
 - **Sprite 7 on top** would cost about 1.5% of an update on average, 2 to 3% at worst, and another 4 KB.
 - **Limits:** each is 16 pixels wide, and shares its 3 colours with the last 3 of the heroine's 15. Joining the two for 15 colours should work, but wasn't tried.
-- The prototype normally blits the flame. `make -B FEED=2` builds it with the sprite.
+- The prototype blits the flame. `make -B FEED=2` builds it with the sprite, and without the stars, moon and sun.
 - **The heroine is always in front** of the beast and brother.
 - **Changes the art needs:** her slide (52 pixels) and strike (53) must fit in 48, and she must use 15 colours instead of 16.
 - **Her hair is drawn into her frames,** not made of separate moving shapes.
@@ -111,15 +116,66 @@ The machine has no hardware flip, so facing the other way costs either memory or
 | Tower climb | Up and down | 32 pixels sideways |
 | Tower roof | Not at all | |
 
-- **Front layer:** *(Proposed)* sections are maps of 16×16 tiles. Only the strip about to appear is drawn, and the picture wraps around in memory, so a stage can be any length.
-- **Back layer:** a repeating picture that scrolls more slowly and needs almost no drawing. *(Proposed)* It can change between the opening, middle and closing sections, to bring the destination into view.
+- **Front layer:** sections are maps of 16×16 tiles, 256 pixels wide, that can follow each other in any order. Only the strip about to appear is drawn, and the picture wraps around in memory, so a stage can be any length. The forest has 12 sections, made from 643 tiles, and 19 more for the leaves that move. **682 is the most a stage can have,** because the map stores where each one starts in 16 bits, and a tile is 96 bytes. Storing tile numbers instead would lift that, for a little more work on each tile drawn.
+- **Which section comes next** is picked as it's needed, from the ones for the part of the music being played. The same one never comes twice in a row.
+- **Back layer:** a repeating picture that scrolls more slowly and needs almost no drawing. In the forest it is 384 pixels wide, so its trees are slow to repeat, and the undergrowth scrolls twice as fast as the trees behind it. *(Proposed)* It can change between the opening, middle and closing sections, to bring the destination into view.
 - **The sky stays fixed to the screen.**
 - **The village must fit in one screen height,** rooftops included, and the tower is one screen wide.
 - *(Proposed)* The camera drifts gently instead of copying every jump, so aiming stays comfortable.
 
 ### The copper list
 
-Every line has the same layout: wait, sky colour, then three back colours. The waits and the sky never change. When the back layer moves up or down, the blitter copies its colours from a table covering the full height of the background. Two lists are used in turn, so the copper never reads a half-changed one.
+Every line has the same layout: wait, sky colour, three back colours, then one front colour. The waits and the sky never change. When a layer moves up or down, the blitter copies its colours from a table covering its full height. Two lists are used in turn, so the copper never reads a half-changed one.
+
+**Two speeds in one layer:** where the undergrowth starts, one line of the back layer takes a longer or shorter step to the next, which moves everything below it sideways. The fine scroll follows two lines later. This borrows the front colour of three lines, so it needs a place where the front colours don't change and the back layer is one flat colour.
+
+### Leaves and grass that move
+
+**The grass is a layer of its own.** The floor tiles are bare earth, and each column of the map can have one piece of grass laid over them, level or sloping. It covers the foot of whatever stands behind it, so nothing has to be stored both with and without grass.
+
+- **It is drawn whenever its column is:** as the scenery scrolls in, behind the figures, and when something small is erased. That is one more masked blit for each column.
+- **There are 21 pieces,** each 16 pixels wide in up to four poses. They take 10.2 KB in the program and 20 KB of chip RAM. Four are for slopes, and three make a bramble.
+- **It has two colours,** the leaf green and near-black. Brambles can use all seven.
+- **A bramble is grass that blocks her.** It has three pictures: whole, cut once, and stubble. The new one is drawn once everything else in the update is done, a column at a time.
+
+Now and then a gust stirs the low leaves and the grass, and grass leans away from the heroine's feet. For leaves, the tile is swapped for another in the map, then drawn again on the screen. Grass is drawn again in another pose. [`breeze.h`](../prototype/step2/src/breeze.h) does it.
+
+- **It only uses time spent waiting for the beam,** at most 11 columns an update. When there is no such time, the leaves wait.
+- **Leaves and grass near the beast, her brother or an arrow stay still,** because drawing them again would cut into the figure.
+- **Anything in the map can move this way,** at 96 bytes for each extra tile.
+
+### Sloping ground
+
+Each section gives the height of the ground at the edges of its 16 columns, and it is straight in between. It rises 4 or 8 pixels in each column, to 16 at most, and always ends level, so the sections still follow each other in any order. The heroine, the beast, her brother and arrows all use the same height. The view stays still as she walks up a slope, because it follows her height above the ground.
+
+### Fog inside the earth
+
+The heroine never reaches the layer of earth under the grass, so her six sprites are free there. They draw six wisps of fog, each three sprites wide, over 22 lines.
+
+- **Two lines of the picture set it up.** They have a copper list of their own, which the main list jumps to, and which jumps back. It gives the sprites new pictures, places and colours. [`fog.h`](../prototype/step2/src/fog.h) does this.
+- **After that it costs the copper nothing.** Each sprite draws three pieces, one below the other, and the data itself says where the next one goes.
+- **The wisps are nearer than the earth.** They scroll 1.25 to 1.8 times as fast, the lowest ones most. They also drift by 8 to 17 pixels a second when the view stands still, and their shapes change in a cycle of 4 frames.
+- **Their dither has no pattern.** A regular pattern that slides over the earth's own dither makes moire. They have three colours, light in the middle.
+- **It takes about 5 KB of chip RAM,** and hardly any processor time.
+- **Sprites 6 and 7 can't help.** Scrolling takes away the memory reads that would give them pictures.
+- **An earlier version** showed sprites 6 and 7 over and over across the screen, on 12 lines over the grass. It made moire, and it cost about 3% of an update.
+- **Not checked:** a real Amiga.
+
+### The forest's colours
+
+The front layer still has 7 colours on any one line, but each line can change one of them. [`forest.py`](../art/forest/forest.py) sets what each should be on the way down, and works out the order of the changes.
+
+| Lines of the layer | Colours |
+|---|---|
+| 0 to 50: treetops | Five greens and teals, and near-black |
+| 50 to 104: lower leaves and upper limbs | Three greens, with brown and a purple for the wood |
+| 104 to 164: trunks, branches, her jumps | The two lighter purples turn warm, like sunset light, and back again |
+| 164 to 228: the ground fight | The same 7 as before, with a lighter green: `101 fa2 547 87a 325 642 364` |
+| 230 to 256: earth | Its own browns |
+
+- **Tops of ledges are a brighter green,** on the few lines where they can be.
+- **Anything that climbs changes colour with height.** The slopes are low, so for now only the heroine climbs that far.
+- **The torch's orange never changes.**
 
 ## Drawing on one screen
 
@@ -455,7 +511,25 @@ Attacks, hits, real AI, linked sections, disk loading, music and final art.
 
 The heroine's movement and weapons, on step 1's single screen: [program and instructions](../prototype/step2/README.md). The settings that decide the feel are together at the top of [`control.h`](../prototype/step2/src/control.h).
 
-**Measured in short runs in the emulator on 2026-12-21,** forest only, with the AI stand-in at 40,000 cycles:
+**The forest redrawn, measured in the emulator on 2026-12-22,** with music, in runs of 1,697 updates:
+
+| | Average update | Worst update | Late | Drawn too late |
+|---|---|---|---|---|
+| Before: the demo, and two runs with the stick moved at random | 70% | 98% | 0 of 5,091 | 0 |
+| After: the demo, and five random runs | 73 to 77% | 100% | 0 of 10,182 | 0 |
+| With the new trees and moving leaves: the demo, and three random runs | 86 to 88% | 99% | 0 of 6,788 | 0 |
+| With the denser distance, and the stars, moon and sun: the same four runs | 87 to 89% | 102% | 0 of 6,788 | 0 |
+| With the grass layer, and new ground and objects: the demo twice, and two random runs, one of them longer | 85 to 88% | 110%, still shown on time | 0 of 9,867 | 0 |
+| With slopes, brambles, the tunnel and fog: the demo, and two random runs | 88 to 89% | 119%, still shown on time | 0 of 4,683 | 0 |
+
+- **Where the time went:** about 3% on what she can stand on and how the beast and brother climbed the banks it had then, 1% on the copper list, and the rest on drawing.
+- **The moving leaves account for the higher average.** They fill time that was spent waiting.
+- **Chip RAM:** about 77 KB more than before the redraw, for the extra tiles, the wider back layer, the grass and the fog.
+- **Loading:** 9.3 seconds, for 416 KB of art and music that took up 166 KB of the disk. Now it is 444 KB, in 187 KB. It takes 9.9 seconds. The stage has to pack into 192 KB to load this way, so it is nearly full.
+- **Every section can be crossed both ways,** checked on a PC with her control code, also with a jump as low as a leg wound might make it.
+- **Not checked:** the split between the two speeds on a real Amiga.
+
+**The first version, measured in short runs in the emulator on 2026-12-21,** forest only, with the AI stand-in at 40,000 cycles:
 
 | | Average update | Worst update | Late | Drawn too late |
 |---|---|---|---|---|
@@ -464,7 +538,7 @@ The heroine's movement and weapons, on step 1's single screen: [program and inst
 
 - **It isn't directly comparable with step 1,** whose script was built to be the worst case. The beast and brother move less here.
 - **Her controls cost little:** reading the stick, moving her and changing her pose take about 5% of an update, 9% at worst.
-- **Scenery in memory was correct** at the end of every random run.
+- **Scenery in memory was correct** at the end of every random run. A later check found that an arrow half off the left edge could leave a piece behind when the view moved left. That is fixed.
 - **Arrows are hidden in the top 8 lines.** An arrow there was sometimes drawn a few lines after the beam had passed it. Those lines are for scenery only anyway.
 - **An arrow touching one figure is drawn straight after it,** not after both. Waiting for the second made one arrow, passing the beast's shoulders, a line or two late in one run. This costs about 0.5% of an update.
 - **Her control code was also run on a PC** for 3,000,000 random updates. She never ended up inside anything or below the ground.
