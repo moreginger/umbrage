@@ -217,6 +217,31 @@ Only the processor can reach it, so it works as a store. Data is copied to chip 
 - **Two disks, swapped once,** between stages 2 and 3.
 - Rough total: 1.8 MB before compression, about 900 to 1,080 KB after. One disk holds 880 KB.
 
+### Packing the art
+
+*(Proposed)* Reorder the art so it packs well, pack it in the ZX0 format, and rebuild it after loading. **Measured** with step 2's placeholder art, 298 KB raw ([test and full results](../prototype/packing/README.md)):
+
+| Method | On disk | Unpacking |
+|---|---|---|
+| ZX0-style, art as it is | 89 KB | Not measured |
+| **ZX0-style, art prepared, recommended** | **42 KB** | **1.2 s, plus 1.9 s to rebuild the heroine** |
+| LZ4-style, art prepared | 47 KB | About half of ZX0's, plus the same 1.9 s |
+| Shrinkler, art prepared | 39 KB | About 14 s (estimated from the beast) |
+
+- **Most of the gain is the heroine.** She is stored once, without her sunlit edge, and the A500 makes both directions as it loads. She takes 29 KB instead of 73.
+- **It depends on the light following a rule.** If her final art is lit by hand, she takes about 47 KB.
+- **Colours are renumbered** so similar shades share bitplanes. It costs nothing while playing, but new art needs a new search.
+- **Loading time:** about 5 seconds for this art, against about 14 unpacked. This assumes the drive delivers 22 KB a second, which is not measured. Unpacking while the next track loads would shorten it.
+- **Final art will probably pack less well,** because placeholder art is simple. Don't plan on one disk yet.
+- **Tools:** [Salvador](https://github.com/emmanuel-marty/salvador) makes ZX0 files and has a 68000 unpacker, under the zlib licence according to its own notes. It is untried here: the test used a packer and unpacker of its own.
+
+**How *Dread* and *Grind* do it.** Both are recent first-person shooters for the A500. *Dread*'s [source from 2022](https://github.com/Krzysiek-K/Dread-source-drop) is public. *Grind*, its successor, isn't, but there is a [public unpacker](https://github.com/temisu/ancient/blob/master/src/GRNDDecompressor.cpp) for a "Grind" format.
+
+- ***Dread* packs with deflate,** the method zip uses. Our prepared art comes to 41 KB that way against ZX0's 42, but the [unpacker it uses](https://github.com/Krzysiek-K/Dread-source-drop/blob/HEAD/dreadmake/src/inflate.asm) is rated by its author at about 25 KB a second on an A500. That is about 7 seconds for this art, against 1.2.
+- **The Grind format** is similar to deflate, with data padded to 512-byte disk sectors. It wasn't tested here.
+- *(Proposed)* **Copy *Dread*'s loader design:** shut down the operating system, read the disk directly, and fetch the next track while the last one is being used. Our prototype already takes over the machine.
+- **It needs 13 KB of chip RAM** for its track buffer, more than the 10 KB set aside above for loading and everything else.
+
 ## Sound
 
 - **One channel is reserved for effects.** Music uses the other three.
