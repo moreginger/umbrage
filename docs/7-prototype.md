@@ -4,7 +4,9 @@ What to test, in what order, and what to do if a test fails. Riskiest first: eac
 
 The technology is chosen in [Technical](8-technical.md), which also [defines step 1 in detail](8-technical.md#prototype-step-1).
 
-**Step 1 passed in an emulator on 2026-12-21** ([results](8-technical.md#results)). Step 2 is next.
+**Step 1 passed in an emulator on 2026-12-21** ([results](8-technical.md#results)).
+
+**Step 2 is [built](../prototype/step2/README.md) and has been played once, with changes made since** (2026-12-21). It also has the controls of step 3: the bow, aftertouch, the sickle and the parry, against a beast that moves but doesn't attack. Whether they are enjoyable is for a person to judge.
 
 Pass marks are *(Proposed)*.
 
@@ -14,7 +16,7 @@ Pass marks are *(Proposed)*.
 |---|---|---|---|
 | 1 | **Three figures at once.** All three move and overlap over a scrolling, layered background | Motion stays smooth, at the frame rate chosen in [Constraints](2-constraints.md), in the worst case: all three overlapping while scrolling | Decide what to cut from the measurements |
 | 2 | **Moving.** Run, jump, slide and crawl, with trailing hair | Moving around an empty stage is enjoyable on its own. The hair doesn't cost smoothness | Adjust speeds and timing |
-| 3 | **Aiming and weapons.** Stop to aim, bow, aftertouch, pitchfork and parry, against a target that moves but doesn't attack | New players hit what they aim at within a few minutes, and the automatic weapon switch doesn't surprise them | Simplify aftertouch first, then the weapon switch |
+| 3 | **Aiming and weapons.** Stop to aim, bow, aftertouch, sickle and parry, against a target that moves but doesn't attack | New players hit what they aim at within a few minutes, and tapping for the sickle or holding for the bow never gives them the wrong one | Simplify aftertouch first, then change how long a tap can last |
 | 4 | **The beast.** Two or three attacks, over a few linked sections | Every hit taken feels like the player's own mistake. The fight can be won and lost | Clearer warnings before attacks, then slower attacks |
 | 5 | **The brother.** Torch, stones and distraction | Players use the openings he makes, and prefer playing with him to playing without | Fewer, simpler actions. Drop the stones first |
 | 6 | **Wounds.** Each of the four, switched on one at a time, then in threes | Each changes how people play, none is the obvious pick, and the stage can still be finished | Rebalance the weakest or strongest one |
@@ -29,6 +31,15 @@ These can happen at any time.
 |---|---|---|
 | **Village fire:** shifting colours, small repeated flames, static | One looks convincing without slowing anything down | Make the village deserted |
 | **Generated animation:** one full run cycle of the heroine | She looks like the same person in every frame, at the right size and within the shared palette | Draw over generated key poses, or build on the placeholders |
+
+## The heroine's art
+
+![Every pose](../art/heroine/sheet-x3.png)
+
+Drawn by a [script](../art/heroine/heroine.py) that replaces her placeholder: 114 frames, 44 pixels tall when standing, 15 colours, and at most 48 pixels wide. She has no outline, and turns partly to the camera except when running or crawling. Her head is drawn pixel by pixel, her skirt has folds that follow her legs, and her hair follows a travelling wave. The rules she follows are in [Drawing characters](9-character-art.md). See her [run](../art/heroine/run-x4.gif).
+
+- Still to draw: being hurt, and her four wounds.
+- **Her hands are free unless she is attacking,** with the bow on her back and the sickle through the back of her belt. So one set of movement frames serves both weapons.
 
 ## Placeholder art
 

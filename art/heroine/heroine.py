@@ -1,0 +1,545 @@
+#!/usr/bin/env python3
+"""Draws the heroine: every pose of prototype step 2, in 15 colours and at most 48 pixels wide.
+python3 heroine.py     (writes sheet-x3.png and run-x4.gif)
+Other scripts import FRAMES (name, picture) and PALETTE. She always faces right here."""
+import math, os
+import numpy as np
+from PIL import Image, ImageDraw
+OUT = os.path.dirname(os.path.abspath(__file__)); S = 8                      # S: drawn this much larger, then reduced
+
+PAL = {  # 12-bit Amiga colours. The last three are also the torch flame's
+ 'ink': '102', 'dark': '412', 'tan': '854', 'skin': 'c75', 'red': '812', 'copper': 'c32',
+ 'blue0': '123', 'blue1': '245', 'blue2': '378', 'blue3': '7ab', 'linen0': '867', 'linen1': 'ca9',
+ 'flame': 'f84', 'light': 'fb8', 'white': 'fec'}
+NAMES = list(PAL); C = {n: i for i, n in enumerate(NAMES)}; assert len(NAMES) == 15
+PALETTE = np.array([[int(c, 16)*17 for c in PAL[n]] for n in NAMES], np.uint8)
+def ramp(s): return [C[n] for n in s.split()]
+SKIN, HAIR, BLUE, LINEN, LEATHER = map(ramp, ('tan skin light', 'dark red copper flame', 'blue0 blue1 blue2 blue3', 'linen0 linen1 white', 'dark tan'))
+FARLINEN, FARSKIN = ramp('tan linen0 linen1'), ramp('dark tan skin')
+# one step into shadow, and one into light: this is what gives her edges, instead of a drawn outline
+CHAINS = [ramp(q) for q in ('ink dark red copper flame light', 'ink dark tan skin light white', 'ink blue0 blue1 blue2 blue3', 'dark linen0 linen1 white')]
+DOWN, UP = np.arange(16), np.arange(16)
+for q in CHAINS:
+    for a, b in zip(q, q[1:]): DOWN[b] = a; UP[a] = b
+DOWN[C['light']] = C['skin']; DOWN[C['white']] = C['linen1']; UP[C['dark']] = C['tan']; UP[C['ink']] = C['dark']; DOWN[15] = UP[15] = -1
+LIGHT = np.array([.42, -.74, .52]); LIGHT /= np.linalg.norm(LIGHT)
+W, H, OX, OY = 96, 84, 46, 70                                               # the canvas, and where her feet are on it
+
+def rad(a): return a*math.pi/180
+def pol(a, r): return np.array([math.cos(rad(a))*r, math.sin(rad(a))*r])     # 0 is ahead, -90 is up
+def leg(a, r): return np.array([math.sin(rad(a))*r, math.cos(rad(a))*r])     # 0 is down, positive is ahead
+P = lambda *a: np.array(a, float)
+BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])/16+.03
+YY, XX = np.mgrid[0:H, 0:W].astype(float); XX -= OX; YY -= OY
+
+def ik(a, b, l1, l2, bend):
+    """The joint between a and b, and b pulled in if it is out of reach."""
+    d = b-a; n = max(1e-6, np.hypot(*d)); m = min(n, l1+l2-.05); b = a+d/n*m; k = (l1*l1-l2*l2+m*m)/(2*m); h = math.sqrt(max(0, l1*l1-k*k))
+    u = d/n; return a+u*k+P(-u[1], u[0])*h*bend, b
+
+class Pic:
+    def __init__(s): s.a = np.full((H, W), -1, int); s.hair = np.zeros((H, W), bool); s.thin = np.zeros((H, W), bool)
+    def cover(s, draw):
+        im = Image.new('L', (W*S, H*S)); draw(ImageDraw.Draw(im), lambda p: ((p[0]+OX+.5)*S, (p[1]+OY+.5)*S))
+        return np.asarray(im, float).reshape(H, S, W, S).mean((1, 3))/255
+    def lay(s, cov, col, seam=None):
+        """col: a colour for each pixel. seam: darkens what is already there, all round."""
+        if seam == 'under':
+            g = np.zeros_like(cov); g[1:] |= cov[:-1]; k = g & ~cov & (s.a >= 0) & ~s.thin; s.a[k] = DOWN[s.a[k]]
+        elif seam is not None:
+            g = np.zeros_like(cov); g[1:] |= cov[:-1]; g[:-1] |= cov[1:]; g[:, 1:] |= cov[:, :-1]; g[:, :-1] |= cov[:, 1:]
+            k = g & ~cov & (s.a >= 0); s.a[k] = DOWN[DOWN[s.a[k]]] if seam == 'deep' else DOWN[s.a[k]]
+        s.a[cov] = np.broadcast_to(col, cov.shape)[cov]; s.hair[cov] = False; s.thin[cov] = False
+    def tube(s, pts, radii, ramp, seam=None, bias=0, clip=None):
+        """A limb: round, tapering, lit from above and ahead."""
+        def d(g, at):
+            for p, q, r0, r1 in zip(pts, pts[1:], radii, radii[1:]):
+                n = max(2, int(np.hypot(*(q-p))*3))
+                for i in range(n+1): t = i/n; x, y = at(p+(q-p)*t); r = (r0+(r1-r0)*t)*S; g.ellipse([x-r, y-r, x+r, y+r], fill=255)
+        cov = s.cover(d) > .47; best = np.full((H, W), 9e9); nx = np.zeros((H, W)); ny = nx.copy()
+        for p, q, r0, r1 in zip(pts, pts[1:], radii, radii[1:]):
+            v = q-p; t = np.clip(((XX-p[0])*v[0]+(YY-p[1])*v[1])/max(1e-6, v@v), 0, 1); r = np.maximum(r0+(r1-r0)*t, .6)
+            ex, ey = (XX-p[0]-v[0]*t)/r, (YY-p[1]-v[1]*t)/r; m = np.hypot(ex, ey); k = m < best; best[k] = m[k]; nx[k] = ex[k]; ny[k] = ey[k]
+        nz = np.sqrt(np.clip(1-nx*nx-ny*ny, 0, 1)); lit = nx*LIGHT[0]+ny*LIGHT[1]+nz*LIGHT[2]
+        if clip is not None: cov &= clip
+        s.lay(cov, np.array(ramp)[np.clip(((lit*.62+.40+bias)*len(ramp)).astype(int), 0, len(ramp)-1)], seam); return cov
+    def strand(s, pts, radii, ramp, clip=None, start=.3, bias=.04, edge=.52):
+        """Hair: solid where it grows, then mixed with clear pixels towards the tip and the edges."""
+        was, wh = s.a.copy(), s.hair.copy(); cov = s.tube(pts, radii, ramp, None, bias, clip); n = len(pts)-1
+        for y, x in zip(*np.where(cov)):
+            best = (9e9, 0, 1)
+            for i, (p, q) in enumerate(zip(pts, pts[1:])):
+                v = q-p; t = min(1, max(0, ((x-OX-p[0])*v[0]+(y-OY-p[1])*v[1])/max(1e-6, v@v))); best = min(best, (math.hypot(x-OX-p[0]-v[0]*t, y-OY-p[1]-v[1]*t), (i+t)/n, radii[i]))
+            far = max(0, (best[1]-start)/(1-start)); s.hair[y, x] = True
+            if far*(.12+edge*min(1, best[0]/max(.7, best[2]))) > BAYER[y % 4, x % 4]: s.a[y, x] = was[y, x]; s.hair[y, x] = wh[y, x]
+    def dot(s, p, c):
+        x, y = int(round(p[0]+OX)), int(round(p[1]+OY))
+        if 0 <= x < W and 0 <= y < H: s.a[y, x] = C[c]; s.hair[y, x] = False; s.thin[y, x] = True
+    def line(s, p, q, c):
+        n = int(max(abs(q-p)))+1
+        for i in range(n+1): s.dot(p+(q-p)*i/n, c)
+    def tidy(s):
+        """Stray single pixels join the patch beside them, as they would if this were drawn by hand. Hair, thin lines and dots are left alone."""
+        for _ in range(2):
+            q = np.pad(s.a, 1, constant_values=-1); out = s.a.copy()
+            for y, x in zip(*np.where((s.a >= 0) & ~s.hair & ~s.thin)):
+                v = s.a[y, x]; four = [q[y, x+1], q[y+2, x+1], q[y+1, x], q[y+1, x+2]]
+                if v in four: continue
+                kin = [c for c in four if c >= 0 and any(v in k and c in k for k in CHAINS)]
+                if len(kin) > 1: out[y, x] = max(kin, key=lambda c: (kin.count(c), -abs(int(c)-int(v))))
+            s.a = out
+    def edges(s):
+        """No outline. The underside and the front of the shadow fall away, the top and the back catch the low sun."""
+        a = s.a >= 0; pad = np.pad(a, 1); up, dn, bk, fr = pad[:-2, 1:-1], pad[2:, 1:-1], pad[1:-1, :-2], pad[1:-1, 2:]
+        solid = a & ~s.hair & ~s.thin; low = solid & ~dn & up; rim = solid & (~up | ~bk) & dn & fr & ~low
+        out = s.a.copy(); out[low] = DOWN[s.a[low]]; out[rim] = UP[s.a[rim]]; s.a = out
+
+# ---- her head, drawn pixel by pixel ---------------------------------------
+# k ink, d dark, t tan, s skin, l light, r red, c copper, f flame. + marks the centre of the head
+HEADS = {
+'dip': ("""
+..ccff..
+.rcccff.
+rrcccff.
+rrcrrct.
+rrrrtsl.
+.rrdts..
+..rdt...
+""", (4, 4)),
+'level': ("""
+..ccff..
+.rcccff.
+rrccrcf.
+rrcrtsd.
+rrrrtsl.
+.rrdts..
+..rdt...
+""", (4, 4)),
+'up': ("""
+..rcff..
+.rcccfl.
+rrccrsd.
+rrcrtsl.
+.rrrdts.
+..rrdt..
+""", (4, 3)),
+'down': ("""
+..rcff..
+.rcccff.
+rrccrcf.
+rrcrrcf.
+.rrrtsd.
+..rdtsl.
+...dts..
+""", (4, 4)),
+'level q': ("""
+...ccf..
+..rcfff.
+.rrcfcfc
+.rcrcslc
+rrcrdsdr
+rrcrtsl.
+rccrdts.
+rcr..d..
+""", (4, 4)),
+'up q': ("""
+...cff..
+..rcffc.
+.rcrcslc
+.rcrdsdr
+rrcrtsl.
+rrcrdts.
+rccr.d..
+""", (4, 4)),
+'down q': ("""
+...ccf..
+..rcfff.
+.rrccffc
+.rcrcfcc
+rrcrtclr
+rrcrdsdr
+rccr.ts.
+rcr..d..
+""", (4, 4))}
+KEY = dict(k='ink', d='dark', t='tan', s='skin', l='light', r='red', c='copper', f='flame')
+
+def head(pic, at, look):
+    art, (cx, cy) = HEADS[look]; x0, y0 = int(round(at[0]))-cx, int(round(at[1]))-cy
+    for j, row in enumerate(art.strip('\n').split('\n')):
+        for i, ch in enumerate(row):
+            if ch != '.': pic.dot((x0+i, y0+j), KEY[ch])
+
+# ---- one pose -------------------------------------------------------------
+BASE = dict(thigh=(7, -7), flex=(5, 5), lean=3, near=(-3, 11), far=(5, 10), look='level', lift=0, hip=None, hx=0, wind=(0, 0), hem=0, flare=0,
+            weapon='slung', aim=0, pull=0, loose=False, toes=(None, None), fold=0, turn=0, arms=None, wave=0, out=False, swing=None, feet=None, knees=None, hands=None, stream=.5, nod=.5, spin=None, whip=None, reach=1, over=False, climb=None, grip=None, corner=None)
+def swing(t, tilt, r, over=False):
+    """A point on the sickle's path: a circle round her, seen almost edge on. 180 is behind her, 90 towards us, 0 ahead. over: a full circle, over her head."""
+    x, y = math.cos(rad(t))*r, math.sin(rad(t))*r*(1 if over else .46)+(0 if over else 2); c, z = math.cos(rad(tilt)), math.sin(rad(tilt)); return P(x*c-y*z, x*z+y*c)
+def skeleton(p):
+    """Every joint of a pose. Hands are given from the shoulder: ahead, then down."""
+    j = {}; legs = []
+    for t, x in zip(p['thigh'], p['flex']): k = leg(t, 10.1); legs.append((k, k+leg(t-x, 10.1)))
+    hy = -max(max(f[1], k[1]-1) for k, f in legs)-1.6-p['lift'] if p['hip'] is None else -p['hip']
+    j['hip'] = hip = P(p['hx'], hy); w = p['turn']; j['legs'] = [(hip+k+P(o*w*.8, 0), hip+f+P(o*w*1.3, 0)) for (k, f), o in zip(legs, (-1, 1))]
+    if p['feet']:                                                             # planted: the ankles stay where they are, and the knees give. The nearer knee bends towards us
+        a, b = (P(x, -1.6) for x in p['feet']); j['legs'] = [((hip+a)/2+P(-w*.4, 0), a) if p['hip'] > 19 else ik(hip-P(w*.8, 0), a, 10.1, 10.1, -1), ik(hip+P(w*.8, 0), b, 10.1, 10.1, -1)]
+    if p['climb']: j['legs'] = [tuple(P(x, -y) for x, y in l) for l in p['climb']]   # climbing: each knee and ankle is put where it belongs
+    if p['knees']: j['legs'] = [(hip+P(x, p['hip']-1.6-l), hip+P(x-9.6, p['hip']-2.0-l*1.3)) for x, l in p['knees']]   # on her knees, shins flat behind
+    up = P(math.sin(rad(p['lean'])), -math.cos(rad(p['lean']))); j['up'] = up
+    j['waist'] = hip+up*3.7; j['chest'] = hip+up*9.8; j['sh'] = sh = hip+up*13.2; j['neck'] = hip+up*14.8
+    j['head'] = hip+up*14.7+pol(-90+p['lean']*p['nod'], 3.4)-P(.7*w, 0)
+    a = p['aim']; d = pol(a, 1)
+    if p['weapon'] == 'bow':
+        hands = [sh+d*(10.5-11.5*p['pull']+(3.5 if a > 20 else 0))+P(0, -1.0 if a <= 20 else .5), sh+d*13.0]
+    else: hands = [sh+P(*p['near']), sh+P(*p['far'])]
+    ah = P(-up[1], up[0]); j['ah'] = ah; j['from'] = [sh+P(-.4, .4)*(1-abs(w))-ah*2.7*w-up*.3*w, sh+P(.8, .2)*(1-abs(w))+ah*2.3*w-up*.4*w]; j['arms'] = []
+    if p['hands']: hands = [hands[i] if q is None else P(j['from'][i][0]+q[0], -.9-q[1]) for i, q in enumerate(p['hands'])]   # palms on the ground
+    if p['grip']: hands = [P(x, -y) for x, y in p['grip']]                    # climbing: both hands on the ledge
+    for i, h in enumerate(hands):
+        if p['arms'] and p['arms'][i]:                                                             # the upper arm's angle, and how far the elbow is bent
+            t, x = p['arms'][i]; m = 1 if i else p['reach']; e = j['from'][i]+leg(t, 6.6*m); h = e+leg(t+x, 6.4*m)
+        elif i == 0 and p['weapon'] == 'bow' and p['pull'] > .8: e = j['from'][0]+P(-5.3, {-90: 2.6, -45: 2.4, 0: -.2, 45: .3, 90: 1.0}[a])
+        else: e, h = ik(j['from'][i], h, 6.9, 6.7, p.get('bend', (1, 1))[i])
+        j['arms'].append((e, h))
+    return j
+
+def draw(p, hair):
+    j = skeleton(p); f = Pic(); hip, waist, sh, hd = j['hip'], j['waist'], j['sh'], j['head']; aim = p['aim']; d = pol(aim, 1); across = pol(aim+90, 1)
+    def arm(i, linen, skin, seam):
+        s0 = j['from'][i]; e, h = j['arms'][i]
+        f.tube([e, h], [1.05, .8], skin, 'under'); f.tube([s0, s0+(e-s0)*.5, e], [1.3, 1.45, 1.2], linen, 'under', -.04)
+        f.tube([e, e+(h-e)*.25], [1.2, 1.3], linen, None, -.12); f.tube([h, h+(h-e)/8], [1.0, .9], skin, None, .04)
+
+    def shin(i, boot):
+        k, a = j['legs'][i]; t = p['toes'][i]; v = a-k; s = math.degrees(math.atan2(v[0], v[1])); t = 40*min(1, max(0, (-s-14)/50)) if t is None else t; out = i == 0 and (p['out'] or (p['feet'] and t > 0))   # out: flat on the ground, turned to the side
+        f.tube([k, k+v*.3], [1.5, 1.4], SKIN if i == 0 else FARSKIN, 'soft'); turn = lambda x, y: a+pol(t, x)+pol(t+90, y)
+        if out: t = 0
+        shape = [turn(-1.2, -1.2), turn(1.0, -1.2), turn(1.5, -.1), turn(3.9, .8), turn(4.2, 1.7), turn(-1.5, 1.7)]
+        if out: shape = [turn(-1.3, -1.4), turn(1.2, -1.4), turn(2.1, 1.0), turn(1.7, 2.3), turn(-1.2, 2.3), turn(-1.6, 1.0)]
+        foot = f.cover(lambda g, at: g.polygon([at(q) for q in shape], fill=255)) > .45
+        f.tube([k+v*.2, k+v*.5, a+(a-k)*.02], [1.75, 1.5, 1.0], boot, 'soft', .02); f.lay(foot, boot[-2])
+        sole = foot.copy(); sole[:-1] &= ~foot[1:]; f.a[sole] = boot[0]
+        if out: f.dot(turn(.4, .6), 'tan'); f.dot(turn(.4, -.4), 'tan')
+        elif i == 0: f.dot(turn(2.6, .2), 'tan'); f.dot(turn(1.6, -.4), 'tan')
+    def bow(string=False):
+        h, d, across = j['arms'][1][1], pol(aim, 1), pol(aim+90, 1); full = p['pull'] if p['weapon'] == 'bow' and not p['loose'] else 0; pts = []
+        for i in range(-12, 13):
+            u = i/12; pts.append(h+d*(1.8-(4.6+3.2*full)*u*u+(1.3*max(0, abs(u)-.8)*5))+across*(11.2-1.6*full)*u)
+        nock = j['arms'][0][1]+d*.6 if full > 0 else None
+        if string or nock is None:
+            for e in (pts[0], pts[-1]): f.line(e, nock if nock is not None else (pts[0]+pts[-1])/2, 'linen1')
+        if string: return
+        for a, b in zip(pts, pts[1:]): f.line(a, b, 'skin')
+        for a, b in zip(pts[3:9], pts[4:10]): f.line(a, b, 'light')
+        for a, b in zip(pts[1:-2], pts[2:-1]): f.line(a-d*1.0, b-d*1.0, 'tan')
+        for q in pts[9:16]: f.dot(q, 'dark')
+    def worn():
+        """Where the bow on her back runs. From the side it bends away from her. From the front or the back it is almost straight."""
+        t = p['turn']; up, ah = j['up'], j['ah']; c = j['chest']-up*1.0-ah*3.4*max(0, 1-abs(t)*1.05); slope = 41*t-6*(1-abs(t)); a = up*math.cos(rad(slope))-ah*math.sin(rad(slope)); b = P(a[1], -a[0])
+        b = b if b@ah < 0 else -b; return [c+a*10.6*u+b*(1-1.0*u*u)*3.0*(1-abs(t)*.8) for u in np.linspace(1, -1.06, 27)]
+    def stave():
+        pts = worn(); b = -j['ah']
+        for q, z in zip(pts, pts[1:]): f.line(q+b*.9, z+b*.9, 'dark')
+        for q, z in zip(pts, pts[1:]): f.line(q, z, 'tan')
+    def chest_string():
+        """Over her right shoulder and down across her chest. Seen from behind, it is hidden."""
+        t = max(0, p['turn']); up, ah = j['up'], j['ah']
+        if p['turn'] < -.2: return
+        top = sh-ah*(2.9*t-.5*(1-t))+up*(.6-.3*t); end = hip+up*(8.2-3.9*t)+ah*(2.6-.3*t); f.line(top, end, 'dark')   # dark, so that it shows on the sleeve and the dress
+    def arrow():
+        n = j['arms'][0][1]+d*.4; f.line(n, n+d*18, 'linen1'); f.line(n+d*17, n+d*19, 'white'); f.dot(n+d*1-across, 'copper'); f.dot(n+d*2-across, 'copper')
+    def blade(b, d, n, r, tones):
+        for q in np.linspace(0, 168, 40): f.dot(b+d*r*math.sin(rad(q))+n*r*(1-math.cos(rad(q))), tones[1] if q < 60 else tones[2])
+        for q in np.linspace(15, 130, 24): f.dot(b+d*(r-1)*math.sin(rad(q))+n*(1+(r-1)*(1-math.cos(rad(q)))), tones[0] if q < 50 else tones[1])
+    def sickle():
+        g = j['arms'][0][1]; long = p.get('short', 1); b = g+d*5.0*long; r = 5.4*max(.8, long); n = across*p.get('side', 1)
+        if p['swing']:                                                        # a smear along the blade's path, in front of her where it passes between her and us
+            t0, t1, tilt = p['swing']; steps = 160; over = p['over']; edge = b+d*r+n*r*.9-sh-swing(t1, tilt, SWEEP, over)   # it starts at the blade
+            for i in range(steps):
+                t = i/steps; q = t1+(t0-t1)*t; wide = (3.6+2.2*max(0, math.sin(rad(q))))*(1-t)**.7
+                for o in np.arange(-wide, .5, .4):
+                    x, y = sh+swing(q, tilt, SWEEP+o, over)+edge*(1-t); X, Y = int(round(x+OX)), int(round(y+OY))
+                    if 0 <= X < W and 0 <= Y < H and (f.a[Y, X] < 0 or over or math.sin(rad(q)) > .12) and ((X+Y) % 2 if t < .5 else (X % 2 == 0 and Y % 2 == (X//2) % 2)): f.dot((x, y), 'linen1' if o > -wide*.45 and t < .6 else 'linen0')
+        f.line(g-d*1.6, b, 'dark'); f.line(g-d*1.6-across, b-across, 'tan'); blade(b, d, n, r, ('linen0', 'linen1', 'white'))
+    w = p['weapon']
+    low = w == 'bow' and aim > 20                                            # aiming down, the bow and the arm that holds it are in front of her
+    def holding(): arm(1, FARLINEN, FARSKIN, 'under'); bow(); f.tube([j['arms'][1][1]-across*.6, j['arms'][1][1]+across*.6], [1.3, 1.3], FARSKIN)
+    if w == 'bow':
+        if not low: holding()
+    else:
+        if p['turn'] > -.2: stave()
+        arm(1, FARLINEN, FARSKIN, 'under')
+    if w != 'sickle':                                                         # the sickle, through the back of her belt on the far side: only the blade shows
+        up, ah = j['up'], j['ah']; b = waist-ah*(1.2+.5*abs(p['turn']))-up*.4
+        for q in range(20, 150, 10): f.dot(b-ah*4.2*math.sin(rad(q))-up*3.4*(1-math.cos(rad(q))), 'linen1' if 90 < q < 125 else 'linen0')
+    shin(1, ramp('ink dark'))
+    if p['corner']:                                                           # climbing: her far hand and leg are behind the block
+        k = (XX > p['corner'][0]-.5) & (YY > -p['corner'][1]-1.5); f.a[k] = -1; f.hair[k] = f.thin[k] = False
+    # the hair: strands from the simulation, the darkest at the back
+    def lock(k, clip=None):
+        pts, r0, tone, at = hair[k]; q = [hd+P(*at)]+[hd+P(*at)+v for v in pts]; n = len(q)
+        f.strand(q, [max(.5, r0*(1.18 if p['whip'] else 1)*.85*(.75+.25*min(1, i/2))*(1-(i/(n-.4))**2)) for i in range(n)], ramp(tone), clip, .5 if p['whip'] else .3)
+    lock(0); lock(2)
+    shin(0, ramp('ink dark dark tan'))
+    skirt(f, p, j)
+    # bodice, neckline, belt
+    up = j['up']; ah = P(-up[1], up[0])
+    w1 = p['turn']; wa = abs(w1); f.tube([waist, hip+up*7.5, sh-up*1.2+ah*.2], [1.9+.4*wa, 2.35+.5*wa, 2.1+.6*wa], BLUE, 'soft', -.06)
+    # one plain light patch over the bust, and the blouse only as a shaded collar
+    if w1 < -.2: f.tube([hip+up*8.6-ah*1.3, sh-up*2.4-ah*1.3], [1.2, 1.4], BLUE, None, .12); f.line(hip+up*5.2+ah*.3, sh-up*2+ah*.3, 'blue1')   # her back, with the line of the spine
+    elif w1 <= .4: f.tube([hip+up*9.0+ah*2.0, hip+up*10.2+ah*1.6], [1.95, 1.5], BLUE, 'under', .10)
+    else:                                                                     # facing us: light and shadow both run right across
+        f.tube([hip+up*9.5-ah*1.5, hip+up*9.5+ah*1.9], [1.75, 1.75], BLUE, None, 0)
+        v = (XX-hip[0])*up[0]+(YY-hip[1])*up[1]; u = (XX-hip[0])*ah[0]+(YY-hip[1])*ah[1]; cloth = np.isin(f.a, BLUE) & (v > 4.4) & (v < 12.6) & (abs(u) < 4.2)
+        f.a[cloth] = C['blue2']; f.a[cloth & (u < -1.9)] = C['blue1']
+        f.a[cloth & (v > 9.1) & (v < 11.2) & (u > -1.4) & (u < 2.3)] = C['blue3']
+        f.a[cloth & (v > 7.1) & (v <= 8.1) & (u > -2.6) & (u < 2.8)] = C['blue1']
+        side = cloth & ~np.roll(cloth, -1, 1) & (v < 11.2)                    # her far side turns away from the light
+        f.a[side] = C['blue1']; f.a[side & (v > 5.4) & (v <= 8.1)] = C['blue0']; f.a[np.roll(side, -1, 1) & cloth & (v > 5.4) & (v <= 7.1)] = C['blue1']
+    if w1 > .4: f.tube([sh-ah*1.5*w1-up*.1, sh+ah*1.7*w1-up*.2], [.95, .95], ramp('linen0 linen1'), None, -.1)
+    f.tube([sh-up*.8*max(0, w1)+ah*(.3+.3*w1), j['neck']+up*.6+ah*.4], [1.15, 1.0], SKIN, None, -.12)
+    bw = 1.9+.5*wa; f.line(waist-ah*bw, waist+ah*bw, 'dark'); f.line(waist-ah*bw-up, waist+ah*bw-up, 'tan'); f.dot(waist+ah*(1.4-.8*w1)-up*.6, 'skin')
+    if w1 < -.2: stave()
+    head(f, hd, p['look']+(' q' if w1 > .4 else ''))
+    def tresses():
+        pts = hair[1][0]; at = P(*hair[1][3]); side = w1 <= .4 and not p['look'].endswith('q'); q = [hd+P(*v) for v in ((.4, -1.5), (-1.7, -1.3))]+[hd+at+v for v in pts[1:]] if side else [hd+P(-1.6, -1.8)]+[hd+at+v for v in pts]; n = len(q)
+        face = np.isin(f.a, SKIN) & (np.hypot(XX-hd[0], YY-hd[1]) < 5); clip = (XX < hd[0]+(1.2 if side else -1.4)) & ~face
+        full = 1.2 if p['knees'] else 1; f.strand(q, [(1.9, 2.15*full, 2.1*full)[min(i, 2)]*(1-(i/(n-.5))**(2.6 if p['knees'] else 1.7))+.35 for i in range(n)], HAIR, clip, .34, -.11, .85)
+        m = max(3, int(n*.6)); shine = [q[0]+P(0, -1.2)]                         # one long glint from the crown along the lock, on whichever side is up
+        for i in range(1, m+1): t = q[min(n-1, i+1)]-q[i-1]; t = t/max(1e-6, np.hypot(*t)); o = P(-t[1], t[0]); o = o if o[1] < 0 else -o; shine.append(q[i]+o*(1.0+.5*abs(o[1])))
+        was = f.hair.copy(); lit = f.tube(shine, [.72]*len(shine), ramp('flame'), clip=clip); f.hair |= was | lit
+    tresses()
+    if low: holding()
+    if w == 'bow' and not p['loose']: bow(True); arrow()
+    def strap(o, a, b, c): f.line(sh+ah*o[0]+up*a, sh+ah*o[1]+up*b, c)
+    inner = (-1.5, -1.2) if w1 > .4 else (1.3, 1.1) if w1 < -.2 else (.6, -.1)
+    if w1 > .4: strap((1.7, 1.5), -2.6, .1, 'blue2')
+    strap(inner, -2.8, .3, 'blue2'); 
+    if w == 'sickle': sickle()
+    arm(0, LINEN, SKIN, 'under')
+    mid = hip+up*8.0; near = np.hypot(XX-mid[0], (YY-mid[1])*.8) < 4.4; tone = {c: i for i, c in enumerate(BLUE)}
+    for _ in range(2):
+        for y, x in zip(*np.where(near & np.isin(f.a, BLUE))):
+            n = [tone[c] for c in (f.a[y-1, x], f.a[y+1, x], f.a[y, x-1], f.a[y, x+1]) if c in tone]
+            if len(n) > 1: t = tone[f.a[y, x]]; f.a[y, x] = BLUE[max(1, min(n)) if t < min(n) else max(n) if t > max(n) else max(1, t) if len(n) > 3 else t]
+    strap(inner, -.9, .5, 'blue2'); f.dot(sh+ah*inner[0]-up*1.9, 'blue3')      # the strap goes over the sleeve, so the arm comes out from under the dress
+    if w != 'bow': chest_string()
+    if p['knees']: tresses()                                                  # on hands and knees, her hair arcs back from the crown, then falls past the near shoulder, in front of the arm
+    f.tidy(); f.edges(); below = np.where(f.a >= 0)[0].max()-OY                          # nothing goes into the ground
+    if p['climb']: pass
+    elif below > 0 and p['feet']: f.a[OY+1:] = -1                               # her feet are planted, so it is a knee or the hem: it rests on the ground
+    elif below > 0: f.a = np.vstack([f.a[below:], np.full((below, W), -1)])
+    return f.a, j
+
+def skirt(f, p, j):
+    """A cone of cloth hung from the waist and pushed out by the knees, with folds that run from the belt to the hem."""
+    hip, waist = j['hip'], j['waist']; up = j['up']; tw = abs(p['turn']); pts = [waist+P(-1.9-.5*tw, 0), waist+P(1.9+.5*tw, 0), hip+P(-3.4-.3*tw, .3), hip+P(2.9+.8*tw, .3)]; lows = []
+    for k, a in j['legs']:
+        m = k+(a-k)*p.get('length', .36)
+        for q, r in ((k, 2.4), (m, 2.9)): pts += [q+P(-r, 0), q+P(r, 0)]
+        lows.append(m)
+    low = max(m[1] for m in lows); left = min(q[0] for q in pts); right = max(q[0] for q in pts); fl = p['flare']
+    pts += [P(left-p['hem']-fl, low-1.2-p['hem']*.5), P(right+fl, (lows[0][1]+1.2 if p['climb'] else low-.6))]   # climbing, the front of the hem lifts with the nearer knee
+    def hull(ps):
+        ps = sorted(map(tuple, ps)); out = []
+        for seq in (ps, ps[::-1]):
+            h = []
+            for q in seq:
+                while len(h) > 1 and (h[-1][0]-h[-2][0])*(q[1]-h[-2][1])-(h[-1][1]-h[-2][1])*(q[0]-h[-2][0]) <= 0: h.pop()
+                h.append(q)
+            out += h[:-1]
+        return out
+    poly = hull(pts); cov = f.cover(lambda g, at: g.polygon([at(q) for q in poly], fill=255)) > .47
+    # how far across the cloth, and how far down it, each pixel is
+    axis = P((left+right)/2-waist[0]-p['hem']*.4, low-waist[1]); n = np.hypot(*axis); ax = axis/n; side = P(ax[1], -ax[0])
+    v = np.clip(((XX-waist[0])*ax[0]+(YY-waist[1])*ax[1])/n, 0, 1.2); u = (XX-waist[0])*side[0]+(YY-waist[1])*side[1]
+    lo, hi = np.full(H, 0.), np.full(H, 1.)
+    for y in range(H):
+        xs = np.where(cov[y])[0]
+        if len(xs): lo[y], hi[y] = xs[0], xs[-1]+1
+    s = (np.arange(W)[None]+.5-lo[:, None])/np.maximum(1, hi-lo)[:, None]     # 0 at the back, 1 at the front
+    ph = (s*2.5+p['fold']+.22*v) % 1                          # each fold: a lit edge, a long slope, then a deep crease
+    fold = np.where(ph < .24, .27, np.where(ph < .72, .03, -.27))*np.clip(v*1.7-.12, 0, 1)
+    lit = .40+.24*np.sin((s-.22)*math.pi*.95)-.12*(s < .2)-.16*v+fold
+    for k, a in [max(j['legs'], key=lambda q: q[0][0])]: lit += .26*np.exp(-((XX-k[0]-1)**2+(YY-k[1]+2)**2)/11)   # the leading thigh pushes the cloth into the light
+    lit -= .22*(v < .10)                                                      # shadow under the belt
+    tear = v+.045*np.sin(s*15+p['fold']*6)+.05*np.sin(s*7+2) > 1.03
+    cov &= ~(tear & (YY > hip[1]+5))
+    tone = np.clip((lit*4.6+.55).astype(int), 0, 4); q = np.pad(tone, 1, mode='edge'); near = np.stack([q[:-2, 1:-1], q[2:, 1:-1], q[1:-1, :-2], q[1:-1, 2:], tone])
+    f.lay(cov, np.array(ramp('ink blue0 blue1 blue2 blue3'))[np.median(near, 0).astype(int)], 'deep')
+
+# ---- hair: chains of points that trail behind her --------------------------
+# points, thickness, colours, how far it strays from the others, where it starts
+STRANDS = ((6, 1.6, 'dark dark red', -1.0, (-2.4, .6)), (7, 1.7, 'dark red copper', 0, (-1.8, -1.6)), (7, 1.15, 'red copper flame', .8, (-.6, -2.6)))
+WAVE, BEND = 11.0, 2.4                                                       # length of the wave, and how far it bends the tips, in pixels
+def hair_for(poses, loop):
+    """All the strands follow one wave. As she moves, the wave runs back along the hair and starts at the scalp."""
+    out = []
+    for k, p in enumerate(poses):
+        ph = 2*math.pi*(k/len(poses) if loop else p['wave']); wx, wy = p['wind']; now = []; fast = min(1, .5+math.hypot(wx, wy)/9)
+        base = math.degrees(math.atan2(2.6+wy, min(-.5, wx*.62))) % 360      # which way it lies: 90 hangs, 180 streams back
+        for n, r, tone, spread, at in STRANDS:
+            at = (at[0]-1.1*p['turn'], at[1]+.6*p['turn']); q = P(0, 0); pts = []
+            for i in range(n):
+                u = (i+1)/n; a = 100+(base-100)*min(1, p['stream']+u*.8)+spread*5*u; bend = BEND*fast*min(1, .35+.9*u); step = 2.0
+                if p['whip']: t = u*2; i0 = min(1, int(t)); t -= i0; w0, w1 = p['whip'][i0:i0+2]; a = w0+(w1-w0)*t+spread*(4+11*u); bend = .7; step = 2.25   # thrown: the angle at the scalp, half way and at the tip
+                q = q+pol(a, step)
+                c0 = q+pol(a+90, bend*(.62+.38*u)*math.sin(2*math.pi*(i+1)*2.0/WAVE-ph+spread*.25))+P(*at); m = np.hypot(*c0)
+                if m < 3.3: c0 = c0/max(m, 1e-6)*3.3 if c0[0] < 0 else P(-3.3, c0[1]) if not p['whip'] else c0/max(m, 1e-6)*3.3
+                pts.append(c0-P(*at))
+            now.append((pts, r, tone, at))
+        out.append(now)
+    return out
+
+# ---- every pose -------------------------------------------------------------
+def pose(**k): return {**BASE, **k}
+RUN = ((42, 8), (22, 36), (-6, 26), (-34, 6), (-52, 26), (-26, 104), (34, 126), (66, 78))    # thigh and knee of one leg through a stride
+ARM = ((-78, 70), (-62, 62), (-24, 72), (24, 96), (50, 100), (40, 100), (4, 86), (-46, 74))     # upper arm, elbow
+RUNS = 14                                                                    # one pose for every update at full speed
+def through(keys, t):
+    """A smooth way through a ring of key poses."""
+    keys = np.array(keys, float); n = len(keys); t = t % n; i = int(t); u = t-i; a, b, c, d = (keys[(i+k) % n] for k in (-1, 0, 1, 2))
+    return b+.5*u*(c-a+u*(2*a-5*b+4*c-d+u*(3*(b-c)+d-a)))
+def runs():
+    out = []
+    for i in range(RUNS):
+        t = 8*i/RUNS; a, b, n, m = through(RUN, t), through(RUN, t+4), through(ARM, t), through(ARM, t+4); v = 2*math.pi*i/RUNS
+        lean, lift = through(((36, 1), (38, 0), (33, 2), (32, 5)), t % 4)
+        out.append(pose(thigh=(a[0], b[0]), flex=(max(2, a[1]), max(2, b[1])), lean=lean, arms=(tuple(n), (m[0]*.95, m[1])), nod=.85, length=.08, lift=max(0, lift), look='dip' if t % 4 < 1.6 else 'level',
+                        wind=(-8, -2.9), stream=.9, hem=6+2*math.sin(2*v-.8), fold=i/RUNS))
+    return out
+def idles():
+    """Weight rolls from one leg to the other, the chest lifts, and the free arm and the bow follow a little late."""
+    out = []
+    for i in range(12):
+        v = 2*math.pi*i/12; a, b, c = math.sin(v), math.sin(v-.9), .5-.5*math.cos(v)
+        out.append(pose(feet=(-5.6, 5.0), hip=20.9-1.1*c, out=True, hx=-1.1*a, lean=-1.5+1.5*b, arms=((-30-9*b, 46+14*b), (16+7*b, 26+8*b)), look='level',
+                        wind=(-4.2+1.2*b, 1.6+.5*b), hem=.8+.8*b, flare=.3+.3*c, fold=.05*a))
+    return out
+CRAWLS = 12
+def crawls():
+    """Hands and knees. Each hand moves with the opposite knee, and stays put on the ground for half the cycle. The bow is on her back."""
+    out = []
+    def limb(t, reach, high):
+        t %= 1; return (reach*(1-4*t), 0) if t < .5 else (-reach*math.cos(2*math.pi*(t-.5)), high*math.sin(2*math.pi*(t-.5)))
+    for i in range(CRAWLS):
+        t = i/CRAWLS; v = 2*math.pi*t
+        out.append(pose(knees=(limb(t, 6, 1.0), limb(t+.5, 6, 1.0)), hands=(limb(t+.5, 6, 2.6), limb(t, 6, 2.6)), hip=11.2+.4*math.cos(2*v), lean=79+2*math.sin(v),
+                        whip=(214+5*math.sin(v), 104+7*math.sin(v-.8), 114+12*math.sin(v-1.6)), hem=.6+.4*math.sin(2*v), fold=t, length=.3, look='level q', toes=(158, 158)))
+    return out
+CROUCH = dict(feet=(-7, 5.5), hip=7.4, hx=-5, length=.3, flare=2.2, hem=1, look='level', whip=(196, 118, 104))     # as low as she can get, her arms over her head
+AIMS = (('up', -90, -8, 'up'), ('rise', -45, -9, 'up'), ('level', 0, -3, 'level'), ('fall', 45, 5, 'down'), ('down', 90, 10, 'down'))
+STAND = dict(thigh=(-15, 21), flex=(3, 10), out=True); AIR = dict(thigh=(2, 60), flex=(62, 84), lift=6, hem=1, flare=.8)
+ANIMS = [  # name, whether it repeats, its poses
+ ('idle', 1, idles()),
+ ('run', 1, runs()),
+ ('skid', 0, [pose(feet=(-13, 12), hip=13.0, lean=-13, arms=((-88, 14), (98, 16)), whip=(-172, -128, -52), hem=-1, flare=2.6, fold=.3, toes=(0, -6)),
+              pose(feet=(-11.5, 10.5), hip=15.4, lean=-9, arms=((-70, 24), (80, 24)), whip=(-190, -176, -122), hem=-.5, flare=1.8, fold=.42, toes=(0, None)),
+              pose(feet=(-7.5, 7), hip=19.2, lean=-4, arms=((-42, 36), (44, 34)), whip=(128, 142, 176), hem=.6, flare=.8, fold=.5)]),
+ ('turn', 0, [pose(feet=(-13, 11), hip=13.6, lean=-16, arms=((-60, 10), (104, 14)), whip=(-134, -62, 8), hem=-2.5, flare=2.4, fold=.2, toes=(0, -8), look='down', spin=.95),    # sliding back, already facing the new way. The hair is still going the old way, over her head
+              pose(feet=(-13.5, 11.5), hip=12.4, lean=-12, arms=((-84, 12), (92, 18)), whip=(-176, -122, -38), hem=-1, flare=3.2, fold=.34, toes=(0, None), spin=.8),
+              pose(feet=(-13.5, 11), hip=12.4, lean=-2, arms=((-96, 14), (64, 34)), whip=(-190, -164, -92), hem=1, flare=3.4, fold=.5, toes=(0, None), spin=.6),
+              pose(feet=(-13, 9.5), hip=13.6, lean=12, arms=((-74, 34), (40, 60)), whip=(-190, -206, -146), hem=3, flare=2.4, fold=.66, spin=.4),
+              pose(feet=(-13, 7.5), hip=15.6, lean=24, arms=((-40, 60), (30, 84)), whip=(-184, -216, -172), hem=4.5, flare=1, fold=.82, spin=.25)]),
+ ('leap', 0, [pose(thigh=(-42, 84), flex=(4, 96), lean=6, arms=((-68, 16), (128, 14)), lift=5, wind=(-3, 4.5), hem=4, look='up', length=.2, toes=(62, None)),
+              pose(thigh=(-28, 78), flex=(36, 106), lean=2, arms=((-84, 20), (112, 20)), lift=7, wind=(-3, 3), hem=3, flare=.8, look='up', length=.24)]),
+ ('apex', 0, [pose(thigh=(-6, 66), flex=(86, 102), lean=-3, arms=((-100, 14), (100, 18)), lift=8, wind=(-3.4, -1.4), hem=1, flare=2.6, fold=.1)]),
+ ('drop', 1, [pose(thigh=(-30+3*i, 34-3*i), flex=(76+8*i, 12), lean=-8, arms=((-126-8*i, 20), (122+8*i, 18)), lift=5, wind=(-3.0+.5*i, -5.2+.7*i), hem=2.5, flare=5.0+1.0*i, length=.18, fold=.16*i, look='down', toes=(None, 30)) for i in range(3)]),
+ ('land', 0, [pose(thigh=(30, 78), flex=(122, 116), lean=18, arms=((-96, 22), (40, 10)), wind=(-3.4, -4.6), flare=4, hem=2.5, hx=-1, look='down', length=.4),
+              pose(thigh=(12, 58), flex=(72, 88), lean=8, arms=((-52, 36), (48, 40)), wind=(-2.6, -1), flare=2, hem=1.5, hx=-1, look='down')]),
+ ('crouch', 1, [pose(arms=((208+3*math.sin(i*math.pi/2), -100), (106+3*math.sin(i*math.pi/2), 100)), nod=1.0, lean=36+1.6*math.sin(i*math.pi/2), fold=.02*i, **CROUCH) for i in range(4)]),
+ ('lower', 0, [pose(knees=((-1, 0), (4.5, 1.5)), hands=((3, 1.5), (7, 0)), hip=11.6, hx=-2, lean=52, whip=(204, 116, 112), hem=.8, length=.3, look='level q', toes=(120, 120))]),
+ ('crawl', 1, crawls()),
+ ('slide', 1, [pose(thigh=(86, 80), flex=(4+2*i, 150), hip=6.8, lean=-47, hands=((-4-i, 0), None), arms=(None, (96+8*i, 26)), hx=-3, nod=.15, wind=(-2.8, -.4+.8*i), stream=.5, hem=2+i, fold=.2*i, length=.42, toes=(-34, None)) for i in range(2)]),
+ ('rise', 0, [pose(thigh=(2, 78), flex=(86, 84), hip=13.5, lean=20, hands=((-2, 2), None), arms=((-30, 20), (56, 44)), wind=(-5, -.6), hem=3, look='level', length=.25, toes=(50, None))]),
+]
+# hanging from a ledge and hauling herself up. Everything is measured from the corner of the ledge: across, then up
+HAUL = (  # where she stands (as the game sees it), her hips, her lean and turn, her hands (nearer first), her nearer knee and ankle, her far knee and ankle, her hair, where she looks
+ ((-8, -47), (-6.5, -26), 2, .2, ((1.4, .4), (2.6, -.4)), None, (-8, -45.4), None, (-5, -44), (112, 98, 92), 'up'),
+ ((-8, -39), (-6.8, -17.5), 4, .3, ((1.4, .5), (2.6, -.4)), None, (-6, -32), None, (-8, -36.5), (146, 108, 94), 'up'),               # she pulls, and the nearer knee starts to rise
+ ((-7, -30), (-6.4, -9), 6, .45, ((2, .7), (3, -.4)), (3.4, -2), (3.6, -11), None, (-7, -28), (160, 118, 96), 'up'),                # knee high, her chest at the edge
+ ((-5, -21), (-4.6, -.6), 24, .45, ((3.4, .8), (6, -.2)), (5.2, 7.6), (10.4, 1.7), None, (-7, -19), (184, 122, 98), 'level'),                 # that foot is planted on top
+ ((0, -11), (-.4, 5.6), 44, .3, ((6, 1), (13.5, .4)), (10, 10.2), (10.4, 1.7), None, (-8.5, -9), (200, 128, 100), 'dip'),               # her weight goes over it
+ ((4, -4), (3.4, 10.4), 42, .3, ((13, 9), (15, 6)), (12, 10.6), (10.4, 1.7), (3.4, .8), (-5, 4), (192, 138, 110), 'dip'),                      # the other leg follows
+ ((8, 0), (6.6, 16.2), 20, .3, ((9, 9), (15, 11)), None, (10.4, 1.7), None, (3, 1.7), (170, 140, 128), 'level'))
+HAULS, HOLD = len(HAUL)-1, 3                                                 # poses, and how many updates each is shown for. She stays still for all of them, so her hands don't slide
+def hauled(n, sway=0):
+    """One pose of the haul: 0 is hanging, the last is on her feet."""
+    o, hip, lean, turn, hands, *legs, hair, look = HAUL[n]; o, hip, hair = (np.array(v, float) for v in (o, hip, hair)); out = []
+    for i in (0, 1):
+        k, a = legs[2*i:2*i+2]
+        if k is None: q, e = ik(P(hip[0]+(i*2-1)*turn*.8, -hip[1]), P(a[0], -a[1]), 10.1, 10.1, -1); k, a = (q[0], -q[1]), (e[0], -e[1])
+        out.append((tuple(k-o+(sway*(.8, .5)[i], 0)), tuple(a-o+(sway*(1.6, 1)[i], 0))))
+    hip = hip-o+(sway*.5, 0)
+    return tuple(int(v) for v in o), pose(hip=hip[1], hx=hip[0], lean=lean+sway, spin=turn, grip=[tuple(q-o) for q in np.array(hands)], climb=out, corner=tuple(-o), whip=tuple(hair+(0, 3*sway, 6*sway)), look=look,
+        length=(.3, .3, .08, .06, .06, .2, .3)[n], hem=.8, flare=.6, toes=((42, 40, 20, 0, 0, 0, None)[n], None if n == HAULS else 48), fold=.06*n)
+CLIMB = [hauled(n) for n in range(1, HAULS+1)]
+PATH = [hauled(0)[0]]+[o for o, _ in CLIMB]                                  # where she is while she hangs, then in each pose, for the game
+ANIMS += [('hang', 1, [hauled(0, math.sin(i*math.pi/2))[1] for i in range(4)]), ('haul', 0, [p for _, p in CLIMB])]
+def aimed(tag, legs, wind, pulls):
+    for name, a, lean, look in AIMS:
+        ps = [pose(**{**legs, 'weapon': 'bow', 'aim': a, 'pull': q, 'loose': q > 1, 'lean': lean, 'look': look, 'wind': wind, 'bend': (1, 1)}) for q in pulls]
+        ANIMS.append((f'{tag} {name}', 0, ps))
+aimed('bow', STAND, (-1.5, 0), (.35, 1, 1.2)); aimed('air bow', AIR, (-2.5, -1), (1, 1.2))
+# the sickle: wound up, then swept from behind her, between her and us, to beyond her far side. Her body turns with it, from facing us to showing her back
+SWEEP = 23.5                                                                 # how far out the tip travels
+#  each pose: where the blade is on its path, how far her body is turned, her lean, her other arm, her hair, and her legs
+MID = ((190, .95, -17, (100, 6), (120, 100, 70), dict(feet=(-10, 8), hip=17.4, hem=-1)),
+       (136, .75, -9, (82, 16), (140, 150, 150), dict(feet=(-11, 9), hip=16.4, hem=-1)),
+       (52, .1, 13, (-14, 24), (184, 176, 160), dict(feet=(-13, 11), hip=14.4, hem=2, flare=1.6)),
+       (0, -.55, 25, (-84, 8), (200, 196, 176), dict(feet=(-13.5, 13), hip=12.6, hem=4, flare=2.6)),
+       (-38, -.95, 21, (-104, 14), (186, 214, 286), dict(feet=(-9, 14), hip=13.6, hem=-1, flare=4.4)))
+LOW = ((204, .95, -13, (96, 10), (120, 90, 60), dict(feet=(-11, 7), hip=15.8, hem=-1)),
+       (140, .75, 8, (70, 24), (150, 168, 190), dict(feet=(-12, 8), hip=12.4, hem=0, flare=1)),
+       (62, .2, 28, (-30, 16), (208, 214, 200), dict(feet=(-15, 8), hip=10.4, hem=2, flare=2)),
+       (6, -.45, 42, (-104, 8), (224, 226, 204), dict(feet=(-13, 9), hip=8.8, hem=3, flare=3)),
+       (-26, -.8, 39, (-126, 10), (194, 222, 290), dict(feet=(-13, 10), hip=9.2, hem=0, flare=4.4)))
+def swiped(name, path, tilt, looks):
+    ps = []
+    for k, (t, spin, lean, far, whip, legs) in enumerate(path):
+        u = swing(t, tilt, 1)-swing(t, tilt, 0); g = swing(t, tilt, 13.2)-swing(t, tilt, 0)*.4      # the arm is always straight: it only looks shorter as it points at us
+        ps.append(pose(**{'weapon': 'sickle', 'aim': math.degrees(math.atan2(u[1], u[0])), 'arms': ((math.degrees(math.atan2(g[0], g[1])), 5 if t > 90 else -4), far), 'reach': max(.62, np.hypot(*g)/13), 'short': np.hypot(*u), 'spin': spin, 'lean': lean, 'look': looks[k],
+                          'whip': whip, 'fold': .13*k, 'side': 1 if t > 90 else -1, 'swing': None if not k else (path[k-1][0] if k < 4 else 24, t, tilt), **legs}))
+    ANIMS.append((name, 0, ps))
+swiped('sickle level', MID, 0, ['level']*5); swiped('sickle low', LOW, 30, ('level', 'down', 'down', 'dip', 'dip'))
+# in the air: over her head and down, her whole body snapping shut behind it
+CHOP = ((-138, .8, -24, (112, 8), (100, 60, 20), dict(thigh=(-34, 18), flex=(84, 88), hem=-1, flare=1.4)),
+        (-96, .7, -12, (118, 12), (120, 138, 160), dict(thigh=(-22, 30), flex=(92, 92), hem=0, flare=2)),
+        (-34, .35, 14, (40, 30), (190, 210, 220), dict(thigh=(-30, 36), flex=(66, 92), hem=2, flare=2.4)),
+        (34, .1, 38, (-60, 14), (222, 246, 222), dict(thigh=(-34, 28), flex=(60, 84), hem=4, flare=2.4)),
+        (72, .15, 46, (-112, 14), (204, 236, 296), dict(thigh=(-32, 38), flex=(66, 94), hem=2, flare=3)))
+ANIMS.append(('air sickle', 0, [pose(weapon='sickle', over=True, aim=t+(12 if k > 1 else -8), arms=((90-t, -5), far), reach=1.03, spin=spin, lean=lean, look=('up', 'up', 'level', 'dip', 'dip')[k], whip=whip, lift=7, length=.2, fold=.13*k, side=1,
+                                     swing=None if not k else (CHOP[k-1][0] if k < 4 else 40, t, 0), **legs) for k, (t, spin, lean, far, whip, legs) in enumerate(CHOP)]))
+ANIMS.append(('parry', 0, [pose(weapon='sickle', aim=-62, near=(6.5, -1), arms=(None, (36, 84)), lean=-12, feet=(-12, 8), hip=16.6, wind=(-1, 0), side=1, flare=1),
+                           pose(weapon='sickle', aim=-84, near=(11, -6), arms=(None, (-40, 50)), lean=4, feet=(-13, 11), hip=16.0, wind=(-4, -1), hem=2, side=1, flare=1.6, swing=(-75, -28, -30))]))
+
+# how far she turns to the camera. The run stays side on
+TURN = {'idle': .95, 'run': .12, 'skid': .6, 'leap': .7, 'apex': .8, 'drop': .85, 'land': .7, 'crouch': .7, 'crawl': .2, 'slide': .5, 'rise': .45, 'bow': .9, 'air': .85, 'lower': .4, 'sickle': .85, 'parry': .9, 'hang': .2, 'haul': .2}
+for name, loop, poses in ANIMS:
+    for k, p in enumerate(poses):
+        p['turn'] = TURN[name.split()[0]] if p['spin'] is None else p['spin']
+        if not loop: p['wave'] = .15+.3*k
+FRAMES = []; INDEX = {}; POINT = []                                          # POINT: where an arrow or the sickle's blade is, from her feet
+for name, loop, poses in ANIMS:
+    INDEX[name] = (len(FRAMES), len(poses))
+    for p, hair in zip(poses, hair_for(poses, loop)):
+        a, j = draw(p, hair); FRAMES.append((name, a)); d = pol(p['aim'], 1); g = j['arms'][0][1]
+        POINT.append(tuple(int(round(v)) for v in (j['sh']+swing(p['swing'][1], p['swing'][2], SWEEP, p['over']) if p['swing'] else g+d*12)))
+SUN = {'ink': 'tan', 'dark': 'tan', 'tan': 'light', 'skin': 'light', 'red': 'copper', 'copper': 'flame', 'blue0': 'skin', 'blue1': 'skin', 'blue2': 'light', 'blue3': 'light', 'linen0': 'light', 'linen1': 'white'}
+def sunlit(a, left=False):
+    """A finished frame, turned the way she faces, with a warm edge on the side of the low sun: always the right of the screen."""
+    a = a[:, ::-1] if left else a; g = np.pad(a >= 0, 1); edge = (a >= 0) & ~g[1:-1, 2:] & g[1:-1, :-2]; out = a.copy()
+    eye = (a == C['dark']) & np.isin(np.roll(a, 1, 1), SKIN)                 # her eye is at the front of her face, and must stay dark
+    for k, v in SUN.items(): out[edge & ~eye & (a == C[k])] = C[v]
+    return out
+def box(a): ys, xs = np.where(a >= 0); return xs.min(), xs.max()+1, ys.min(), ys.max()+1
+
+def picture(a, scale=1, back=(74, 58, 92)):
+    rgb = np.vstack([PALETTE, [back]]).astype(np.uint8)[a]; return Image.fromarray(rgb).resize((a.shape[1]*scale, a.shape[0]*scale), Image.NEAREST)
+def crop(a): return a[4:76, 14:82]
+if __name__ == '__main__':
+    wide = [(n, i, box(a)[1]-box(a)[0]) for i, (n, a) in enumerate(FRAMES)]; over = [w for w in wide if w[2] > 48]
+    print(len(FRAMES), 'frames, widest', max(w[2] for w in wide), 'over:', over, 'colours', len(np.unique([a for _, a in FRAMES]))-1, 'idle height', box(FRAMES[0][1])[3]-box(FRAMES[0][1])[2])
+    cells = [crop(sunlit(a)) for _, a in FRAMES]; n = 10; cells += [np.full_like(cells[0], -1)]*(-len(cells) % n)
+    picture(np.vstack([np.hstack(cells[i:i+n]) for i in range(0, len(cells), n)]), 3).save(os.path.join(OUT, 'sheet-x3.png'))
+    s, k = INDEX['run']; g = [picture(crop(sunlit(FRAMES[s+i][1])), 4) for i in range(k)]; g[0].save(os.path.join(OUT, 'run-x4.gif'), save_all=True, append_images=g[1:], duration=33, loop=0)

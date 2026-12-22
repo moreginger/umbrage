@@ -62,17 +62,23 @@ The chosen look is the lower picture, E. See it [scrolling](../art/placeholder/d
 
 ### Animation
 
-- The heroine changes pose 15 times a second, and up to 30 for fast actions such as a strike or parry. Every figure's position updates 30 times a second.
-- *(Proposed)* Frames to plan for: 40 for the heroine, 36 for the beast, 24 for the brother, each facing one way. The heroine's 40 could be:
+- The heroine changes pose 15 times a second, and up to 30 for running and for fast actions such as a strike or parry. Every figure's position updates 30 times a second.
+- *(Proposed)* Frames to plan for: 36 for the beast and 24 for the brother, each facing one way.
+- **The heroine has 114 so far,** more than the 40 first planned:
 
 | Action | Frames |
 |---|---|
-| Run | 8 |
-| Strike, five directions | 10 |
-| Crouch and crawl | 5 |
-| Aim, five directions | 5 |
-| Jump and fall | 4 |
-| Idle, slide, parry, hurt | 2 each |
+| Bow: five directions, on the ground (3 each) and in the air (2 each) | 25 |
+| Sickle: across, low, and down from the air (5 each) | 15 |
+| Turn round at a run | 5 |
+| Run | 14 |
+| Idle | 12 |
+| Jump, fall and land | 8 |
+| Duck, and crawl on hands and knees | 17 |
+| Hang from a ledge (4) and haul herself up (6) | 10 |
+| Skid to a stop | 3 |
+| Slide and get up | 3 |
+| Parry | 2 |
 
 ### Masks
 
@@ -82,7 +88,7 @@ Masks are not stored. Colour 0 is transparent, so combining a frame's three bitp
 
 The machine has no hardware flip, so facing the other way costs either memory or time. **Measured:** flipping all three figures while playing is too slow, but flipping only the beast and brother fits.
 
-- **The heroine** is stored facing both ways, in the expansion. She answers to the player, so her poses can't be known early.
+- **The heroine** is stored facing both ways, in the expansion. She answers to the player, so her poses can't be known early. The two directions are separate pictures, because the sun lights the same side of the screen whichever way she faces. That takes no extra memory, but about 100 KB more disk space before compression.
 - **The beast and brother** are flipped while playing. They commit to a pose one update early, and each flip is spread over two updates.
 - **Their art is stored half flipped.** A flip takes the blitter four passes. Two are done in advance, so facing left needs only the other two, and facing right undoes the first two. Both directions cost the same, which halves the worst case.
 - **What it saves:** about 84 KB of the expansion (the beast's 65 KB and the brother's 19 KB).
@@ -198,10 +204,10 @@ Only the processor can reach it, so it works as a store. Data is copied to chip 
 | Contents | KB |
 |---|---|
 | Program and working data | 70 |
-| Heroine, facing both ways | 90 |
+| Heroine, facing both ways (114 frames, measured) | 225 |
 | Section maps, tables and music score | 30 |
 | Brother, facing one way | 19 |
-| **Total** | **209, leaving 303** |
+| **Total** | **344, leaving 168** |
 
 *(Proposed)* Uses for the space left: more scenery tiles, long sounds fed in piece by piece, cutscene pictures, and part of the next stage loaded early.
 
@@ -379,6 +385,38 @@ Attacks, hits, real AI, linked sections, disk loading, music and final art.
 - Everything fits in memory, with the sound space set aside.
 
 **Result:** a disk image, and the tables in this document with measurements next to the estimates.
+
+## Prototype step 2
+
+The heroine's movement and weapons, on step 1's single screen: [program and instructions](../prototype/step2/README.md). The settings that decide the feel are together at the top of [`control.h`](../prototype/step2/src/control.h).
+
+**Measured in short runs in the emulator on 2026-12-21,** forest only, with the AI stand-in at 40,000 cycles:
+
+| | Average update | Worst update | Late | Drawn too late |
+|---|---|---|---|---|
+| Stick moved at random, six runs | 70% | 101%, still shown on time | 0 of 3,582 | 0 |
+| The demo, once through | Not noted | 85% | 0 of 1,019 | 0 |
+
+- **It isn't directly comparable with step 1,** whose script was built to be the worst case. The beast and brother move less here.
+- **Her controls cost little:** reading the stick, moving her and changing her pose take about 5% of an update, 9% at worst.
+- **Scenery in memory was correct** at the end of every random run.
+- **Arrows are hidden in the top 8 lines.** An arrow there was sometimes drawn a few lines after the beam had passed it. Those lines are for scenery only anyway.
+- **An arrow touching one figure is drawn straight after it,** not after both. Waiting for the second made one arrow, passing the beast's shoulders, a line or two late in one run. This costs about 0.5% of an update.
+- **Her control code was also run on a PC** for 3,000,000 random updates. She never ended up inside anything or below the ground.
+- **Not tested:** a real joystick or keyboard, and a real Amiga.
+
+| Movement | Now |
+|---|---|
+| Full speed | 128 pixels a second, reached in 8 updates |
+| Stop from full speed, reverse | 12 updates, 14 updates |
+| Jump | 28 pixels for a tap, 65 held |
+| Slide | 85 pixels in 30 updates. It starts no faster than she was running, and slows down |
+| Arrow at full charge | About 200 pixels a second, half what it was. Shot level, it lands 149 pixels away |
+| Arrow, from letting go of fire to leaving the bow | 5 updates. The stick can then turn it for 9 |
+| Tap or hold | Fire let go within 5 updates is a tap |
+| Turn round at a run | She faces the new way at once. The turning pictures last 10 updates |
+| Sickle | 14 updates, and it can hit from the fourth. She lunges 22 pixels from standing. Reaches the beast from 76 pixels away standing, about 96 at a run |
+| Parry | 9 updates, if the beast is within 110 pixels |
 
 ## What has been checked
 

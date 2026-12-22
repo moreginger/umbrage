@@ -4,6 +4,18 @@
         {
             "type": "amiga",
             "request": "launch",
+            "name": "Prototype step 2",
+            "config": "A500",
+            "program": "${workspaceFolder}/prototype/step2/build/a",
+            "kickstart": "${config:amiga.rom-paths.A500}",
+            "chipmem": "512k",
+            "slowmem": "512k",
+            "ntsc": true,
+            "emuargs": ["--uae_ntsc=true"]
+        },
+        {
+            "type": "amiga",
+            "request": "launch",
             "name": "Prototype step 1",
             "config": "A500",
             "program": "${workspaceFolder}/prototype/step1/build/a",

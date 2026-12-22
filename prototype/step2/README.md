@@ -1,0 +1,48 @@
+# Prototype step 2
+
+The heroine's movement and weapons, with her [new art](../../docs/7-prototype.md#the-heroines-art). It answers whether she is enjoyable to control. The beast wanders near and far as a target, but doesn't attack. Measurements are in [Technical](../../docs/8-technical.md#prototype-step-2).
+
+## Run it
+
+Start `umbrage-step2.adf` on an NTSC Amiga 500 with 512 KB of chip RAM, the 512 KB expansion and Kickstart 1.3, real or emulated. Or press F5 in VS Code and pick "Prototype step 2" ([setup](../step1/README.md#run-it)). It takes over the machine, so reset to leave.
+
+Use a joystick in port 2, or the arrow keys and the space bar.
+
+| Input | Action |
+|---|---|
+| Left, right | Run |
+| Up, or up and sideways | Jump. Hold it to go higher |
+| Down | Duck, and crawl with left or right |
+| In the air, towards an edge | Catch it. Hold towards it, or up, to haul herself up. Let go to stop there. Down or away lowers her again, then she drops |
+| Down while running | Slide |
+| Tap fire | Swipe with the sickle, or swipe low with the stick down. Left or right turns her first. In the air, chop downwards |
+| Tap fire with the stick away from the beast, when it's near | Parry |
+| Hold fire | Draw the bow. The stick aims. On the ground she stops, in the air the jump carries on |
+| Let go of fire after a hold | Shoot |
+| Stick just after letting go of fire | Turns the arrow towards the stick. She keeps it on the string for a moment, to give time to move the stick. Holding the stick where she was aiming leaves the arrow alone |
+
+| Key | Changes |
+|---|---|
+| F1 | A demo that plays every move by itself, or you |
+| F2 | Timing bars, as in step 1 |
+| F3 | The beast and her brother, there or not. |
+| Esc | Results page |
+| F10 | Start again |
+
+The scenery has two ledges to jump onto, a trunk to slide under and a rock, and then it repeats.
+
+- **Small allowances:** a jump counts up to 4 updates after leaving a ledge, or 4 before landing. The aim holds for 4 updates after the stick is let go, so letting go of the stick and fire together still shoots where she was aiming.
+- **A full charge glints,** and takes two thirds of a second. Letting go sooner still shoots, but slower and not as far. A tap is anything shorter than a sixth of a second (`TAP`).
+- **To change the feel,** edit the settings at the top of `src/control.h` and run `make`.
+
+## Build it
+
+As in [step 1](../step1/README.md#build-it). Converting the art takes about a minute, and only happens when the art changes.
+
+| File | Contents |
+|---|---|
+| `src/control.h` | How she moves and fights, and the demo |
+| `src/main.c` | The engine, cut down from step 1 to its recommended version, with small changes to the drawing order |
+| `src/fast.s`, `src/support` | The same as in step 1 |
+| `tools/convert.py` | Turns the art into Amiga data |
+| [`art/heroine/heroine.py`](../../art/heroine/heroine.py) | Draws the heroine |

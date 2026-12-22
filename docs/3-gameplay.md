@@ -51,7 +51,7 @@ One is chosen after each win in stages 1 to 3, with a joystick direction. Each w
 |---|---|---|---|---|
 | Up | Head | Parry | Shorter parry window | Dodging rather than parrying |
 | Down | Leg | Jump | Lower jump; hauls up onto ledges | Sliding and parrying |
-| Towards the beast | Striking arm | Pitchfork | Weaker strike | Bow, full charges |
+| Towards the beast | Striking arm | Sickle | Weaker strike | Bow, full charges |
 | Away from the beast | Drawing arm | Bow | Slower charge | Closing in |
 
 - The slide is never weakened, so she always has one dependable way to avoid an attack.
@@ -122,21 +122,24 @@ Joystick and one button.
 |---|---|
 | Left / right | Run |
 | Any upward direction | Jump, steerable in the air |
-| Down | Crouch; with left / right, inch along |
+| Down | Duck low with both hands over her head; with left / right, crawl |
+| Towards a ledge in the air | Catch the edge. Hold towards it or up to haul herself up. Down or away lowers her again, then drops |
 | Down while running | Slide |
-| Hold fire on the ground | Skid to a quick stop and charge the current weapon; the stick only aims |
-| Hold fire in the air | Charge and aim while the jump carries on along its path |
-| Release fire | Strike or shoot |
-| Stick after release | Aftertouch: bends the arrow in flight |
+| Tap fire | Swipe with the sickle: across, or low with the stick down. In the air it is always an overhead chop downwards |
+| Tap fire with the stick away from a nearby beast | Parry |
+| Hold fire on the ground | Skid to a quick stop and draw the bow; the stick only aims |
+| Hold fire in the air | Draw and aim while the jump carries on along its path |
+| Release fire after a hold | Shoot |
+| Stick after release | Aftertouch: bends the arrow in flight. She holds the arrow for a moment first, to give time for it |
 
 ### Weapons
 
 | Weapon | Range | Behaviour |
 |---|---|---|
-| Bow | Long | Aimed in 8 directions, with aftertouch. Arrows are infinite |
-| Pitchfork (or similar) | Middle | Strike depends on direction; backwards is a parry |
+| Bow | Long | Aimed in 8 directions, with aftertouch. The arrow falls and turns along its path, drawn at 16 angles. Arrows are infinite |
+| Sickle | Close, with a bit of reach | A desperate, wide swipe from left to right with her arm straight and her whole body behind it. Three attacks: across, low, and down from the air. Away from the beast is a parry |
 
-The weapon switches automatically by distance.
+**There is no weapon switch.** A tap is always the sickle and a hold is always the bow. When she uses neither, the bow is on her back, the sickle is through the back of her belt and her hands are free.
 
 ### Aiming
 
@@ -146,18 +149,23 @@ Charging on the ground is a commitment: she stops because there is an opening, o
 
 | Issue | Proposed answer |
 |---|---|
-| Distance may change during a charge | The weapon is fixed when fire is pressed, and the weapon in hand is always visible |
-| "Backwards" needs a reference | The player faces the beast while charging, so backwards means away from it |
-| When the parry takes effect | A short window on release, so holding back isn't a permanent shield |
+| Telling a tap from a hold | Fire let go within a sixth of a second is a tap. She keeps moving until it is decided |
+| "Backwards" needs a reference | It means away from the beast, whichever way she faces, and only when the beast is near. She turns to face it. Otherwise the tap is a swipe that way |
+| When the parry takes effect | A short window after the tap, so it can't be held as a permanent shield |
 | Aftertouch also moves the player | Keep it to a brief window and a gentle bend, so it is a nudge, not steering |
 | Feel | Small allowances for late jumps and early button presses |
 
 ### Hauling up
 
-- Healthy legs clear a ledge in one jump. With a leg wound, the same jump only catches the edge, and the player hauls themselves up.
+- **Any edge can be caught.** In the air, pushing towards an edge within reach of her hands catches it.
+- **The stick drives the climb.** Holding towards the ledge or up hauls her up. Letting go stops her where she is. Down or away lowers her again, and then she drops.
+- **The higher she catches it, the less there is to climb.** From a full hang it takes 0.6 seconds. A jump that nearly clears the edge only takes the last part.
+- **On the way up, a jump that will clear the edge is never interrupted.**
+- She can't use a weapon until she is up or has let go.
+- Healthy legs clear most ledges in one jump. With a leg wound, the same jump only catches the edge, and the player hauls themselves up.
 - The cost is time and exposure to attack, so the wound matters without a second route to design.
 - Ledges must be low enough for the wounded jump to catch.
-- It needs one short extra animation. It is only needed when the leg wound is carried, so it need not take up memory otherwise.
+- Working in [prototype step 2](7-prototype.md): 10 frames, which stay in memory because any edge can be caught.
 
 ## View
 
@@ -173,7 +181,7 @@ The details below are a working draft, to be tested in the prototype.
 ### What keeps the fight together
 
 - **The player can always run, but running doesn't end the stage.** The beast is faster and catches up.
-- **Distance sets the style of fight.** Running opens a gap, which brings out the bow and the beast's ranged attacks. Standing ground brings the pitchfork and close attacks.
+- **Distance sets the style of fight.** Running opens a gap, which brings out the bow and the beast's ranged attacks. Standing ground brings the sickle and close attacks.
 - **The beast sets the rhythm.** When hurt it can break off, vanish into the scenery, and return from ahead, behind or above. This gives quiet moments without stopping the player.
 - **Standing still is risky.** The beast presses harder the longer the player holds one spot, so the fight keeps moving.
 

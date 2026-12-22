@@ -1,6 +1,6 @@
 # Umbrage of the Beast
 
-A side-scrolling battle against a single monster, for the Amiga 500 (OCS chipset, 1 MB). Currently being **planned and prototyped**. The first [test program](prototype/step1/README.md) shows that the three figures and the scrolling fit the machine.
+A side-scrolling battle against a single monster, for the Amiga 500 (OCS chipset, 1 MB). Currently being **planned and prototyped**. The first [test program](prototype/step1/README.md) shows that the three figures and the scrolling fit the machine. The [second](prototype/step2/README.md) has the heroine's movement and weapons, ready to try.
 
 ## Spec
 
@@ -16,6 +16,7 @@ Work through these roughly in order. Each one narrows the next.
 | 6 | [Scope](docs/6-scope.md) | What gets built, in what order, and what gets cut? | Draft |
 | 7 | [Prototype plan](docs/7-prototype.md) | What do we test first, and what if it fails? | Draft |
 | 8 | [Technical](docs/8-technical.md) | How does the game use the machine, and what do we build it with? | Draft |
+| 9 | [Drawing characters](docs/9-character-art.md) | How do we draw people at this size? | Draft |
 
 [Decisions](docs/decisions.md) records what has been settled, and what is still open.
 

@@ -14,7 +14,7 @@ A village woman and her younger brother are attacked by a monster and try to get
 
 | Name | Role | Notes |
 |---|---|---|
-| Protagonist (name TBD) | Player | An adult woman in a simple medieval dress, with long flowing hair if it can be done. A villager, not a warrior. Carries a bow and a pitchfork or similar |
+| Protagonist (name TBD) | Player | An adult woman in a simple medieval dress, with long flowing hair if it can be done. A villager, not a warrior. Carries a bow on her back and a sickle through the back of her belt |
 | Companion: her younger brother (name TBD) | Carries a torch and throws stones to distract the beast, and takes the hit when a stage is lost | Slight, not imposing, so it makes sense that she does the fighting. Survives two wounds |
 | The beast | The only opponent | Visibly more damaged each stage |
 
@@ -61,7 +61,7 @@ Stages 1 to 3 are journeys through their landscape, fought along the way. Each i
 | # | Place | Shape | Role in the fight |
 |---|---|---|---|
 | 1 | Forest | Horizontal | Beast keeps its distance. Teaches movement and the bow |
-| 2 | Home village | Streets and rooftops | Safety turns out to be gone. Beast starts to close in. Teaches the pitchfork and parry *(proposed)* |
+| 2 | Home village | Streets and rooftops | Safety turns out to be gone. Beast starts to close in. Teaches the sickle and parry *(proposed)* |
 | 3 | Climbing a tower | Vertical | Fighting while climbing. A leg wound means hauling up onto ledges |
 | 4 | Top of the tower | Confined | Final fight, close quarters. Fought in one place: there is nowhere left to run. The roof edge is the natural limit, and it must be wide enough for the bow to matter |
 
