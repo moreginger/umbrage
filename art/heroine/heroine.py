@@ -163,15 +163,15 @@ rcr..d..
 """, (4, 4))}
 KEY = dict(k='ink', d='dark', t='tan', s='skin', l='light', r='red', c='copper', f='flame')
 
-def head(pic, at, look):
-    art, (cx, cy) = HEADS[look]; x0, y0 = int(round(at[0]))-cx, int(round(at[1]))-cy
+def head(pic, at, look, back=False):
+    art, (cx, cy) = HEADS[look]; n = len(art.split()[0])-1; cx = n-cx if back else cx; x0, y0 = int(round(at[0]))-cx, int(round(at[1]))-cy
     for j, row in enumerate(art.strip('\n').split('\n')):
         for i, ch in enumerate(row):
-            if ch != '.': pic.dot((x0+i, y0+j), KEY[ch])
+            if ch != '.': pic.dot((x0+(n-i if back else i), y0+j), KEY[ch])
 
 # ---- one pose -------------------------------------------------------------
 BASE = dict(thigh=(7, -7), flex=(5, 5), lean=3, near=(-3, 11), far=(5, 10), look='level', lift=0, hip=None, hx=0, wind=(0, 0), hem=0, flare=0,
-            weapon='slung', aim=0, pull=0, loose=False, toes=(None, None), fold=0, turn=0, arms=None, wave=0, out=False, swing=None, feet=None, knees=None, hands=None, stream=.5, nod=.5, spin=None, whip=None, reach=1, over=False, climb=None, grip=None, corner=None)
+            weapon='slung', aim=0, pull=0, loose=False, toes=(None, None), fold=0, turn=0, arms=None, wave=0, out=False, swing=None, feet=None, knees=None, hands=None, stream=.5, nod=.5, spin=None, whip=None, reach=1, over=False, climb=None, grip=None, corner=None, palms=False, back=False)
 def swing(t, tilt, r, over=False):
     """A point on the sickle's path: a circle round her, seen almost edge on. 180 is behind her, 90 towards us, 0 ahead. over: a full circle, over her head."""
     x, y = math.cos(rad(t))*r, math.sin(rad(t))*r*(1 if over else .46)+(0 if over else 2); c, z = math.cos(rad(tilt)), math.sin(rad(tilt)); return P(x*c-y*z, x*z+y*c)
@@ -209,6 +209,7 @@ def draw(p, hair):
         s0 = j['from'][i]; e, h = j['arms'][i]
         f.tube([e, h], [1.05, .8], skin, 'under'); f.tube([s0, s0+(e-s0)*.5, e], [1.3, 1.45, 1.2], linen, 'under', -.04)
         f.tube([e, e+(h-e)*.25], [1.2, 1.3], linen, None, -.12); f.tube([h, h+(h-e)/8], [1.0, .9], skin, None, .04)
+        if p['palms']: f.tube([h+P(.3, .3), h+P(.5, -1.8)], [.7, .6], skin, None, .04)   # flat against a wall, fingers up
 
     def shin(i, boot):
         k, a = j['legs'][i]; t = p['toes'][i]; v = a-k; s = math.degrees(math.atan2(v[0], v[1])); t = 40*min(1, max(0, (-s-14)/50)) if t is None else t; out = i == 0 and (p['out'] or (p['feet'] and t > 0))   # out: flat on the ground, turned to the side
@@ -235,7 +236,7 @@ def draw(p, hair):
         for q in pts[9:16]: f.dot(q, 'dark')
     def worn():
         """Where the bow on her back runs. From the side it bends away from her. From the front or the back it is almost straight."""
-        t = p['turn']; up, ah = j['up'], j['ah']; c = j['chest']-up*1.0-ah*3.4*max(0, 1-abs(t)*1.05); slope = 41*t-6*(1-abs(t)); a = up*math.cos(rad(slope))-ah*math.sin(rad(slope)); b = P(a[1], -a[0])
+        t = p['turn']; up, ah = j['up'], j['ah']; c = j['chest']-up*1.0-ah*3.4*max(0, 1-abs(t)*1.05); slope = 41*t-6*(1-abs(t))+(22 if p['back'] else 0); a = up*math.cos(rad(slope))-ah*math.sin(rad(slope)); b = P(a[1], -a[0])
         b = b if b@ah < 0 else -b; return [c+a*10.6*u+b*(1-1.0*u*u)*3.0*(1-abs(t)*.8) for u in np.linspace(1, -1.06, 27)]
     def stave():
         pts = worn(); b = -j['ah']
@@ -276,10 +277,14 @@ def draw(p, hair):
     if p['corner']:                                                           # climbing: her far hand and leg are behind the block
         k = (XX > p['corner'][0]-.5) & (YY > -p['corner'][1]-1.5); f.a[k] = -1; f.hair[k] = f.thin[k] = False
     # the hair: strands from the simulation, the darkest at the back
+    m = P(-1 if p['back'] else 1, 1)                                          # looking back, her head and hair are the other way round
+    hair = [([q*m for q in pts], r0, tone, (at[0]*m[0], at[1])) for pts, r0, tone, at in hair]
     def lock(k, clip=None):
         pts, r0, tone, at = hair[k]; q = [hd+P(*at)]+[hd+P(*at)+v for v in pts]; n = len(q)
         f.strand(q, [max(.5, r0*(1.18 if p['whip'] else 1)*.85*(.75+.25*min(1, i/2))*(1-(i/(n-.4))**2)) for i in range(n)], ramp(tone), clip, .5 if p['whip'] else .3)
     lock(0); lock(2)
+    if p['back']:                                                             # looking back, only the crown is pulled round: the rest passes behind her neck and still trails behind her
+        for k, wide in ((1, 1), (2, .7)): pts = hair[k][0][:5]; n = len(pts)+1; f.strand([hd+P(1.2, .5)]+[hd+P(.6, 1.6+k)+v for v in pts], [2.3*wide*(1-(i/(n-.4))**2.2)+.4 for i in range(n)], HAIR, None, .4, -.02, .85)
     shin(0, ramp('ink dark dark tan'))
     skirt(f, p, j)
     # bodice, neckline, belt
@@ -300,13 +305,13 @@ def draw(p, hair):
     f.tube([sh-up*.8*max(0, w1)+ah*(.3+.3*w1), j['neck']+up*.6+ah*.4], [1.15, 1.0], SKIN, None, -.12)
     bw = 1.9+.5*wa; f.line(waist-ah*bw, waist+ah*bw, 'dark'); f.line(waist-ah*bw-up, waist+ah*bw-up, 'tan'); f.dot(waist+ah*(1.4-.8*w1)-up*.6, 'skin')
     if w1 < -.2: stave()
-    head(f, hd, p['look']+(' q' if w1 > .4 else ''))
+    head(f, hd, p['look']+(' q' if w1 > .4 else ''), p['back'])
     def tresses():
-        pts = hair[1][0]; at = P(*hair[1][3]); side = w1 <= .4 and not p['look'].endswith('q'); q = [hd+P(*v) for v in ((.4, -1.5), (-1.7, -1.3))]+[hd+at+v for v in pts[1:]] if side else [hd+P(-1.6, -1.8)]+[hd+at+v for v in pts]; n = len(q)
-        face = np.isin(f.a, SKIN) & (np.hypot(XX-hd[0], YY-hd[1]) < 5); clip = (XX < hd[0]+(1.2 if side else -1.4)) & ~face
+        pts = hair[1][0]; at = P(*hair[1][3]); side = w1 <= .4 and not p['look'].endswith('q'); q = [hd+P(*v)*m for v in ((.4, -1.5), (-1.7, -1.3))]+[hd+at+v for v in pts[1:]] if side else [hd+P(-1.6, -1.8)*m]+[hd+at+v for v in pts]; n = len(q)
+        face = np.isin(f.a, SKIN) & (np.hypot(XX-hd[0], YY-hd[1]) < 5); clip = ((XX-hd[0])*m[0] < (1.2 if side else -1.4)) & ~face & (YY < hd[1]+(5 if p['back'] else 99))
         full = 1.2 if p['knees'] else 1; f.strand(q, [(1.9, 2.15*full, 2.1*full)[min(i, 2)]*(1-(i/(n-.5))**(2.6 if p['knees'] else 1.7))+.35 for i in range(n)], HAIR, clip, .34, -.11, .85)
-        m = max(3, int(n*.6)); shine = [q[0]+P(0, -1.2)]                         # one long glint from the crown along the lock, on whichever side is up
-        for i in range(1, m+1): t = q[min(n-1, i+1)]-q[i-1]; t = t/max(1e-6, np.hypot(*t)); o = P(-t[1], t[0]); o = o if o[1] < 0 else -o; shine.append(q[i]+o*(1.0+.5*abs(o[1])))
+        g = max(3, int(n*.6)); shine = [q[0]+P(0, -1.2)]                         # one long glint from the crown along the lock, on whichever side is up
+        for i in range(1, g+1): t = q[min(n-1, i+1)]-q[i-1]; t = t/max(1e-6, np.hypot(*t)); o = P(-t[1], t[0]); o = o if o[1] < 0 else -o; shine.append(q[i]+o*(1.0+.5*abs(o[1])))
         was = f.hair.copy(); lit = f.tube(shine, [.72]*len(shine), ramp('flame'), clip=clip); f.hair |= was | lit
     tresses()
     if low: holding()
@@ -340,6 +345,7 @@ def skirt(f, p, j):
         lows.append(m)
     low = max(m[1] for m in lows); left = min(q[0] for q in pts); right = max(q[0] for q in pts); fl = p['flare']
     pts += [P(left-p['hem']-fl, low-1.2-p['hem']*.5), P(right+fl, (lows[0][1]+1.2 if p['climb'] else low-.6))]   # climbing, the front of the hem lifts with the nearer knee
+    if p['back']: pts = [P(min(q[0], p['corner'][0]-.6), q[1]) for q in pts]     # pressed flat against what she leans on
     def hull(ps):
         ps = sorted(map(tuple, ps)); out = []
         for seq in (ps, ps[::-1]):
@@ -489,11 +495,6 @@ MID = ((190, .95, -17, (100, 6), (120, 100, 70), dict(feet=(-10, 8), hip=17.4, h
        (52, .1, 13, (-14, 24), (184, 176, 160), dict(feet=(-13, 11), hip=14.4, hem=2, flare=1.6)),
        (0, -.55, 25, (-84, 8), (200, 196, 176), dict(feet=(-13.5, 13), hip=12.6, hem=4, flare=2.6)),
        (-38, -.95, 21, (-104, 14), (186, 214, 286), dict(feet=(-9, 14), hip=13.6, hem=-1, flare=4.4)))
-LOW = ((204, .95, -13, (96, 10), (120, 90, 60), dict(feet=(-11, 7), hip=15.8, hem=-1)),
-       (140, .75, 8, (70, 24), (150, 168, 190), dict(feet=(-12, 8), hip=12.4, hem=0, flare=1)),
-       (62, .2, 28, (-30, 16), (208, 214, 200), dict(feet=(-15, 8), hip=10.4, hem=2, flare=2)),
-       (6, -.45, 42, (-104, 8), (224, 226, 204), dict(feet=(-13, 9), hip=8.8, hem=3, flare=3)),
-       (-26, -.8, 39, (-126, 10), (194, 222, 290), dict(feet=(-13, 10), hip=9.2, hem=0, flare=4.4)))
 def swiped(name, path, tilt, looks):
     ps = []
     for k, (t, spin, lean, far, whip, legs) in enumerate(path):
@@ -501,7 +502,7 @@ def swiped(name, path, tilt, looks):
         ps.append(pose(**{'weapon': 'sickle', 'aim': math.degrees(math.atan2(u[1], u[0])), 'arms': ((math.degrees(math.atan2(g[0], g[1])), 5 if t > 90 else -4), far), 'reach': max(.62, np.hypot(*g)/13), 'short': np.hypot(*u), 'spin': spin, 'lean': lean, 'look': looks[k],
                           'whip': whip, 'fold': .13*k, 'side': 1 if t > 90 else -1, 'swing': None if not k else (path[k-1][0] if k < 4 else 24, t, tilt), **legs}))
     ANIMS.append((name, 0, ps))
-swiped('sickle level', MID, 0, ['level']*5); swiped('sickle low', LOW, 30, ('level', 'down', 'down', 'dip', 'dip'))
+swiped('sickle level', MID, 0, ['level']*5)
 # in the air: over her head and down, her whole body snapping shut behind it
 CHOP = ((-138, .8, -24, (112, 8), (100, 60, 20), dict(thigh=(-34, 18), flex=(84, 88), hem=-1, flare=1.4)),
         (-96, .7, -12, (118, 12), (120, 138, 160), dict(thigh=(-22, 30), flex=(92, 92), hem=0, flare=2)),
@@ -512,6 +513,9 @@ ANIMS.append(('air sickle', 0, [pose(weapon='sickle', over=True, aim=t+(12 if k 
                                      swing=None if not k else (CHOP[k-1][0] if k < 4 else 40, t, 0), **legs) for k, (t, spin, lean, far, whip, legs) in enumerate(CHOP)]))
 ANIMS.append(('parry', 0, [pose(weapon='sickle', aim=-62, near=(6.5, -1), arms=(None, (36, 84)), lean=-12, feet=(-12, 8), hip=16.6, wind=(-1, 0), side=1, flare=1),
                            pose(weapon='sickle', aim=-84, near=(11, -6), arms=(None, (-40, 50)), lean=4, feet=(-13, 11), hip=16.0, wind=(-4, -1), hem=2, side=1, flare=1.6, swing=(-75, -28, -30))]))
+# stopped by an obstacle: she leans on it to rest, her far arm behind it, breathing hard and looking back over her shoulder
+def leant(s, h): return pose(feet=(-12, 0.5), hip=16.8+.5*s, hx=-2.8, lean=18-3*s, grip=((2.6, 25.6+.6*s), (12, 27)), corner=(6, 30), back=True, whip=(60, 24-5*h, 40-9*h), hem=.4+.3*h, flare=1.1, fold=.3+.03*h, look='level' if s > -.5 else 'down', nod=.5, spin=.7, toes=(0, None))
+ANIMS.append(('brace', 0, [leant(math.sin(i*math.pi/2), math.sin(i*math.pi/2-1.1)) for i in range(4)]))
 # being hit. She always turns to face it, so the blow comes from ahead: she folds round it, is thrown back, then catches herself
 ANIMS += [('hit', 0, [
   pose(feet=(-11, 6), hip=16.6, hx=-5.5, lean=30, arms=((64, 8), (84, 4)), whip=(-112, -22, 34), hem=-3.5, flare=1.4, fold=.2, toes=(None, -16), look='down', spin=.5),
@@ -522,7 +526,7 @@ ANIMS += [('hit', 0, [
   pose(thigh=(28, 58), flex=(66, 34), lean=-42, nod=1.2, arms=((-104, 18), (134, 18)), lift=8, whip=(-176, -148, -96), hem=0, flare=2.6, length=.3, fold=.4, look='up', spin=.85, toes=(None, 10))])]
 
 # how far she turns to the camera. The run stays side on
-TURN = {'idle': .95, 'run': .12, 'skid': .6, 'leap': .7, 'apex': .8, 'drop': .85, 'land': .7, 'crouch': .7, 'crawl': .2, 'slide': .5, 'rise': .45, 'bow': .9, 'air': .85, 'lower': .4, 'sickle': .85, 'parry': .9, 'hang': .2, 'haul': .2}
+TURN = {'idle': .95, 'run': .12, 'skid': .6, 'leap': .7, 'apex': .8, 'drop': .85, 'land': .7, 'crouch': .7, 'crawl': .2, 'slide': .5, 'rise': .45, 'bow': .9, 'air': .85, 'lower': .4, 'sickle': .85, 'parry': .9, 'hang': .2, 'haul': .2, 'brace': .35}
 for name, loop, poses in ANIMS:
     for k, p in enumerate(poses):
         p['turn'] = TURN[name.split()[0]] if p['spin'] is None else p['spin']

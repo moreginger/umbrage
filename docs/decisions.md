@@ -63,6 +63,9 @@
 | 2026-12-22 | The stick drives the climb both ways: towards the ledge or up climbs, the opposite lowers her and then drops her | The player can change their mind part way up |
 | 2026-12-22 | Her jump is a third lower (43 pixels at most) and the arrow a fifth slower. A third slower was tried and felt too slow | More grounded movement. Higher ledges are climbed, not jumped |
 | 2026-12-22 | After a hit she is safe for a second, with a single flicker as a hint. No attack knocks her flat, for now | One mistake shouldn't cost several hits. Lying down would need more frames |
+| 2026-12-22 | The low sickle swipe is dropped, leaving across, and down from the air | It added little to the swipe across, and the stick has one meaning less |
+| 2026-12-22 | A parry is only a matter of timing: fire, just before the blow lands. Replaces tapping away from the beast | Nothing extra to remember, and it rewards reading the attack |
+| 2026-12-22 | She leans on an obstacle that stops her, looking back, and doesn't push it. Hands held out against it were tried first | It shows that it won't move, and that she is tired and hunted |
 | 2026-12-22 | The forest's background scrolls as one layer, and the fog in the earth at half the ground's speed | Two speeds in the background broke up the picture, and faster fog whizzed by |
 | 2026-12-20 | One sound channel is reserved for effects. Music uses the other three, with several parts mixed into single samples to make them sound fuller | Effects never interrupt the music, and mixing makes up for the lost channel |
 | 2026-12-20 | Written in C, with 68000 assembly for the time-critical parts, using the amiga-debug extension for VS Code (GCC) and our own engine | Gameplay will change often, while flipping, copper and drawing need exact control. Its profiler shows memory use within a frame |

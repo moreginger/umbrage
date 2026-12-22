@@ -69,12 +69,12 @@ The chosen look is the lower picture, E. See it [scrolling](../art/placeholder/d
 
 - The heroine changes pose 15 times a second, and up to 30 for running and for fast actions such as a strike or parry. Every figure's position updates 30 times a second.
 - *(Proposed)* Frames to plan for: 36 for the beast and 24 for the brother, each facing one way.
-- **The heroine has 119 so far,** more than the 40 first planned:
+- **The heroine has 118 so far,** more than the 40 first planned:
 
 | Action | Frames |
 |---|---|
 | Bow: five directions, on the ground (3 each) and in the air (2 each) | 25 |
-| Sickle: across, low, and down from the air (5 each) | 15 |
+| Sickle: across, and down from the air (5 each) | 10 |
 | Turn round at a run | 5 |
 | Run | 14 |
 | Idle | 12 |
@@ -84,6 +84,7 @@ The chosen look is the lower picture, E. See it [scrolling](../art/placeholder/d
 | Skid to a stop | 3 |
 | Slide and get up | 3 |
 | Parry | 2 |
+| Lean on an obstacle | 4 |
 | Being hit, on the ground (3) and in the air (2) | 5 |
 
 ### Masks
@@ -262,10 +263,10 @@ Only the processor can reach it, so it works as a store. Data is copied to chip 
 | Contents | KB |
 |---|---|
 | Program and working data | 70 |
-| Heroine, facing both ways (119 frames, measured) | 235 |
+| Heroine, facing both ways (118 frames, measured) | 233 |
 | Section maps, tables and music score | 30 |
 | Brother, facing one way | 19 |
-| **Total** | **354, leaving 158** |
+| **Total** | **352, leaving 160** |
 
 *(Proposed)* Uses for the space left: more scenery tiles, long sounds fed in piece by piece, cutscene pictures, and part of the next stage loaded early.
 
@@ -556,7 +557,7 @@ The heroine's movement and weapons, on step 1's single screen: [program and inst
 | Tap or hold | Fire let go within 5 updates is a tap |
 | Turn round at a run | She faces the new way at once. The turning pictures last 10 updates |
 | Sickle | 14 updates, and it can hit from the fourth. She lunges 22 pixels from standing. Reaches the beast from 76 pixels away standing, about 96 at a run |
-| Parry | 9 updates, if the beast is within 110 pixels |
+| Parry | 9 updates, if fire was pressed within 5 updates before the blow. A new press counts again 24 updates after the last that did |
 
 ## What has been checked
 

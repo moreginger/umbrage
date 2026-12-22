@@ -125,8 +125,8 @@ Joystick and one button.
 | Down | Duck low with both hands over her head; with left / right, crawl |
 | Towards a ledge in the air | Catch the edge. Hold towards it or up to haul herself up. Down or away lowers her again, then drops |
 | Down while running | Slide |
-| Tap fire | Swipe with the sickle: across, or low with the stick down. In the air it is always an overhead chop downwards |
-| Tap fire with the stick away from a nearby beast | Parry |
+| Tap fire | Swipe across with the sickle. In the air it is an overhead chop downwards |
+| Press fire just before a blow lands | Parry, whichever way the stick is |
 | Hold fire on the ground | Skid to a quick stop and draw the bow; the stick only aims |
 | Hold fire in the air | Draw and aim while the jump carries on along its path |
 | Release fire after a hold | Shoot |
@@ -137,7 +137,7 @@ Joystick and one button.
 | Weapon | Range | Behaviour |
 |---|---|---|
 | Bow | Long | Aimed in 8 directions, with aftertouch. The arrow falls and turns along its path, drawn at 16 angles. Arrows are infinite |
-| Sickle | Close, with a bit of reach | A desperate, wide swipe from left to right with her arm straight and her whole body behind it. Three attacks: across, low, and down from the air. Away from the beast is a parry |
+| Sickle | Close, with a bit of reach | A desperate, wide swipe from left to right with her arm straight and her whole body behind it. Two attacks: across, and down from the air. Well timed, the same button is a parry |
 
 **There is no weapon switch.** A tap is always the sickle and a hold is always the bow. When she uses neither, the bow is on her back, the sickle is through the back of her belt and her hands are free.
 
@@ -150,10 +150,13 @@ Charging on the ground is a commitment: she stops because there is an opening, o
 | Issue | Proposed answer |
 |---|---|
 | Telling a tap from a hold | Fire let go within a sixth of a second is a tap. She keeps moving until it is decided |
-| "Backwards" needs a reference | It means away from the beast, whichever way she faces, and only when the beast is near. She turns to face it. Otherwise the tap is a swipe that way |
-| When the parry takes effect | A short window after the tap, so it can't be held as a permanent shield |
+| When the parry takes effect | A blow that lands within a sixth of a second of pressing fire is parried, and she turns to face it. For over half a second after that, a new press doesn't count, so hammering the button isn't a shield. On the ground only |
 | Aftertouch also moves the player | Keep it to a brief window and a gentle bend, so it is a nudge, not steering |
 | Feel | Small allowances for late jumps and early button presses |
+
+### Stopped by an obstacle
+
+When something she can't pass stops her, she leans on it as if tired or sheltering, breathing hard and looking back, for as long as the stick is held. She never pushes it. She doesn't touch brambles, and only stands in front of them.
 
 ### Being hit
 

@@ -17,8 +17,8 @@ Use a joystick in port 2, or the arrow keys and the space bar.
 | Down | Duck, and crawl with left or right |
 | In the air, towards an edge | Catch it. Hold towards it, or up, to haul herself up. Let go to stop there. Down or away lowers her again, then she drops |
 | Down while running | Slide |
-| Tap fire | Swipe with the sickle, or swipe low with the stick down. Left or right turns her first. In the air, chop downwards |
-| Tap fire with the stick away from the beast, when it's near | Parry |
+| Tap fire | Swipe with the sickle. Left or right turns her first. In the air, chop downwards |
+| Press fire just before a blow lands | Parry. The beast doesn't attack yet, so tap fire and then F4 at once |
 | Hold fire | Draw the bow. The stick aims. On the ground she stops, in the air the jump carries on |
 | Let go of fire after a hold | Shoot |
 | Stick just after letting go of fire | Turns the arrow towards the stick. She keeps it on the string for a moment, to give time to move the stick. Holding the stick where she was aiming leaves the arrow alone |

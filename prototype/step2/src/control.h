@@ -11,7 +11,9 @@ enum {
     KEEP = 4, RECOVER = 8, BEND = 9,                                      // after letting go: how long the arrow stays on the string, how long she holds the pose, and how long the stick can turn the arrow
     ARROW = 38, ARROW_MORE = 39, ARROW_FALL = 2,                        // the arrow: its least speed, how much each update of charge adds (in sixteenths), and the pull downwards
     TAP = 5,                                                              // fire let go within this long is a tap, for the sickle. Any longer and she draws the bow
-    STRIKE = 14, SWEPT = 6, PARRY = 9, REACH = 32, LUNGE = PX(3), GLIDE = 3, PARRY_RANGE = 110,   // the sickle: how long a swipe takes, how much of that is the follow-through, its reach, the step into it, how fast it slows her, and how near the beast must be for a parry
+    STRIKE = 14, SWEPT = 6, REACH = 32, LUNGE = PX(3), GLIDE = 3,   // the sickle: how long a swipe takes, how much of that is the follow-through, its reach, the step into it, and how fast it slows her
+    PARRY = 9, IN_TIME = 6, TOO_SOON = 18,                                // the parry is a press of fire just before a blow lands: how long it takes, how long before the blow still counts, and how long after that a new press doesn't, so hammering the button isn't a shield
+    LEANS = 28, BREATH = 9,                                               // stopped by an obstacle: the least height she can lean on, and how long each of the 4 pictures of a breath lasts
     HURT = 14, SAFE = 30, THROWN = PX(3.5), TOSSED = PX(3), STEADY = 4,               // being hit: how long she can't act, how long nothing can hit her after that, how fast she is thrown back, how fast she goes up if she was in the air, and how fast she stops on the ground
     WHIRL = 11,                                                           // how long she takes to turn round at a run, for the pictures only
     HALF_WIDTH = 6, TALL = 44, LOW = 30, FLAT = 28,                       // her size standing, crouching and sliding
@@ -23,7 +25,7 @@ enum { M_MOVE, M_CROUCH, M_SLIDE, M_CHARGE, M_SHOT, M_STRIKE, M_PARRY, M_LEDGE, 
 enum { UP, RISING, LEVEL, FALLING, DOWN };                               // the order of the aiming poses
 struct Shot { WORD x, y, vx, vy; UWORD life, bend, stuck; };              // x, y in pixels; the fractions are kept apart
 static struct {
-    LONG x; WORD h, vx, vy; UWORD left, mode, air, timer, charge, hold, flick, low, let_go, aim, kept, loosed, steer; UWORD late, early, was, landed, held, beaten; UWORD step, idle, frame, whirl; LONG edge; WORD top, base; UWORD grip, safe, slashed;
+    LONG x; WORD h, vx, vy; UWORD left, mode, air, timer, charge, hold, flick, low, let_go, aim, kept, loosed, steer; UWORD late, early, was, landed, held, beaten; UWORD step, idle, frame, whirl; LONG edge; WORD top, base; UWORD grip, safe, slashed, guard, stopped, braced;
 } her;
 static struct Shot shots[2]; static WORD shot_fx[2], shot_fy[2]; static UWORD shot_next, flash;
 static struct Other { LONG x; WORD h; UWORD left, frame, walk, hurt, here; } foe, bro;   // a moving target, and company
@@ -39,13 +41,18 @@ static UWORD room(WORD tall) {                                            // cou
     for (const struct Box *b = boxes; b != boxes_end; b++) if (b->kind && beside(b, at) && h < b->top && h + tall > b->bottom) return 0;
     return 1;
 }
+static void stopped_by(const struct Box *b, WORD v) { WORD h = her.h >> 4; if (b->kind != THORNS && b->top - h >= LEANS && b->bottom - h < LEANS) her.stopped = v < 0 ? -v : v; }   // nobody leans on brambles
+static void against(WORD ahead, WORD tall) {                              // already touching something that way: she stays still, or her first step, less than a pixel, would look like a start
+    WORD at = (WORD)(her.x >> 4), h = her.h >> 4;
+    for (const struct Box *b = boxes; b != boxes_end; b++) if (b->kind && !beside(b, at) && beside(b, at + ahead) && h < b->top && h + tall > b->bottom) { stopped_by(b, her.vx); her.vx = 0; return; }
+}
 static void move(WORD tall) {                                             // moves her, and stops her at whatever is in the way
     WORD was = her.h >> 4; UWORD walks = !her.air && was == ground_at((WORD)(her.x >> 4)); her.x += her.vx;   // walks: on the ground itself, not on something
     if (her.x < PX(1) * (LONG)LEFT_END) { her.x = PX(1) * (LONG)LEFT_END; her.vx = 0; } if (her.x > PX(1) * (LONG)RIGHT_END) { her.x = PX(1) * (LONG)RIGHT_END; her.vx = 0; }
     WORD at = (WORD)(her.x >> 4); const struct Box *end = boxes_end;
     for (const struct Box *b = boxes; b != end; b++) if (b->kind && beside(b, at) && was < b->top && was + tall > b->bottom) {
         WORD out = at < (b->x0 + b->x1) >> 1 ? b->x0 - HALF_WIDTH - at : b->x1 + HALF_WIDTH - at;
-        her.x = ((her.x >> 4) + out) << 4; at += out; if ((out < 0) == (her.vx > 0)) her.vx = 0;
+        her.x = ((her.x >> 4) + out) << 4; at += out; if ((out < 0) == (her.vx > 0)) { stopped_by(b, her.vx); her.vx = 0; }
     }
     WORD land = ground_at(at);
     if (!her.air) {                                                       // is there still something under her feet?
@@ -121,10 +128,15 @@ static void hit(WORD from) {                                              // fro
     if (her.air) her.vy = TOSSED;
     her.mode = M_HIT; her.timer = HURT + 1;
 }
+static void blow_lands(WORD from) {                                       // a blow from the beast. If fire was pressed just before it, she parries, whichever way the stick is
+    if (her.guard > TOO_SOON && !her.air && !her.safe && her.mode != M_SLIDE && her.mode != M_LEDGE && room(TALL)) { her.guard = her.hold = her.early = her.whirl = her.vx = 0; her.left = from < (WORD)(her.x >> 4); her.mode = M_PARRY; her.timer = PARRY + 1; return; }
+    hit(from);
+}
 INLINE UWORD unseen(void) { return her.safe == SAFE - 1; }                 // a single flicker as she recovers, to hint that nothing can hit her for now
 static void control(UWORD stick) {
-    if (her.safe) her.safe--;
-    if (stick & STICK_HIT) { hit(foe.here ? foe.x >> 4 : (her.x >> 4) + (her.left ? -40 : 40)); stick &= ~STICK_HIT; }
+    if (her.safe) her.safe--; if (her.guard) her.guard--; her.stopped = 0;
+    if (stick & ~her.was & STICK_FIRE && !her.guard) her.guard = TOO_SOON + IN_TIME;
+    if (stick & STICK_HIT) { blow_lands(foe.here ? foe.x >> 4 : (her.x >> 4) + (her.left ? -40 : 40)); stick &= ~STICK_HIT; }
     WORD ahead = (stick & STICK_RIGHT ? 1 : 0) - (stick & STICK_LEFT ? 1 : 0); UWORD up = stick & STICK_UP, down = stick & STICK_DOWN, fire = stick & STICK_FIRE;
     UWORD pressed = stick & ~her.was, busy = her.mode >= M_CHARGE; her.was = stick;
     if (pressed & STICK_UP && !busy && !her.hold) her.early = EARLY_JUMP + 1;
@@ -142,13 +154,9 @@ static void control(UWORD stick) {
         else if (her.mode >= M_SLIDE - 1 && her.mode <= M_SLIDE && !her.air && !room(TALL)) her.hold = 0;   // no room to stand up and use it
         else if (fire) { her.mode = M_CHARGE; her.charge = TAP; her.let_go = her.kept = her.hold = 0; her.aim = LEVEL; her.held = her.timer = 0; }
         else {
-            WORD d = (WORD)(foe.x >> 4) - (WORD)(her.x >> 4), way = (her.flick & STICK_RIGHT ? 1 : 0) - (her.flick & STICK_LEFT ? 1 : 0); UWORD close = foe.here && d < PARRY_RANGE && d > -PARRY_RANGE; her.hold = her.held = 0;
-            if (close && way && (way < 0) != (d < 0)) { her.mode = M_PARRY; her.timer = PARRY + 1; her.left = d < 0; }
-            else {
-                if (way) her.left = way < 0;
-                her.aim = her.air || her.flick & STICK_DOWN ? FALLING : LEVEL; her.mode = M_STRIKE; her.timer = STRIKE + 1; her.beaten = her.slashed = 0;
-                if (!her.air && (her.left ? her.vx > -LUNGE : her.vx < LUNGE)) her.vx = her.left ? -LUNGE : LUNGE;
-            }
+            WORD way = (her.flick & STICK_RIGHT ? 1 : 0) - (her.flick & STICK_LEFT ? 1 : 0); her.hold = her.held = 0; if (way) her.left = way < 0;
+            her.mode = M_STRIKE; her.timer = STRIKE + 1; her.beaten = her.slashed = 0;
+            if (!her.air && (her.left ? her.vx > -LUNGE : her.vx < LUNGE)) her.vx = her.left ? -LUNGE : LUNGE;
         }
         busy = her.mode >= M_CHARGE;
     }
@@ -201,8 +209,11 @@ static void control(UWORD stick) {
     }
     if (her.early && !busy && (!her.air || her.late) && room(TALL)) { her.vy = JUMP; her.air = 1; her.late = her.early = 0; her.held = up != 0; her.mode = M_MOVE; tall = TALL; }
     if ((stick & 15) != her.loosed) her.steer = 1;                                // a stick still held where she aimed leaves the arrow alone
+    if (ahead && !busy && !her.air) against(ahead, tall);
     move(tall); if (her.air && her.mode == M_MOVE && ahead && !down) catch_ledge(ahead);
     fly(her.mode == M_CHARGE || !her.steer ? 0 : stick);
+
+    if (!her.stopped || her.air || her.mode != M_MOVE) her.braced = 0; else if (++her.braced > BREATH * 4) her.braced = 1;
 
     // ---- which picture
     if (her.whirl && (--her.whirl == 0 || !ahead || her.air || her.mode != M_MOVE)) her.whirl = 0;
@@ -211,14 +222,15 @@ static void control(UWORD stick) {
     else if (her.mode == M_CHARGE) {
         f = her.air ? F_AIR_BOW_UP + her.aim * 2 : F_BOW_UP + her.aim * 3 + (her.charge > 11);
     } else if (her.mode == M_SHOT) f = her.air ? F_AIR_BOW_UP + her.aim * 2 + 1 : F_BOW_UP + her.aim * 3 + 2;
-    else if (her.mode == M_STRIKE) { UWORD n = her.timer; f = (her.air ? F_AIR_SICKLE : her.aim == FALLING ? F_SICKLE_LOW : F_SICKLE_LEVEL) + (n > STRIKE - 2 ? 0 : n > STRIKE - 3 ? 1 : n > STRIKE - 5 ? 2 : n > SWEPT ? 3 : 4); }
+    else if (her.mode == M_STRIKE) { UWORD n = her.timer; f = (her.air ? F_AIR_SICKLE : F_SICKLE_LEVEL) + (n > STRIKE - 2 ? 0 : n > STRIKE - 3 ? 1 : n > STRIKE - 5 ? 2 : n > SWEPT ? 3 : 4); }
     else if (her.mode == M_HIT) { UWORD n = her.timer; f = her.air ? F_AIR_HIT + (n < HURT - 2) : F_HIT + (n > HURT - 3 ? 0 : n > 6 ? 1 : 2); }
     else if (her.mode == M_PARRY) f = F_PARRY + (her.timer < PARRY - 2);
     else if (her.air) f = her.vy > PX(5) ? F_LEAP : her.vy > PX(1.5) ? F_LEAP + 1 : her.vy > -PX(2) ? F_APEX : F_DROP + (her.idle >> 1) % 3;
     else if (her.mode == M_SLIDE) f = speed < SLIDE_END + 5 ? F_RISE : F_SLIDE + (her.idle >> 1 & 1);
     else if (her.mode == M_CROUCH) f = her.low > 2 ? F_CRAWL + (her.step >> 5) % 12 : her.low ? F_LOWER : F_CROUCH + (her.idle >> 3 & 3);
     else {
-        if (her.landed && !ahead) f = F_LAND + (her.landed < 5);
+        if (her.braced) { f = F_BRACE + (her.braced - 1) / BREATH; her.whirl = 0; }   // she rests against it, and doesn't push
+        else if (her.landed && !ahead) f = F_LAND + (her.landed < 5);
         else if (her.whirl) f = F_TURN + (WHIRL - 1 - her.whirl) / 2;      // her hair whips over from one side to the other
         else if (!ahead && speed) f = F_SKID + (speed > PX(2.5) ? 0 : speed > PX(1) ? 1 : 2);
         else if (speed) { f = F_RUN + (her.step >> 6) % 14; }   // 14 poses, one for every 4 pixels: at full speed that is a new one every update
@@ -236,8 +248,8 @@ static void control(UWORD stick) {
 #define B STICK_FIRE
 #define H STICK_HIT
 static const UBYTE demo[][2] = {
-    // a fallen trunk: run, turn back and stop, a hop, a full jump, then over the trunk
-    { 30, 0 }, { 14, L }, { 12, R }, { 20, 0 }, { 3, U }, { 24, 0 }, { 14, U }, { 20, 0 }, { 8, R | U }, { 18, R }, { 12, 0 }, { 10, R }, { 14, R | U }, { 16, R },
+    // a fallen trunk: run, turn back and stop, up against the trunk, a hop, a full jump, then over the trunk
+    { 30, 0 }, { 14, L }, { 12, R }, { 20, 0 }, { 48, R }, { 14, 0 }, { 13, L }, { 4, R }, { 24, 0 }, { 3, U }, { 24, 0 }, { 14, U }, { 20, 0 }, { 8, R | U }, { 18, R }, { 12, 0 }, { 10, R }, { 14, R | U }, { 16, R },
     // brambles: they stop her until she has cut them twice
     { 14, D }, { 24, R }, { 14, 0 }, { 3, B | R }, { 24, 0 }, { 3, B | R }, { 24, 0 },
     // up a slope, for the bow: all round, the arrow bent in flight, a shot from a jump
@@ -245,9 +257,9 @@ static const UBYTE demo[][2] = {
     { 6, R | U }, { 12, B | R }, { 20, R },
     // a hollow log to slide through, and to shelter in
     { 38, R }, { 34, R | D }, { 24, D }, { 34, R | D },
-    // rocks: up onto the top one, for the sickle: across, low, then parries, and a hit on the ground and in the air
+    // rocks: up onto the top one, for the sickle: across, two parries, and a hit on the ground and in the air
     { 18, R }, { 14, R | U }, { 12, R }, { 14, R | U }, { 11, L }, { 4, R }, { 20, 0 },
-    { 3, B }, { 26, 0 }, { 3, B | D | R }, { 26, 0 }, { 3, B | L }, { 20, 0 }, { 3, B | L }, { 20, 0 },
+    { 3, B }, { 26, 0 }, { 3, B | R }, { 26, 0 }, { 3, B }, { 1, 0 }, { 1, H }, { 18, 0 }, { 3, B }, { 1, 0 }, { 1, H }, { 18, 0 },
     { 1, H }, { 40, 0 }, { 8, L | U }, { 1, H }, { 40, 0 },
     // and on at a run, over everything, to where the demo starts again
     { 42, R }, { 14, R | U }, { 69, R }, { 14, R | U }, { 47, R }, { 14, R | U }, { 12, R }, { 14, R | U }, { 63, R }, { 14, R | U }, { 27, R }, { 14, R | U }, { 28, R }, { 3, B | R }, { 22, 0 }, { 3, B | R }, { 22, 0 }, { 14, R | U }, { 22, R }, { 14, R | U }, { 39, R }, { 14, R | U }, { 20, R }, { 14, R | U }, { 26, R }, { 31, 0 },
@@ -258,7 +270,7 @@ static const UBYTE demo[][2] = {
 #undef D
 #undef B
 #undef H
-enum { DEMO = 1692, DEMO_NEAR = 842 };                                      // how long it all takes, and when the beast comes close
+enum { DEMO = 1795, DEMO_NEAR = 945 };                                      // how long it all takes, and when the beast comes close
 static UWORD demo_stick(UWORD t) {
     if (cfg.demo > 1) { static UWORD seed, now; if (!t) seed = cfg.demo; if (!(t & 7)) { seed = seed * 25173 + 13849; now = seed >> 8 & 31; return seed >> 13 ? now : now | STICK_HIT; } return now; }   // test scripts: anything at all
     UWORD n = t % DEMO; for (UWORD i = 0; i < sizeof demo / 2; i++) { if (n < demo[i][0]) return demo[i][1]; n -= demo[i][0]; } return 0;
