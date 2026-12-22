@@ -26,6 +26,7 @@ Use a joystick in port 2, or the arrow keys and the space bar.
 | F1 | A demo that plays every move by itself, or you |
 | F2 | Timing bars, as in step 1 |
 | F3 | The beast and her brother, there or not. |
+| F4 | Hits her, from the side the beast is on. The beast doesn't attack yet. She flickers once as she recovers, and can't be hit again for a second |
 | Esc | Results page |
 | F10 | Start again |
 

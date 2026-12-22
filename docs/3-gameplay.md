@@ -155,6 +155,17 @@ Charging on the ground is a commitment: she stops because there is an opening, o
 | Aftertouch also moves the player | Keep it to a brief window and a gentle bend, so it is a nudge, not steering |
 | Feel | Small allowances for late jumps and early button presses |
 
+### Being hit
+
+*(Proposed, and working in [prototype step 2](7-prototype.md). To be tuned with the beast's attacks.)*
+
+- She turns to face the blow and is thrown back about 20 pixels. She can't act for half a second.
+- It breaks whatever she was doing: a shot being drawn is lost, a swing stops, and she loses her grip on a ledge.
+- In the air she is knocked up and back.
+- Nothing can hit her again for a second after she recovers. She flickers once as she recovers, as a hint, and can move and attack. To be decided with the beast's attacks: whether she needs this at all.
+- No attack knocks her flat, for now.
+- Under something low there is no room to be thrown about, so she stays down with her arms over her head and is only pushed.
+
 ### Hauling up
 
 - **Any edge can be caught.** In the air, pushing towards an edge within reach of her hands catches it.

@@ -64,7 +64,7 @@ The chosen look is the lower picture, E. See it [scrolling](../art/placeholder/d
 
 - The heroine changes pose 15 times a second, and up to 30 for running and for fast actions such as a strike or parry. Every figure's position updates 30 times a second.
 - *(Proposed)* Frames to plan for: 36 for the beast and 24 for the brother, each facing one way.
-- **The heroine has 114 so far,** more than the 40 first planned:
+- **The heroine has 119 so far,** more than the 40 first planned:
 
 | Action | Frames |
 |---|---|
@@ -79,6 +79,7 @@ The chosen look is the lower picture, E. See it [scrolling](../art/placeholder/d
 | Skid to a stop | 3 |
 | Slide and get up | 3 |
 | Parry | 2 |
+| Being hit, on the ground (3) and in the air (2) | 5 |
 
 ### Masks
 
@@ -204,10 +205,10 @@ Only the processor can reach it, so it works as a store. Data is copied to chip 
 | Contents | KB |
 |---|---|
 | Program and working data | 70 |
-| Heroine, facing both ways (114 frames, measured) | 225 |
+| Heroine, facing both ways (119 frames, measured) | 235 |
 | Section maps, tables and music score | 30 |
 | Brother, facing one way | 19 |
-| **Total** | **344, leaving 168** |
+| **Total** | **354, leaving 158** |
 
 *(Proposed)* Uses for the space left: more scenery tiles, long sounds fed in piece by piece, cutscene pictures, and part of the next stage loaded early.
 

@@ -512,6 +512,14 @@ ANIMS.append(('air sickle', 0, [pose(weapon='sickle', over=True, aim=t+(12 if k 
                                      swing=None if not k else (CHOP[k-1][0] if k < 4 else 40, t, 0), **legs) for k, (t, spin, lean, far, whip, legs) in enumerate(CHOP)]))
 ANIMS.append(('parry', 0, [pose(weapon='sickle', aim=-62, near=(6.5, -1), arms=(None, (36, 84)), lean=-12, feet=(-12, 8), hip=16.6, wind=(-1, 0), side=1, flare=1),
                            pose(weapon='sickle', aim=-84, near=(11, -6), arms=(None, (-40, 50)), lean=4, feet=(-13, 11), hip=16.0, wind=(-4, -1), hem=2, side=1, flare=1.6, swing=(-75, -28, -30))]))
+# being hit. She always turns to face it, so the blow comes from ahead: she folds round it, is thrown back, then catches herself
+ANIMS += [('hit', 0, [
+  pose(feet=(-11, 6), hip=16.6, hx=-5.5, lean=30, arms=((64, 8), (84, 4)), whip=(-112, -22, 34), hem=-3.5, flare=1.4, fold=.2, toes=(None, -16), look='down', spin=.5),
+  pose(feet=(-13, 8), hip=15.4, hx=-4.5, lean=-32, nod=1.3, arms=((-74, 24), (112, 26)), whip=(-168, -138, -84), hem=-1.5, flare=2.2, fold=.4, toes=(0, -34), look='up', spin=.8),
+  pose(feet=(-12.5, 7), hip=13.8, hx=-3, lean=20, arms=((-6, 104), (66, 30)), whip=(196, 142, 98), hem=1, flare=1.8, fold=.55, toes=(0, None), look='dip', spin=.4)]),
+ ('air hit', 0, [
+  pose(thigh=(62, 78), flex=(18, 30), lean=38, arms=((70, 6), (88, 4)), lift=8, whip=(-112, -22, 34), hem=-2, flare=1.2, length=.3, fold=.2, look='down', spin=.5, toes=(-20, -20)),
+  pose(thigh=(28, 58), flex=(66, 34), lean=-42, nod=1.2, arms=((-104, 18), (134, 18)), lift=8, whip=(-176, -148, -96), hem=0, flare=2.6, length=.3, fold=.4, look='up', spin=.85, toes=(None, 10))])]
 
 # how far she turns to the camera. The run stays side on
 TURN = {'idle': .95, 'run': .12, 'skid': .6, 'leap': .7, 'apex': .8, 'drop': .85, 'land': .7, 'crouch': .7, 'crawl': .2, 'slide': .5, 'rise': .45, 'bow': .9, 'air': .85, 'lower': .4, 'sickle': .85, 'parry': .9, 'hang': .2, 'haul': .2}

@@ -111,6 +111,7 @@ An arm looks glued on when it has a dark line all round it, one even tone, and a
 - **Her far hand and leg are behind the block.** Only the nearer hand shows on its face.
 - **She climbs by planting her nearer foot on top,** then moves her weight over it. The boot stays on one spot, and the front of the hem lifts with the knee so the boot shows. Swinging a bare leg up sideways was tried and rejected.
 - **Six poses are enough for a climb,** each shown for three updates.
+- **A blow goes through her in three poses:** she folds round it, is thrown open, then catches herself with an arm across her stomach. Going from closed to open shows the force. Her hair flies forward as her body goes back, then follows a pose late.
 - **Hair and cloth arrive late.** The body moves first.
 
 ## Checklist

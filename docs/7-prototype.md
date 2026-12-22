@@ -36,9 +36,9 @@ These can happen at any time.
 
 ![Every pose](../art/heroine/sheet-x3.png)
 
-Drawn by a [script](../art/heroine/heroine.py) that replaces her placeholder: 114 frames, 44 pixels tall when standing, 15 colours, and at most 48 pixels wide. She has no outline, and turns partly to the camera except when running or crawling. Her head is drawn pixel by pixel, her skirt has folds that follow her legs, and her hair follows a travelling wave. The rules she follows are in [Drawing characters](9-character-art.md). See her [run](../art/heroine/run-x4.gif).
+Drawn by a [script](../art/heroine/heroine.py) that replaces her placeholder: 119 frames, 44 pixels tall when standing, 15 colours, and at most 48 pixels wide. She has no outline, and turns partly to the camera except when running or crawling. Her head is drawn pixel by pixel, her skirt has folds that follow her legs, and her hair follows a travelling wave. The rules she follows are in [Drawing characters](9-character-art.md). See her [run](../art/heroine/run-x4.gif).
 
-- Still to draw: being hurt, and her four wounds.
+- Still to draw: her four wounds.
 - **Her hands are free unless she is attacking,** with the bow on her back and the sickle through the back of her belt. So one set of movement frames serves both weapons.
 
 ## Placeholder art

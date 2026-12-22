@@ -597,8 +597,9 @@ static void results(void) {
     hw.bplcon0 = 0x1200; hw.bplcon1 = 0; hw.bpl1mod = 0; hw.ddfstrt = 0x38; hw.color[0] = 0x113; hw.color[1] = 0xeed;
     hw.cop1lc = (ULONG)(page + 9600); hw.dmacon = DMAF_SETCLR | DMAF_MASTER | DMAF_RASTER | DMAF_COPPER;
 }
+static UWORD blow;                                             // F4 hits her, as the beast doesn't attack yet
 static UWORD handle_key(UWORD k) {                             // true if the test has to start again
-    if (k == 0x50) cfg.demo = !cfg.demo; else if (k == 0x51) cfg.bars ^= 1; else if (k == 0x52) cfg.company ^= 1; else return k == 0x59;
+    if (k == 0x50) cfg.demo = !cfg.demo; else if (k == 0x51) cfg.bars ^= 1; else if (k == 0x52) cfg.company ^= 1; else if (k == 0x53) { blow = STICK_HIT; return 0; } else return k == 0x59;
     return 1;
 }
 
@@ -613,8 +614,8 @@ static volatile struct { ULONG sum; UWORD n, least, most, missed; } lag;   // li
 static void hero_step(struct CopList *l, const struct View *v, UWORD t, UWORD last_flip) {
     UWORD was = job_now; job(J_HERO); ULONG at = beam_now(); UWORD f = (UWORD)(at >> 16) - last_flip, lines = f < 2 ? (2 - f) * 263 - (UWORD)at : 0;
     { lag.sum += lines; lag.n++; if (lines < lag.least) lag.least = lines; if (lines > lag.most) lag.most = lines; }
-    control(cfg.demo ? demo_stick(t) : joystick()); hero_pose(her.frame, her.left != 0);
-    const struct Frame *hf = hero_frames + her.frame; patch_hero(l, (WORD)(her.x >> 4) + (her.left ? 1 - hf->dx - 48 : hf->dx) - v->x, GROUND + 1 - (her.h >> 4) + hf->dy - v->y);
+    control((cfg.demo ? demo_stick(t) : joystick()) | blow); blow = 0; hero_pose(her.frame, her.left != 0);
+    const struct Frame *hf = hero_frames + her.frame; patch_hero(l, (WORD)(her.x >> 4) + (her.left ? 1 - hf->dx - 48 : hf->dx) - v->x, unseen() ? -99 : GROUND + 1 - (her.h >> 4) + hf->dy - v->y);
     hw.color[30] = flash ? 0xffc : pal_hero[13]; hw.color[31] = flash ? 0xfff : pal_hero[14];   // a full charge glints
     if ((UWORD)(fields - last_flip) > 1) lag.missed++;
     job(was);
