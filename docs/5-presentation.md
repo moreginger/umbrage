@@ -57,8 +57,16 @@ Generated music usually comes as a finished recording, which is far too large. I
   | Roof | The fullest version, with the heaviest drums |
   | Endings | Almost bare. Warmer if the beacon is lit, unfinished in defeat |
 
+- **The forest music:** [listen](../music/forest/forest.mp3). It plays in [prototype step 2](../prototype/step2/README.md), written by a [script](../music/forest/forest.py). It has the test piece's three riffs, with the second one developed. Agreed on 2026-12-22, after one round of changes. New in it:
+  - **A struck bass that moves.** The drone is now struck like a low string, in a different rhythm for each riff, and steps towards the next chord.
+  - **A fuller hurdy-gurdy in the closing,** with a second string an octave lower, so the closing stands out more from the middle.
+  - **A less synthetic hurdy-gurdy.** Each overtone swells and fades by itself, the bridge buzzes as a stroke starts, the wheel's pressure changes through a note, and a quiet low string sits under the middle's tune too.
+  - **A developed riff B.** It takes on riff A's lilt, and its third phrase breaks away to a long high note and falls, where it used to repeat the first.
+  - **A new plucked string.** The old sample's overtones didn't belong to the note, so it sounded detuned.
+  - **More varied drums,** in patterns of four bars instead of two.
+  - **Parts that can repeat.** The opening has a third section, with plucked hints of riff B, and two bars that lead into the tune.
 - **Test piece:** [listen](../music/placeholder/test-piece-v5b.mp3). A 90-second placeholder with the three parts, built by a [script](../music/placeholder/test_piece_v5.py), so any note or sound can be changed. The [first version](../music/placeholder/test-piece-v3c.mp3) set the mood, and [version 4](../music/placeholder/test-piece-v4.mp3) used tune 3 alone.
-- **Three riffs per piece.** Tune 3 is riff A. [Riff B](../music/placeholder/riffs.py) climbs where tune 3 falls, in quicker notes. Riff C is the biggest, with long high notes. The middle plays A then B, and the closing plays C, then A comes back.
+- **Three riffs per piece.** Tune 3 is riff A. [Riff B](../music/placeholder/riffs.py) climbs where tune 3 falls, in quicker notes. The forest music has a developed version. Riff C is the biggest, with long high notes. The middle plays A then B, and the closing plays C, then A comes back.
 - **The main tune grows from the [third](../music/placeholder/tune3.py) of three ideas,** a short pattern that steps downward. It is played plainly over bigger drums, with no echo on the drums. Long notes run into the next one, which starts with a light bow stroke: [listen](../music/placeholder/tune-3-accent-more.mp3). 60 KB of samples.
 - Music and effects play together: three channels for music, one for effects and the echo.
 - Which events must be heard for the game to play well?

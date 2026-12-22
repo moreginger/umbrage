@@ -27,6 +27,8 @@ Use a joystick in port 2, or the arrow keys and the space bar.
 | F2 | Timing bars, as in step 1 |
 | F3 | The beast and her brother, there or not. |
 | F4 | Hits her, from the side the beast is on. The beast doesn't attack yet. She flickers once as she recovers, and can't be hit again for a second |
+| F5 | Asks the music for its next part. It changes at the end of the four bars being played |
+| F6 | Music on or off |
 | Esc | Results page |
 | F10 | Start again |
 
@@ -34,6 +36,7 @@ The scenery has two ledges to jump onto, a trunk to slide under and a rock, and 
 
 - **Small allowances:** a jump counts up to 4 updates after leaving a ledge, or 4 before landing. The aim holds for 4 updates after the stick is let go, so letting go of the stick and fire together still shoots where she was aiming.
 - **A full charge glints,** and takes two thirds of a second. Letting go sooner still shoots, but slower and not as far. A tap is anything shorter than a sixth of a second (`TAP`).
+- **The music moves through its three parts by itself** for now, as there is no fight to follow yet: about 22 seconds of opening, then 36 of middle and 36 of closing. [How it works](../../docs/8-technical.md#the-music-player).
 - **To change the feel,** edit the settings at the top of `src/control.h` and run `make`.
 
 ## Build it
@@ -44,6 +47,8 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 |---|---|
 | `src/control.h` | How she moves and fights, and the demo |
 | `src/main.c` | The engine, cut down from step 1 to its recommended version, with small changes to the drawing order |
+| `src/music.h` | Plays the music |
 | `src/fast.s`, `src/support` | The same as in step 1 |
 | `tools/convert.py` | Turns the art into Amiga data |
+| [`music/forest`](../../music/forest/forest.py) | Writes the forest music, and turns it into data for the player |
 | [`art/heroine/heroine.py`](../../art/heroine/heroine.py) | Draws the heroine |

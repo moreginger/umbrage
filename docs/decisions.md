@@ -68,7 +68,6 @@
 | 2026-12-20 | Testing is on an emulator for now | A real Amiga 500 may be possible later |
 | 2026-12-20 | The music is mournful with a beat, inspired by *Shadow of the Beast* but original | Suits the story and the fight, and the game should stand on its own |
 | 2026-12-20 | The music format is chosen for efficiency, not for compatibility with tools | Memory and processor time are tight |
-| 2026-12-20 | To try: Light Speed Player plays the music | Very little processor time, by its author's measurements |
 | 2026-12-20 | A hurdy-gurdy carries the main tune. It is simulated at three pitches, replacing an earlier choice to cut it from free recordings | A medieval village instrument that gives the game its own sound. The recorded one was too sharp, and smoothing it lost its character. About 72 KB with the other instruments |
 | 2026-12-20 | The effects channel plays a quiet echo of the tune when no effect needs it | Adds space without extra samples. Effects interrupt the echo, never the tune |
 | 2026-12-20 | The main tune grows from the third of three ideas, a short pattern that steps downward | The user liked it best of the three |
@@ -87,6 +86,8 @@
 | 2026-12-22 | On disk, the heroine is two complete sets of pictures, one facing each way, with the sunlit edge drawn in | Each can be changed exactly as we like. Costs about 34 KB more than making them while loading, and loads as fast |
 | 2026-12-22 | Our own disk loader, without the operating system | The game takes over the machine anyway, and it can unpack while it loads |
 | 2026-12-22 | No hard drive install for now | Not a priority. It could be added later |
+| 2026-12-22 | Our own music player. Replaces the 2026-12-20 plan to try Light Speed Player | Both were measured in the prototype. The game ran at the same speed with either, and our score is smaller |
+| 2026-12-22 | The forest stage's music is agreed, with a struck bass, a richer hurdy-gurdy and a developed second riff | The user listened and called it excellent |
 
 ## Open
 

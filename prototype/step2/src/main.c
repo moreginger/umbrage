@@ -9,6 +9,7 @@
 
 struct Frame { ULONG ofs; UBYTE words, h; BYTE dx, dy; };
 #include "assets.h"
+#include "forest.h"
 
 struct ExecBase *SysBase;
 #define hw (*(volatile struct Custom *)0xdff000)
@@ -20,7 +21,7 @@ struct ExecBase *SysBase;
 #ifndef FEED
 #define FEED 0                                                 // 2: the copper feeds sprite 6, which draws the flame. 4: sprite 7 as well
 #endif
-volatile struct { UWORD magic, demo, bars, company, ai, run, tick, over, hold, s6; } cfg = { 0x5542, 0, 0, 1, 40000 / 40, 0, 0, 0, 0, 0 };   // demo: 1 plays every move in turn, more than 1 moves the stick at random. company: the beast and her brother are there
+volatile struct { UWORD magic, demo, bars, company, ai, run, tick, over, hold, s6, music; } cfg = { 0x5542, 0, 0, 1, 40000 / 40, 0, 0, 0, 0, 0, 1 };   // demo: 1 plays every move in turn, more than 1 moves the stick at random. company: the beast and her brother are there. music: 0 is off, and more than 1 starts from a later block
 
 // ---- measuring ---------------------------------------------------------------------------------
 enum { J_AI, J_LOGIC, J_HERO, J_BEAST, J_BROTHER, J_SCENERY, J_ERASE, J_DRAW, J_COPPER, J_WAIT, JOBS };
@@ -34,7 +35,7 @@ static UWORD acc[JOBS], job_last, job_now;
 static volatile UWORD fields;
 
 INLINE UWORD timer(void) {                                   // counts up, wraps after about 90 ms
-    UBYTE h, l; do { h = CIAB(5); l = CIAB(4); } while (h != CIAB(5));
+    UBYTE h, l; do { h = CIAA(7); l = CIAA(6); } while (h != CIAA(7));
     return ~(h << 8 | l);
 }
 static void job(UWORD j) {
@@ -54,6 +55,8 @@ static void copy(void *d, const void *s, ULONG bytes) {
     register const void *a0 ASM("a0") = s; register void *a1 ASM("a1") = d; register ULONG d0 ASM("d0") = (bytes + 3) >> 2;
     __asm volatile("jsr copy_fast" : "+a"(a0), "+a"(a1), "+d"(d0) : : "d1", "cc", "memory");
 }
+
+#include "music.h"
 
 // ---- blitter -------------------------------------------------------------------------------------
 INLINE void wait_blit(void) { (void)hw.dmaconr; while (hw.dmaconr & DMAF_BLTDONE) {} }
@@ -516,14 +519,15 @@ static __attribute__((interrupt)) void vblank(void) { hw.intreq = INTF_VERTB; hw
 static void take_over(void) {
     Forbid(); Disable(); hw.intena = 0x7fff; hw.intreq = 0x7fff; hw.dmacon = 0x7fff;
     CIAA(13) = 0x7f; CIAB(13) = 0x7f; (void)CIAA(13); (void)CIAB(13);
-    CIAB(14) = 0; CIAB(4) = 0xff; CIAB(5) = 0xff; CIAB(14) = 0x11;   // timer A runs freely, for measuring
+    CIAB(14) = CIAB(15) = 0;                                     // both timers of CIA B are for the music
+    CIAA(15) = 0; CIAA(6) = 0xff; CIAA(7) = 0xff; CIAA(15) = 0x11;   // timer B of CIA A runs freely, for measuring. Its timer A would disturb the keyboard
     *(volatile APTR *)0x6c = (APTR)vblank;
 }
 static UBYTE brother_mem[BROTHER_BYTES];
 static UWORD half_flip(UWORD x) { x = x >> 8 | x << 8; return (x >> 4 & 0x0f0f) | (x << 4 & 0xf0f0); }
 static void setup(void) {
     hw.dmacon = 0x7fff; chip_next = 0x400; hw.intena = 0x7fff; pending = 0; key_down = 0;
-    memset((void *)&stats, 0, sizeof stats); stats.fast_data = sizeof beast_bin + sizeof brother_bin + sizeof hero_bin + sizeof hero_left_bin + sizeof tiles_bin + sizeof back_bin + sizeof sound_bin;
+    memset((void *)&stats, 0, sizeof stats); stats.fast_data = sizeof beast_bin + sizeof brother_bin + sizeof hero_bin + sizeof hero_left_bin + sizeof tiles_bin + sizeof back_bin + SAMPLE_BYTES + MUSIC_BYTES;
     for (UWORD i = 0; i < 256; i++) { UBYTE m = 0; for (UWORD b = 0; b < 8; b++) if (i >> b & 1) m |= 128 >> b; mirror[i] = m; }
     back_n = 0; op_end = op_next = ops; stale_x = stale_y = 32767;   // nothing left over from the last run
     LINES = 272; TOTAL = (LONG)LINES * LINE; pending_row = 0;
@@ -563,12 +567,10 @@ static void setup(void) {
     }
     nothing = chip(1200); memset(nothing, 0, 1200); hw.spr[6].dataa = hw.spr[6].datab = hw.spr[7].dataa = hw.spr[7].datab = 0;   // scrolling breaks sprites 6 and 7: keep them blank
     hero_key = ~0UL; hero_use = 0;
-    // sound: four loops, always playing
-    UBYTE *snd = chip(sizeof sound_bin); copy(snd, sound_bin, sizeof sound_bin);
-    for (UWORD i = 0; i < 4; i++) { hw.aud[i].ac_ptr = (UWORD *)(snd + sounds[i][0]); hw.aud[i].ac_len = sounds[i][1]; hw.aud[i].ac_per = sounds[i][2]; hw.aud[i].ac_vol = sounds[i][3]; }
+    UBYTE *snd = chip(SAMPLE_BYTES); copy(snd, samples_bin, SAMPLE_BYTES); music_start_up(snd, cfg.music ? cfg.music - 1 : 0);
     // set aside what the full game would need, on top of the smaller amounts loaded here
     stats.chip_used = chip_next;
-    { ULONG full = 65 * 1024L - BEAST_BYTES; full += 160 * 1024L - sizeof sound_bin + 10 * 1024L; chip(full); }
+    { ULONG full = 65 * 1024L - BEAST_BYTES; full += 160 * 1024L - SAMPLE_BYTES + 10 * 1024L; chip(full); }
     stats.chip_reserved = chip_next;
     // display
     hw.bplcon0 = 0x5600; hw.bplcon2 = 0x0024; hw.diwstrt = TOP << 8 | 0x81; hw.diwstop = ((TOP + 240) & 255) << 8 | 0xc1; hw.ddfstrt = 0x30; hw.ddfstop = 0xd0;
@@ -599,7 +601,8 @@ static void results(void) {
 }
 static UWORD blow;                                             // F4 hits her, as the beast doesn't attack yet
 static UWORD handle_key(UWORD k) {                             // true if the test has to start again
-    if (k == 0x50) cfg.demo = !cfg.demo; else if (k == 0x51) cfg.bars ^= 1; else if (k == 0x52) cfg.company ^= 1; else if (k == 0x53) { blow = STICK_HIT; return 0; } else return k == 0x59;
+    if (k == 0x50) cfg.demo = !cfg.demo; else if (k == 0x51) cfg.bars ^= 1; else if (k == 0x52) cfg.company ^= 1; else if (k == 0x53) { blow = STICK_HIT; return 0; } else if (k == 0x54) { music_ask(); return 0; }
+    else if (k == 0x55) { cfg.music = !cfg.music; music_silence(); if (cfg.music) { music_play(music.block); music_resume(); } return 0; } else return k == 0x59;
     return 1;
 }
 
@@ -628,8 +631,9 @@ static UWORD run(void) {                                       // returns true t
     for (UWORD i = 0; i < 2; i++) { actor(&a, 1); prepare(&beast, a.frame, a.left, i ? 12 : 3); if (i) { set_side(&beast, a.frame, a.left); beast.use ^= 1; } }
     for (UWORD i = 0; i < 2; i++) { actor(&a, 2); prepare(&brother, a.frame, a.left, i ? 12 : 3); if (i) { set_side(&brother, a.frame, a.left); brother.use ^= 1; } }
     hero_pose(F_IDLE, 0); patch_list(&list[0], &screen, &v); patch_hero(&list[0], 0, -99); memset((void *)&lag, 0, sizeof lag); lag.least = 999; wait_blit();
-    hw.cop1lc = (ULONG)list[0].mem; hw.intreq = 0x7fff; hw.intena = INTF_SETCLR | INTF_INTEN | INTF_VERTB;
-    while (beam() < 240) {} hw.dmacon = DMAF_SETCLR | DMAF_MASTER | DMAF_RASTER | DMAF_COPPER | DMAF_BLITTER | DMAF_SPRITE | DMAF_AUDIO | DMAF_BLITHOG;
+    hw.cop1lc = (ULONG)list[0].mem; hw.intreq = 0x7fff; hw.intena = INTF_SETCLR | INTF_INTEN | INTF_VERTB | INTF_EXTER;
+    while (beam() < 240) {} hw.dmacon = DMAF_SETCLR | DMAF_MASTER | DMAF_RASTER | DMAF_COPPER | DMAF_BLITTER | DMAF_SPRITE | DMAF_BLITHOG;
+    if (cfg.music) music_resume();
     last_flip = fields; while (fields == last_flip) {} last_flip = fields; k = 1;
     for (UWORD j = 0; j < JOBS; j++) acc[j] = 0; job_last = timer(); job_now = J_LOGIC;
     static struct { UWORD left, frame; } next_b, next_r;
@@ -639,7 +643,7 @@ static UWORD run(void) {                                       // returns true t
         cfg.tick = t; job(J_LOGIC);
         UWORD c = key(); if (c != 0xff && handle_key(c)) return 1; if (c == 0x45) return 0;
         if (cfg.run && t >= cfg.run) return 0;
-        if (cfg.hold && t >= cfg.hold) { hw.intena = 0x7fff; cfg.over = 2; while (cfg.over == 2) {} hw.intena = INTF_SETCLR | INTF_INTEN | INTF_VERTB; last_flip = fields; job_last = timer(); }   // test scripts stop here to look
+        if (cfg.hold && t >= cfg.hold) { hw.intena = 0x7fff; cfg.over = 2; while (cfg.over == 2) {} hw.intena = INTF_SETCLR | INTF_INTEN | INTF_VERTB | INTF_EXTER; last_flip = fields; job_last = timer(); }   // test scripts stop here to look
         others(t); camera(&v); wx = ((v.x + 15) >> 4) - 1;
         // the beast starts a pose on one update and the brother on the next, two updates before it is shown
         UWORD pb = t & 1, pr = pb ^ 1;
@@ -753,7 +757,7 @@ int main(void) {
     SysBase = *(struct ExecBase **)4UL; take_over();
     for (;;) {
         if (run()) continue;
-        hw.intena = 0x7fff; for (UWORD i = 0; i < 4; i++) hw.aud[i].ac_vol = 0;
+        hw.intena = 0x7fff; music_silence();
         cfg.over = 1; results();
         for (;;) { UWORD k = key(), l = beam(); while (beam() == l) {} if (k != 0xff && handle_key(k) && k == 0x59) break; if (!cfg.over) break; }
     }

@@ -128,21 +128,13 @@ table('sky_table', [rgb4(c) for c in D.SKY])
 cols = [pad(r) for r in (D.NEAR, D.FAR, D.TREE)]
 table('back_table', [rgb4(cols[r][y]) for y in range(BH) for r in range(3)])
 
-# ---- sounds: loops from the test piece -----------------------------------
-mod = open(os.path.join(ROOT, 'music/placeholder/test-piece-v5.mod'), 'rb').read(); pos = 1084+1024*(max(mod[952:1080])+1); snd = b''; recs = []
-want = {1: (428, 14), 4: (320, 10), 7: (508, 6), 12: (320, 12)}
-for i in range(31):
-    n, _, vol, rs, rl = struct.unpack('>HBBHH', mod[42+i*30:50+i*30]); body = mod[pos:pos+n*2]; pos += n*2
-    if i+1 in want: recs.append((len(snd), n, *want[i+1])); snd += body
-write('sound', snd); hdr.append(f'static const UWORD sounds[4][4] = {{{",".join("{%d,%d,%d,%d}" % r for r in recs)}}};')
-
 # ---- small font for the results page --------------------------------------
 from PIL import ImageDraw, ImageFont
 font = ImageFont.load_default_imagefont(); blob = b''
 for c in range(32, 128):
     im = Image.new('1', (8, 8)); ImageDraw.Draw(im).text((1, -2), chr(c), fill=1, font=font); blob += np.packbits(np.asarray(im).astype(np.uint8), axis=1).tobytes()
 write('font', blob)
-for nm in ('beast', 'brother', 'hero', 'hero_left', 'flame', 'arrows', 'small', 'tiles', 'map', 'back', 'sound', 'font'):
+for nm in ('beast', 'brother', 'hero', 'hero_left', 'flame', 'arrows', 'small', 'tiles', 'map', 'back', 'font'):
     hdr.append(f'EMBED {nm}_bin[] = {{\n#embed "{os.path.abspath(OUT)}/{nm}.bin"\n}};')
 open(os.path.join(OUT, 'assets.h'), 'w').write('\n'.join(hdr)+'\n')
 pal = np.vstack([[90, 90, 120], d.RGB[ids]]); im = F

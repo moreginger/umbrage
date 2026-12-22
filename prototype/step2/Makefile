@@ -14,7 +14,7 @@ $(B)/a.exe: $(B)/a.elf
 	$(TOOLS)/elf2hunk $< $@
 $(B)/a.elf: $(B)/main.o $(B)/fast.o $(B)/c_support.o $(B)/a_support.o
 	$(CC) $(FLAGS) -Wl,--emit-relocs,--gc-sections,-Ttext=0,-Map=$(B)/a.map $^ -o $@
-$(B)/main.o: src/main.c src/control.h $(B)/assets.h
+$(B)/main.o: src/main.c src/control.h src/music.h $(B)/assets.h $(B)/forest.h
 	$(CC) $(FLAGS) -c $< -o $@
 $(B)/fast.o: src/fast.s
 	$(CC) $(FLAGS) -c $< -o $@
@@ -24,6 +24,8 @@ $(B)/a_support.o: src/support/gcc8_a_support.s
 	$(CC) $(FLAGS) -Wa,--register-prefix-optional -c $< -o $@
 $(B)/assets.h: tools/convert.py $(wildcard ../../art/placeholder/*.py) ../../art/heroine/heroine.py
 	python3 tools/convert.py $(B)
+$(B)/forest.h: $(wildcard ../../music/forest/*.py ../../music/placeholder/*.py)
+	python3 ../../music/forest/forest.py $(B)
 clean:
 	rm -rf $(B)
 .PHONY: clean

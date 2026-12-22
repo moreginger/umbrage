@@ -265,10 +265,33 @@ Built as [a separate test](../prototype/loader/README.md), not in the game yet. 
 - *(Proposed)* Long loops are fed in from the expansion, at about 1% of the processor's worst-case time per channel.
 - *(Proposed)* When two effects clash, the more useful one wins: the beast's warnings, then hits and parries, then weapons and stones, then footsteps.
 - **Efficiency decides the music format,** not which tools can open it.
-- **To try:** play it with [Light Speed Player](https://github.com/arnaud-carre/LSPlayer), which turns a MOD into a ready-made list of sound chip commands. Its author measured 0.83 scanlines per tick on average and 2.27 at peak on a PAL A500. At 50 ticks a second, that is about 0.3% of each update. Still to check: that it leaves the effects channel alone.
-- *(Proposed)* Prepare the music with [lspx](https://github.com/dansalvato/lspx), which makes files for that player. It accepts full-quality samples and shrinks each one to suit the notes it plays, with an NTSC setting. It is new (version 0.1.3) and can't yet make files that jump between sections, so either that gets added or the sections are handled another way.
+- **We use [our own player](#the-music-player).** It works the same way as [Light Speed Player](https://github.com/arnaud-carre/LSPlayer), which was tried in the prototype and made no difference to the game's speed.
 - *(Proposed)* Each stage has one set of samples shared by several short sections of music, as *Beast II* and *III* did. Their in-game sets are 57 to 88 KB, within the 100 KB allowed here.
-- *(Proposed)* Music is timed by its own timer, not the screen refresh, so it plays at the same speed on NTSC and PAL.
+- **Music is timed by its own timer,** not the screen refresh, so it plays at the same speed on NTSC and PAL.
+
+### The music player
+
+Built into [prototype step 2](../prototype/step2/README.md) on 2026-12-22, in [`music.h`](../prototype/step2/src/music.h). All the work of turning notes into settings for the sound chip is done on the PC by [`player.py`](../music/forest/player.py). The Amiga only copies what changes, 50 times a second.
+
+| | Forest music |
+|---|---|
+| Processor time | About 1% of each update on average. The slowest single tick took 1.7%, and an update has one or two ticks |
+| Samples, in chip RAM | 86 KB, of the 100 KB allowed |
+| Score, in the expansion | 6 KB for 103 seconds |
+
+- **Measured in the emulator:** eight runs of 30 seconds, four with music and four without, on the first version. Twelve more on the second version, all with music. Nothing was late in any of them.
+- **Sections:** the music is in blocks of four bars. The game asks for a part, and the player moves on when the block ends, so within 9 seconds. Leaving the opening adds a two-bar lead-in.
+- **Compared with Light Speed Player** (v1.33, standard mode) on 2026-12-22, both playing the first version of the music in the same prototype. Four runs of 30 seconds each, two in the opening and two in the closing. The whole update took the same time with either, to 0.1 points, and nothing was late.
+
+  | | Ours | Light Speed Player |
+  |---|---|---|
+  | Average tick, opening / closing | 0.26% / 0.38% of an update | 0.34% / 0.40% |
+  | Slowest tick | 1.7% | 1.1% |
+  | Score | 6.8 KB | 11.7 KB |
+- **Checked against the score:** in 1-second stretches from all three parts, every sample byte the emulated sound chip fetched was the right one. In a few stretches, the emulator's log lacked one of the volume changes. It was there when the stretch was run again.
+- **It uses both timers of CIA B,** and the measuring code uses timer B of CIA A.
+- **It turns off the Amiga's second, duller sound filter,** the one tied to the power light.
+- **Not done yet:** sound effects taking over the echo's channel, and a test on a real Amiga.
 
 ## Tools
 
