@@ -231,8 +231,8 @@ Reorder the art so it packs well, pack it in a ZX0-style format, and rebuild it 
 
 - **The heroine is stored whole, facing each way,** so either set can be changed freely, light included. The two take 63 KB. Making one from the other while loading would save up to 34 KB, but ties them together.
 - **If a disk runs out of room,** store one direction as changes to the mirror image of the other. Both could still be drawn freely, and she would take 47 KB with the current art.
-- **Colours are renumbered** so similar shades share bitplanes. It costs nothing while playing, but new art needs a new search.
-- **Loading time:** 4.7 seconds for this art, measured with the loader below.
+- **Colours can be renumbered** so similar shades share bitplanes. It costs nothing while playing and saves about 7 KB, but new art needs a new search. Step 2 doesn't do it yet, as its art is still changing.
+- **Loading time:** 4.7 seconds for this art in the separate test. See the loader below.
 - **Final art will probably pack less well,** because placeholder art is simple. Don't plan on one disk yet.
 - **Tools:** our own packer, which is slow but only runs when the art changes. [Salvador](https://github.com/emmanuel-marty/salvador) makes real ZX0 files much like ours, if we ever need a faster one.
 
@@ -245,9 +245,13 @@ Reorder the art so it packs well, pack it in a ZX0-style format, and rebuild it 
 
 ### The disk loader
 
-Built as [a separate test](../prototype/loader/README.md), not in the game yet. It reads the disk from interrupts while the main program unpacks what has arrived. **Measured** in the emulator:
+[Prototype step 2](../prototype/step2/README.md) loads this way. The loader was first built and tested [on its own](../prototype/loader/README.md). It reads the disk from interrupts while the main program unpacks what has arrived. **Measured** in the emulator:
 
-- **Speed:** the disk delivers about 22 KB a second, and all of step 2's art is ready in 4.7 seconds.
+- **Speed:** the disk delivers about 22 KB a second. Step 2's art and music, 390 KB, takes up 152 KB of the disk and is ready in 8.5 seconds. The art alone took 4.7 in the separate test.
+- **From switching on,** the game is running after about 14 seconds. It took about 41 when AmigaDOS loaded it as one big file.
+- **The expansion holds one copy of everything.** What the display, blitter and sound use is unpacked straight into chip RAM, so step 2 needs 140 KB less of the expansion.
+- **The program has its own stack** and never calls the system. Before, a program about 7 KB bigger crashed at start-up, because its stack ended up in chip RAM that the game was using.
+- **Music samples pack to 68 KB from 86,** stored as the change from each sample to the next.
 - **Faults:** with a damaged sector, or no data for two seconds, it tried again and every byte came out right.
 - **It uses no timers,** so it doesn't clash with the music. Playing music while loading isn't tested.
 - **Each disk only needs the heroine once,** if she stays in memory between its stages. *(Proposed)*

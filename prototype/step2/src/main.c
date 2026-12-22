@@ -1,8 +1,6 @@
 // Umbrage prototype, step 2: the heroine's movement and weapons, on an NTSC Amiga 500 (1 MB). The engine is step 1's single screen, drawn from a list.
 // It takes over the whole machine and never returns to AmigaDOS. See ../README.md for the controls.
 #include "support/gcc8_c_support.h"
-#include <proto/exec.h>
-#include <exec/execbase.h>
 #include <hardware/custom.h>
 #include <hardware/dmabits.h>
 #include <hardware/intbits.h>
@@ -10,8 +8,9 @@
 struct Frame { ULONG ofs; UBYTE words, h; BYTE dx, dy; };
 #include "assets.h"
 #include "forest.h"
+#include "stage.h"
 
-struct ExecBase *SysBase;
+struct ExecBase *SysBase;                                      // only for the support code: the system is never called
 #define hw (*(volatile struct Custom *)0xdff000)
 #define CIAA(r) (*(volatile UBYTE *)(0xbfe001 + (r) * 0x100))
 #define CIAB(r) (*(volatile UBYTE *)(0xbfd000 + (r) * 0x100))
@@ -45,18 +44,16 @@ static void job(UWORD j) {
 INLINE UWORD beam(void) { return (*(volatile ULONG *)0xdff004 >> 8) & 0x1ff; }
 
 // ---- chip memory: we own all of it, from just above the processor's vectors ----------------------
-static ULONG chip_next;
+static ULONG chip_next, chip_end;                             // what is loaded from the disk stays at the top: see load.h
 static void *chip(ULONG n) {
     ULONG p = chip_next; chip_next += (n + 7) & ~7;
-    if (chip_next > 0x80000) { stats.fault |= 1; return (void *)0x400; }
+    if (chip_next > chip_end) { stats.fault |= 1; return (void *)0x400; }
     return (void *)p;
 }
 static void copy(void *d, const void *s, ULONG bytes) {
     register const void *a0 ASM("a0") = s; register void *a1 ASM("a1") = d; register ULONG d0 ASM("d0") = (bytes + 3) >> 2;
     __asm volatile("jsr copy_fast" : "+a"(a0), "+a"(a1), "+d"(d0) : : "d1", "cc", "memory");
 }
-
-#include "music.h"
 
 // ---- blitter -------------------------------------------------------------------------------------
 INLINE void wait_blit(void) { (void)hw.dmaconr; while (hw.dmaconr & DMAF_BLTDONE) {} }
@@ -402,6 +399,11 @@ static void later_figure(struct Layer *l, const struct Big *b, const struct Patc
         y += n; h -= n; if (h) { planes += muluw(n, line); mask += muluw(n, f->w * 2); }
     }
 }
+#include "../../loader/src/disk.h"
+#include "../../loader/src/art.h"
+#include "load.h"
+#include "music.h"
+
 // ---- the heroine: sprites ---------------------------------------------------------------------------
 enum { SPR_BYTES = 6 * (HERO_MAXH * 4 + 8) + 72 };
 static UBYTE *nothing, *hero_buf[2]; static UWORD hero_use, hero_h; static ULONG hero_key = ~0UL;
@@ -415,7 +417,7 @@ static void hero_pose(UWORD frame, UWORD left) {
 // ---- the copper list: sprites, picture addresses, then the same five instructions for each line -----
 struct CopList { UWORD *mem, *planes, *scroll, *sprptr, *sprpos, *lines, *side; WORD back_y; UWORD *patched; UWORD patched_was; WORD fl_y, fl_h; };
 static struct CopList list[2]; static UBYTE *back_chip; static UWORD *back_cols;
-enum { BLOCK = 10 + FEED * 2, BACK_ROW = 72 };
+enum { BLOCK = 10 + FEED * 2 };
 #define REG(r) (offsetof(struct Custom, r))
 static UWORD pat(UWORD i, UWORD k, UWORD w) { UWORD v = (i + 1) * (k ? 0x6b5d : 0x4a37) + w * 0x9e3b * (i + 3); v ^= v >> 7; return w ? v : v | 0x8001; }
 static UWORD fl_spr[2][FLAME_FRAMES][16];
@@ -517,36 +519,30 @@ static UWORD joystick(void) {
 // ---- start-up -------------------------------------------------------------------------------------------
 static __attribute__((interrupt)) void vblank(void) { hw.intreq = INTF_VERTB; hw.intreq = INTF_VERTB; fields++; }
 static void take_over(void) {
-    Forbid(); Disable(); hw.intena = 0x7fff; hw.intreq = 0x7fff; hw.dmacon = 0x7fff;
+    hw.intena = 0x7fff; hw.intreq = 0x7fff; hw.dmacon = 0x7fff;
     CIAA(13) = 0x7f; CIAB(13) = 0x7f; (void)CIAA(13); (void)CIAB(13);
     CIAB(14) = CIAB(15) = 0;                                     // both timers of CIA B are for the music
     CIAA(15) = 0; CIAA(6) = 0xff; CIAA(7) = 0xff; CIAA(15) = 0x11;   // timer B of CIA A runs freely, for measuring. Its timer A would disturb the keyboard
     *(volatile APTR *)0x6c = (APTR)vblank;
 }
-static UBYTE brother_mem[BROTHER_BYTES];
-static UWORD half_flip(UWORD x) { x = x >> 8 | x << 8; return (x >> 4 & 0x0f0f) | (x << 4 & 0xf0f0); }
 static void setup(void) {
-    hw.dmacon = 0x7fff; chip_next = 0x400; hw.intena = 0x7fff; pending = 0; key_down = 0;
-    memset((void *)&stats, 0, sizeof stats); stats.fast_data = sizeof beast_bin + sizeof brother_bin + sizeof hero_bin + sizeof hero_left_bin + sizeof tiles_bin + sizeof back_bin + SAMPLE_BYTES + MUSIC_BYTES;
+    hw.dmacon = 0x7fff; chip_next = 0x400; chip_end = CHIP_END; hw.intena = 0x7fff; pending = 0; key_down = 0;
+    memset((void *)&stats, 0, sizeof stats); stats.fast_data = sizeof brother_mem + sizeof hero_bin + sizeof hero_left_bin + sizeof music_bin + sizeof map_bin;
     for (UWORD i = 0; i < 256; i++) { UBYTE m = 0; for (UWORD b = 0; b < 8; b++) if (i >> b & 1) m |= 128 >> b; mirror[i] = m; }
     back_n = 0; op_end = op_next = ops; stale_x = stale_y = 32767;   // nothing left over from the last run
     LINES = 272; TOTAL = (LONG)LINES * LINE; pending_row = 0;
     for (UWORD i = 0; i <= LINES; i++) line_ofs[i] = i * LINE;
     hw.dmacon = DMAF_SETCLR | DMAF_MASTER | DMAF_BLITTER | DMAF_BLITHOG;
     // picture memory
-    UBYTE *t = chip(256 * 96); copy(t, tiles_bin, sizeof tiles_bin); tiles = t;
+    const UBYTE *t = tiles = chip_tiles;
     for (blank = 0; blank < 256 * 96; blank += 96) { UWORD i = 0; while (i < 96 && !t[blank + i]) i++; if (i == 96) break; }
-    map = (const UWORD *)map_bin; map_cols = MAP_COLS; map_rows = MAP_ROWS;
+    map = map_bin; map_cols = MAP_COLS; map_rows = MAP_ROWS;
     screen.mem = (UBYTE *)chip(TOTAL + GUARD + PAD) + PAD;
-    back_chip = chip(BACK_H * BACK_ROW * 2 + 8); back_chip += 2;
-    for (UWORD y = 0; y < BACK_H * 2; y++) for (UWORD x = 0; x < BACK_ROW; x++) back_chip[(ULONG)y * BACK_ROW + x] = back_bin[y * 30 + x % 30];
+    back_chip = chip_back + 2;
     back_cols = chip(sizeof back_table); memcpy(back_cols, back_table, sizeof back_table);
     build_list(&list[0]); build_list(&list[1]);
     // figures
-    UBYTE *b = chip(BEAST_BYTES); copy(b, beast_bin, BEAST_BYTES);
-    beast = (struct Figure){ .frames = beast_frames, .art = b, .in_chip = 1 }; brother = (struct Figure){ .frames = brother_frames, .art = brother_mem };
-    for (UWORD i = 0; i < BEAST_BYTES / 2; i++) ((UWORD *)b)[i] = half_flip(((UWORD *)b)[i]);
-    for (UWORD i = 0; i < BROTHER_BYTES / 2; i++) ((UWORD *)brother_mem)[i] = half_flip(((const UWORD *)brother_bin)[i]);
+    beast = (struct Figure){ .frames = beast_frames, .art = chip_beast, .in_chip = 1 }; brother = (struct Figure){ .frames = brother_frames, .art = brother_mem };
     UWORD bb = BEAST_MAXW * BEAST_MAXH * 6, rb = BROTHER_MAXW * BROTHER_MAXH * 6;
     for (UWORD i = 0; i < 2; i++) {                              // room for the poses in use, with slack around them for the blitter flip
         beast.buf[i] = (UBYTE *)chip(bb + 160) + 16;
@@ -567,11 +563,11 @@ static void setup(void) {
     }
     nothing = chip(1200); memset(nothing, 0, 1200); hw.spr[6].dataa = hw.spr[6].datab = hw.spr[7].dataa = hw.spr[7].datab = 0;   // scrolling breaks sprites 6 and 7: keep them blank
     hero_key = ~0UL; hero_use = 0;
-    UBYTE *snd = chip(SAMPLE_BYTES); copy(snd, samples_bin, SAMPLE_BYTES); music_start_up(snd, cfg.music ? cfg.music - 1 : 0);
+    music_start_up(chip_samples, cfg.music ? cfg.music - 1 : 0);
     // set aside what the full game would need, on top of the smaller amounts loaded here
-    stats.chip_used = chip_next;
+    stats.chip_used = chip_next + 0x80000 - chip_end;
     { ULONG full = 65 * 1024L - BEAST_BYTES; full += 160 * 1024L - SAMPLE_BYTES + 10 * 1024L; chip(full); }
-    stats.chip_reserved = chip_next;
+    stats.chip_reserved = chip_next + 0x80000 - chip_end;
     // display
     hw.bplcon0 = 0x5600; hw.bplcon2 = 0x0024; hw.diwstrt = TOP << 8 | 0x81; hw.diwstop = ((TOP + 240) & 255) << 8 | 0xc1; hw.ddfstrt = 0x30; hw.ddfstop = 0xd0;
     hw.bpl1mod = LINE - 42; hw.bpl2mod = BACK_ROW * 2 - 42;
@@ -583,21 +579,18 @@ static void setup(void) {
 }
 
 // ---- results page ---------------------------------------------------------------------------------------
-static UBYTE *page; static UWORD page_at;
-static void put(UWORD col, const char *s) { for (; *s; s++, col++) for (UWORD y = 0; y < 8; y++) page[(page_at + y) * 40 + col] = font_bin[((UBYTE)*s - 32) * 8 + y]; }
 static void num(UWORD col, ULONG v) { char b[12]; UWORD i = 11; b[11] = 0; do { b[--i] = '0' + v % 10; v /= 10; } while (v); put(col - (11 - i), b + i); }
 static void results(void) {
-    hw.dmacon = 0x7fff; wait_blit(); page = (UBYTE *)0x400; memset(page, 0, 9600 + 64); UWORD *c = (UWORD *)(page + 9600);
+    hw.dmacon = 0x7fff; wait_blit(); clear_page();
     page_at = 8; put(1, "UMBRAGE PROTOTYPE, STEP 2"); page_at = 26; put(1, "Percent of one update"); put(26, "Mean"); put(34, "Worst"); page_at = 40;
     ULONG n = stats.updates ? stats.updates : 1;               // an update is 23,890 ticks
     for (UWORD j = 0; j < J_WAIT; j++, page_at += 11) { put(1, job_name[j]); num(30, stats.sum[j] / n * 100 / 23890); num(39, stats.max[j] * 100UL / 23890); }
     put(1, "Everything"); num(30, stats.work_sum / n * 100 / 23890); num(39, stats.work_max * 100UL / 23890); page_at += 18;
     put(1, "Updates"); num(30, stats.updates); page_at += 11; put(1, "Late"); num(30, stats.late); page_at += 11;
     put(1, "Drawn too late (would flicker)"); num(39, stats.burst_late); page_at += 11;
-    put(1, "Chip memory with space set aside"); num(39, stats.chip_reserved); page_at += 18; put(1, "F1-F3 change the test. F10 runs it.");
-    *c++ = 0x0e0; *c++ = 0; *c++ = 0x0e2; *c++ = 0x400; *c++ = 0xffff; *c++ = 0xfffe;
-    hw.bplcon0 = 0x1200; hw.bplcon1 = 0; hw.bpl1mod = 0; hw.ddfstrt = 0x38; hw.color[0] = 0x113; hw.color[1] = 0xeed;
-    hw.cop1lc = (ULONG)(page + 9600); hw.dmacon = DMAF_SETCLR | DMAF_MASTER | DMAF_RASTER | DMAF_COPPER;
+    put(1, "Chip memory with space set aside"); num(39, stats.chip_reserved); page_at += 11;
+    put(1, "Loading time, ms"); num(30, loading.ms); page_at += 18; put(1, "F1-F3 change the test. F10 runs it.");
+    show_page();
 }
 static UWORD blow;                                             // F4 hits her, as the beast doesn't attack yet
 static UWORD handle_key(UWORD k) {                             // true if the test has to start again
@@ -753,8 +746,8 @@ static UWORD run(void) {                                       // returns true t
     }
 }
 
-int main(void) {
-    SysBase = *(struct ExecBase **)4UL; take_over();
+__attribute__((used)) void game(void) {
+    take_over(); load_stage(); take_over();
     for (;;) {
         if (run()) continue;
         hw.intena = 0x7fff; music_silence();
@@ -762,3 +755,5 @@ int main(void) {
         for (;;) { UWORD k = key(), l = beam(); while (beam() == l) {} if (k != 0xff && handle_key(k) && k == 0x59) break; if (!cfg.over) break; }
     }
 }
+extern void enter(void);
+int main(void) { enter(); return 0; }                          // to game(), with a stack of our own. The system's may be in memory we are about to use

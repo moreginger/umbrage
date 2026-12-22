@@ -10,6 +10,7 @@
 #define ASM __asm
 #include "gen.h"
 #include "disk.h"
+#include "art.h"
 extern void disk_int(void), blank_int(void);
 enum { T_MOTOR, T_RIGHT, T_LEFT, T_REST, T_DISK, TIMES };
 __attribute__((section(".data"))) volatile struct { ULONG magic; UWORD over, bad, runs; UWORD ms[TIMES]; ULONG errors, timeouts; UWORD fail_track, fail_times, fail_dead, hold; } res = { 0x554d4252, 0, 0, 0, {0}, 0, 0, 0, 0, 0, 0 };
@@ -25,32 +26,6 @@ void *memcpy(void *d, const void *s, unsigned long n) { UBYTE *a = d; const UBYT
 void *memset(void *d, int c, unsigned long n) { UBYTE *a = d; while (n--) *a++ = c; return d; }
 static ULONG clock(void) { UWORD f, l; do { f = fields; l = (*(volatile ULONG *)0xdff004 >> 8) & 0x1ff; } while (f != fields); return (ULONG)f * 263 + l; }
 __attribute__((used)) void blank_done(void) { hw.intreq = INTF_VERTB; hw.intreq = INTF_VERTB; fields++; if (!disk.busy && !disk_time) disk_time = clock(); disk_tick(); }
-
-static void unpack(const UBYTE *s, UBYTE *d) {
-    register const UBYTE *a0 ASM("a0") = s; register UBYTE *a1 ASM("a1") = d; register volatile void *a3 ASM("a3") = &disk.arrived;
-    __asm volatile("jsr unpack" : "+a"(a0), "+a"(a1) : "a"(a3) : "d0", "d1", "cc", "memory");
-}
-static const UBYTE *down(const UBYTE *s, UBYTE *d, UWORD step, UWORD lines) {
-    register const UBYTE *a0 ASM("a0") = s; register UBYTE *a1 ASM("a1") = d; register ULONG d0 ASM("d0") = lines, d1 ASM("d1") = step;
-    __asm volatile("jsr down" : "+a"(a0), "+a"(a1), "+d"(d0), "+d"(d1) : : "cc", "memory"); return a0;
-}
-static const UBYTE *picture(const UBYTE *s, UBYTE *d, UWORD bytes, UWORD planes, UWORD lines) {     // from columns to interleaved bitplanes
-    for (UWORD x = 0; x < bytes; x++) for (UWORD p = 0; p < planes; p++) s = down(s, d + p * bytes + x, bytes * planes, lines);
-    return s;
-}
-static void figures(const UBYTE *s, UBYTE *d, const UBYTE *size, UWORD n) { while (n--) { UWORD w = *size++ * 2, h = *size++; s = picture(s, d, w, 3, h); d += w * 3 * h; } }
-static void heroine(UBYTE *d) {                                // she is unpacked where she ends up. Each frame is moved out of the way, then put back in the order the sprites need
-    static ULONG one[TALLEST * 6];
-    for (UWORD f = 0; f < FRAMES; f++) {
-        UWORD h = heights[f], h4 = h * 4; ULONG *o = one; const ULONG *q = (const ULONG *)d; for (UWORD i = h * 6; i; i--) *o++ = *q++;
-        register const UBYTE *a0 ASM("a0") = (const UBYTE *)one;
-        for (UWORD c = 0; c < 6; c++) for (UWORD p = 0; p < 4; p++) {
-            register UBYTE *a1 ASM("a1") = d + ((c & 6) + (p >> 1)) * h4 + (p & 1) * 2 + (c & 1); register ULONG d0 ASM("d0") = h >> 2;
-            __asm volatile("jsr down4" : "+a"(a0), "+a"(a1), "+d"(d0) : : "cc", "memory");
-        }
-        d += h * 24;
-    }
-}
 
 // ---- a screen of text ----
 static const UBYTE font[] = {

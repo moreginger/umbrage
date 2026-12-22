@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turns the art into data the Amiga program can include.
+"""Turns the art into data for the Amiga: small things for the program to include, and the rest for stage.py to pack.
 python3 convert.py OUTDIR      (writes *.bin, assets.h and preview.png)"""
 import math, os, struct, sys
 import numpy as np
@@ -134,7 +134,7 @@ font = ImageFont.load_default_imagefont(); blob = b''
 for c in range(32, 128):
     im = Image.new('1', (8, 8)); ImageDraw.Draw(im).text((1, -2), chr(c), fill=1, font=font); blob += np.packbits(np.asarray(im).astype(np.uint8), axis=1).tobytes()
 write('font', blob)
-for nm in ('beast', 'brother', 'hero', 'hero_left', 'flame', 'arrows', 'small', 'tiles', 'map', 'back', 'font'):
+for nm in ('flame', 'arrows', 'small', 'font'):                                # the rest is loaded from the disk: see stage.py
     hdr.append(f'EMBED {nm}_bin[] = {{\n#embed "{os.path.abspath(OUT)}/{nm}.bin"\n}};')
 open(os.path.join(OUT, 'assets.h'), 'w').write('\n'.join(hdr)+'\n')
 pal = np.vstack([[90, 90, 120], d.RGB[ids]]); im = F

@@ -1,0 +1,52 @@
+// Loads the stage's art and music from the disk, once, before the first run. The loader is ../../loader/src/disk.h.
+// What the display, blitter and sound need goes to the top of chip memory and stays there. The rest goes in the expansion.
+enum { STAGE_SECTOR = 22 * 11, TILE_BYTES = 256 * 96, BACK_ROW = 72, BACK_BYTES = BACK_H * BACK_ROW * 2 };   // the back layer is widened to 72 bytes a row, so it can wrap
+#define EVEN __attribute__((aligned(4)))
+static UBYTE hero_bin[HERO_BYTES] EVEN, hero_left_bin[HERO_BYTES] EVEN, brother_mem[BROTHER_BYTES] EVEN, music_bin[MUSIC_BYTES] EVEN; static UWORD map_bin[MAP_COLS * MAP_ROWS];
+static UBYTE *const chip_samples = (UBYTE *)(0x80000 - ((SAMPLE_BYTES + 7) & ~7));
+#define chip_beast (chip_samples - ((BEAST_BYTES + 7) & ~7))
+#define chip_tiles (chip_beast - TILE_BYTES)
+#define chip_back (chip_tiles - BACK_BYTES - 8)
+#define CHIP_END ((ULONG)chip_back)                            // chip() stops here
+
+// ---- a page of text, also used for the results ----
+static UBYTE *const page = (UBYTE *)0x400; static UWORD page_at;
+static void put(UWORD col, const char *s) { for (; *s; s++, col++) for (UWORD y = 0; y < 8; y++) page[(page_at + y) * 40 + col] = font_bin[((UBYTE)*s - 32) * 8 + y]; }
+static void clear_page(void) { memset(page, 0, 9600 + 64); }
+static void show_page(void) {
+    UWORD *c = (UWORD *)(page + 9600); *c++ = 0x0e0; *c++ = 0; *c++ = 0x0e2; *c++ = 0x400; *c++ = 0xffff; *c++ = 0xfffe;
+    hw.diwstrt = TOP << 8 | 0x81; hw.diwstop = ((TOP + 240) & 255) << 8 | 0xc1; hw.ddfstop = 0xd0;
+    hw.bplcon0 = 0x1200; hw.bplcon1 = 0; hw.bpl1mod = 0; hw.ddfstrt = 0x38; hw.color[0] = 0x113; hw.color[1] = 0xeed;
+    for (UWORD i = 0; i < 8; i++) hw.spr[i].ctl = 0;             // no leftover sprites, such as the system's mouse pointer
+    hw.cop1lc = (ULONG)(page + 9600); hw.dmacon = DMAF_SETCLR | DMAF_MASTER | DMAF_RASTER | DMAF_COPPER;
+}
+
+// ---- loading ----
+extern void disk_int(void), blank_int(void);
+static volatile struct { UWORD ms, errors; } loading;          // how long it took, for the results page
+static UWORD asked;
+__attribute__((used)) void blank_done(void) {                  // the vertical blank, while loading
+    hw.intreq = INTF_VERTB; hw.intreq = INTF_VERTB; fields++; disk_tick();
+    if (disk.trouble != asked) { asked = disk.trouble; put(4, asked ? "Is the Umbrage disk in the drive?" : "                                 "); }
+}
+static UWORD half_flip(UWORD x) { x = x >> 8 | x << 8; return (x >> 4 & 0x0f0f) | (x << 4 & 0xf0f0); }   // the beast and her brother are kept half flipped: see "Flipping" in Technical
+static void half_flip_all(UBYTE *d, UWORD bytes) { UWORD *p = (UWORD *)d; for (UWORD n = bytes >> 1; n; n--, p++) *p = half_flip(*p); }
+static void load_stage(void) {
+    UBYTE *packed = (UBYTE *)0x8000, *work = (UBYTE *)0x30000; disk_raw = (UBYTE *)0x4000;                  // chip memory that setup() will use later
+    _Static_assert(PACKED + 512 <= 0x28000 && BEAST_BYTES <= 0x8000 && TILES * 96 <= 0x8000 && BACK_H * 60 <= 0x8000, "the stage is too big to load this way");
+    _Static_assert(0x80000 - SAMPLE_BYTES - BEAST_BYTES - TILE_BYTES - BACK_BYTES - 64 > 0x38000, "no room to unpack");
+    clear_page(); page_at = 104; put(16, "LOADING"); page_at = 124; show_page();
+    *(volatile APTR *)0x64 = (APTR)disk_int; *(volatile APTR *)0x6c = (APTR)blank_int; fields = 0;
+    hw.intreq = 0x7fff; hw.intena = INTF_SETCLR | INTF_INTEN | INTF_VERTB | INTF_DSKBLK;
+    disk_on(); disk_start(STAGE_SECTOR, PACKED, packed);
+    unpack(packed + AT_SAMPLES, chip_samples); { UBYTE v = 0, *p = chip_samples; for (ULONG n = SAMPLE_BYTES; n; n--) { v += *p; *p++ = v; } }   // stored as the change from one to the next
+    unpack(packed + AT_RIGHT, hero_bin); heroine(hero_bin); unpack(packed + AT_LEFT, hero_left_bin); heroine(hero_left_bin);
+    memset(chip_tiles, 0, TILE_BYTES); unpack(packed + AT_TILES, work); { const UBYTE *s = work; for (UWORD p = 0; p < 3; p++) for (UWORD x = 0; x < 2; x++) s = down(s, chip_tiles + p * 2 + x, 6, TILES * 16); }
+    unpack(packed + AT_BEAST, work); figures(work, chip_beast, beast_size, BEAST_FRAMES); half_flip_all(chip_beast, BEAST_BYTES);
+    unpack(packed + AT_BROTHER, work); figures(work, brother_mem, brother_size, BROTHER_FRAMES); half_flip_all(brother_mem, BROTHER_BYTES);
+    unpack(packed + AT_BACK, work); const UBYTE *s = work; for (UWORD x = 0; x < 30; x++) for (UWORD p = 0; p < 2; p++, s += BACK_H) for (UWORD at = x; at < BACK_ROW; at += 30) down(s, chip_back + 2 + p * BACK_ROW + at, BACK_ROW * 2, BACK_H);
+    unpack(packed + AT_MUSIC, music_bin);
+    unpack(packed + AT_MAP, work); for (UWORD i = 0; i < MAP_COLS * MAP_ROWS; i++) map_bin[i] = work[i] << 8 | work[i + MAP_COLS * MAP_ROWS];
+    while (disk.busy) {}
+    disk_off(); loading.ms = (ULONG)fields * 1000 / 60; loading.errors = disk.errors; hw.intena = 0x7fff; hw.intreq = 0x7fff;
+}

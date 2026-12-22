@@ -6,7 +6,7 @@
 //   disk.trouble                        nothing can be read: no disk, or the wrong one. It keeps trying, so the game only has to show a message
 //
 // It uses the disk and vertical blank interrupts and no timers: the music needs both of CIA B's.
-enum { RAW = 12800, SECTORS = 11, MARGIN = 64, STEP = 48, SETTLE = 285 };         // in lines of the screen: 3 ms for each step, then 18 ms in all before reading
+enum { RAW = 12800, SECTORS = 11, MARGIN = 64, STEP = 48, SEEK = 285 };         // in lines of the screen: 3 ms for each step, then 18 ms in all before reading
 static volatile struct {
     UBYTE *arrived, *to; UWORD busy, trouble, track, first, last, need_first, need_last, got, tries, waiting, cylinder, moved; WORD side;
     ULONG errors, timeouts; UWORD fail_track, fail_times, fail_dead;            // the last three pretend sector 5 of a track is damaged, or the disk is missing, for testing
@@ -29,11 +29,11 @@ static void move_to(UWORD track) {                                              
     if (track & 1) DRIVE &= ~4; else DRIVE |= 4;
     if (c == disk.cylinder) return;
     if (c == disk.cylinder + 1) { DRIVE &= ~2; DRIVE &= ~1; DRIVE |= 1; disk.cylinder++; }
-    else { wait_lines(SETTLE); while (disk.cylinder != c) { UWORD in = c > disk.cylinder; step(in); disk.cylinder += in ? 1 : -1; } }
+    else { wait_lines(SEEK); while (disk.cylinder != c) { UWORD in = c > disk.cylinder; step(in); disk.cylinder += in ? 1 : -1; } }
     disk.moved = hw.vhposr >> 8 | 0x100;
 }
 static void read_track(void) {
-    if (disk.moved) { wait_lines(SETTLE); disk.moved = 0; }
+    if (disk.moved) { wait_lines(SEEK); disk.moved = 0; }
     hw.dsklen = 0x4000; hw.dskpt = disk_raw; hw.adkcon = 0x7f00; hw.adkcon = 0x9500; hw.dsksync = 0x4489; hw.intreq = INTF_DSKBLK; hw.dmacon = DMAF_SETCLR | DMAF_MASTER | DMAF_DISK;
     disk.waiting = 1; if (disk.fail_dead) { disk.fail_dead--; return; }
     hw.dsklen = 0x8000 | RAW / 2; hw.dsklen = 0x8000 | RAW / 2;
@@ -67,10 +67,10 @@ __attribute__((used)) void disk_done(void) {                                    
         disk.arrived = disk.to - MARGIN; disk.track = track + 1;
     } else {
         disk.errors++; if (++disk.tries > 8) disk.trouble = 1;
-        if (!(disk.tries & 3)) { wait_lines(SETTLE); home(); wait_lines(SETTLE); }                      // lost? Find track 0 and come back
+        if (!(disk.tries & 3)) { wait_lines(SEEK); home(); wait_lines(SEEK); }                      // lost? Find track 0 and come back
         move_to(track);
     }
-    if (disk.moved) { t = now() - t; if (t < SETTLE) wait_lines(SETTLE - t); disk.moved = 0; }           // usually over already
+    if (disk.moved) { t = now() - t; if (t < SEEK) wait_lines(SEEK - t); disk.moved = 0; }           // usually over already
     read_track();
 }
 static void disk_tick(void) {                                                   // from the vertical blank: a second without data means there is no disk
@@ -79,7 +79,7 @@ static void disk_tick(void) {                                                   
 static void disk_on(void) {                                                     // the motor needs about half a second
     DRIVE = 0xff; DRIVE = 0x7f; DRIVE = 0x77;
     for (UWORD i = 0; i < 10 && (CIAA(0) & 0x20); i++) wait_lines(1000);
-    home(); wait_lines(SETTLE);
+    home(); wait_lines(SEEK);
 }
 static void disk_off(void) { DRIVE = 0xff; DRIVE = 0xf7; DRIVE = 0xff; }
 static void disk_start(UWORD sector, ULONG bytes, UBYTE *where) {

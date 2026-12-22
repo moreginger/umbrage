@@ -1,22 +1,4 @@
-# The parts of the loader that need to be fast. Registers are set up in main.c and disk.h.
-    .section .start,"ax"
-    .globl _start
-_start:
-    move.w  #0x7fff,0xdff09a        | no interrupts, no DMA: the system is gone from here on
-    move.w  #0x7fff,0xdff096
-    move.w  #0x7fff,0xdff09c
-    lea     1f(%pc),%a0
-    move.l  %a0,0x80
-    trap    #0
-1:  move.w  #0x2700,%sr
-    lea     0x7fffc,%sp
-    lea     _program_end,%a0
-    lea     _end,%a1
-2:  clr.l   (%a0)+
-    cmp.l   %a1,%a0
-    bcs.s   2b
-    jmp     main
-
+# The parts of the loader that need to be fast. Registers are set up in art.h and disk.h.
     .text
     .globl sector_data, sector_head, unpack, down, down4, disk_int, blank_int, sum
     .extern disk_done, blank_done

@@ -6,6 +6,8 @@ The heroine's movement and weapons, with her [new art](../../docs/7-prototype.md
 
 Start `umbrage-step2.adf` on an NTSC Amiga 500 with 512 KB of chip RAM, the 512 KB expansion and Kickstart 1.3, real or emulated. Or press F5 in VS Code and pick "Prototype step 2" ([setup](../step1/README.md#run-it)). It takes over the machine, so reset to leave.
 
+It loads its art and music from the disk first, which takes about 9 seconds. From VS Code, F5 puts `build/debug.adf` in the drive for this, so run `make` first.
+
 Use a joystick in port 2, or the arrow keys and the space bar.
 
 | Input | Action |
@@ -41,14 +43,18 @@ The scenery has two ledges to jump onto, a trunk to slide under and a rock, and 
 
 ## Build it
 
-As in [step 1](../step1/README.md#build-it). Converting the art takes about a minute, and only happens when the art changes.
+As in [step 1](../step1/README.md#build-it). Converting the art takes about a minute, and packing it can take two more. Both only happen when the art or music changes, and only the changed parts are packed again.
 
 | File | Contents |
 |---|---|
 | `src/control.h` | How she moves and fights, and the demo |
 | `src/main.c` | The engine, cut down from step 1 to its recommended version, with small changes to the drawing order |
 | `src/music.h` | Plays the music |
-| `src/fast.s`, `src/support` | The same as in step 1 |
+| `src/load.h` | Loads and unpacks the art and music, with the [loader](../loader/README.md) |
+| `src/fast.s`, `src/support` | The same as in step 1, plus the switch to our own stack |
+| `src/boot.s`, `src/link.ld` | The boot block, and where the program goes in memory |
 | `tools/convert.py` | Turns the art into Amiga data |
+| `tools/stage.py` | Packs the art and music |
+| `tools/flat.py`, `tools/disk.py` | Make the disk image |
 | [`music/forest`](../../music/forest/forest.py) | Writes the forest music, and turns it into data for the player |
 | [`art/heroine/heroine.py`](../../art/heroine/heroine.py) | Draws the heroine |

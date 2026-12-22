@@ -1,6 +1,22 @@
 # Time-critical routines. Called from C with registers set up in hw.h.
     .text
-    .globl flip_rows, copy_fast, flip_hero, ai_load
+    .globl enter, flip_rows, copy_fast, flip_hero, ai_load
+
+# Takes the machine from the system, whoever started us, and goes to game() with its own stack
+enter:
+    move.w  #0x7fff,0xdff09a
+    lea     1f(%pc),%a0
+    move.l  %a0,0x80
+    trap    #0
+1:  move.w  #0x2700,%sr
+    lea     stack_end,%sp
+    move.w  #0x2000,%sr
+    jmp     game
+    .bss
+    .balign 4
+    .space  4096
+stack_end:
+    .text
 
 # Work of a known size: 40 cycles a turn if the memory were free. d0 = turns, a0 = a word to read
     .balign 4

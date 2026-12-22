@@ -83,12 +83,6 @@ enum {{ SAMPLE_BYTES = {len(bank)}, MUSIC_BYTES = {len(data)} }};
 static const struct Start {{ UWORD at, length, loop, loop_length; }} music_start[] = {{ {", ".join("{ %d, %d, %d, %d }" % r for r in struct_rows(rows))} }};
 static const UWORD music_period[] = {{ {", ".join(map(str, periods))} }};
 static const UWORD music_block[] = {{ {", ".join(map(str, offsets))} }};   // {names}
-EMBED music_bin[] = {{
-#embed "{os.path.abspath(folder)}/music.bin"
-}};
-EMBED samples_bin[] = {{
-#embed "{os.path.abspath(folder)}/samples.bin"
-}};
 ''')
     print(f'music: {len(bank)} bytes of samples, {len(data)} bytes of score, {len(rows)} ways to start a sample, {len(periods)} periods, {places[-1][1] * TICK:.0f} s')
 

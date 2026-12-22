@@ -1,6 +1,6 @@
 # Loader test
 
-Loads step 2's art from a floppy without the Amiga's operating system, unpacks it as it arrives, checks every byte and shows the times. It isn't in the game yet. How it fits in is in [Technical](../../docs/8-technical.md#the-disk-loader).
+Loads step 2's art from a floppy without the Amiga's operating system, unpacks it as it arrives, checks every byte and shows the times. [Step 2](../step2/README.md) uses the same loader. How it fits in is in [Technical](../../docs/8-technical.md#the-disk-loader).
 
 ## Run it
 
@@ -46,10 +46,11 @@ As in [step 2](../step2/README.md#build-it), which must be built first. `make` t
 
 | File | Contents |
 |---|---|
-| `src/disk.h` | The loader |
+| `src/disk.h` | The loader. Step 2 uses it too |
+| `src/art.h` | Unpacks the art and puts it back in order. Step 2 uses it too |
 | `src/disk.s` | Decoding, unpacking and reordering, in assembly |
 | `src/main.c` | The test |
-| `src/boot.s`, `src/link.ld` | The boot block, and where the program goes in memory |
+| `src/boot.s`, `src/start.s`, `src/link.ld` | The boot block, the first thing the program does, and where it goes in memory |
 | `prepare.py`, `disk.py` | Pack the art, and make the disk image |
 | `check.py` | Stops the build if the compiler makes a mistake we ran into with copying loops |
 | `test.py`, `run.sh` | Run it in the emulator |

@@ -1,22 +1,35 @@
 # Builds the step 2 test program. Needs the amiga-debug extension for VS Code, opened once so its tools are ready to run.
 # make -B FEED=2  the torch flame as sprite 6, fed by the copper
-# make            build/a.exe and umbrage-step2.adf
+# make            umbrage-step2.adf, and build/a.exe and build/debug.adf to start it from VS Code
 TOOLS ?= $(lastword $(sort $(wildcard $(HOME)/.vscode/extensions/bartmanabyss.amiga-debug-*/bin/linux)))
 B := build
 CC := $(TOOLS)/opt/bin/m68k-amiga-elf-gcc
 FEED ?= 0
-FLAGS := -DFEED=$(FEED) -g -m68000 -O2 -nostdlib -Wall -Wextra -Wno-unused-function -Wno-array-bounds -Wno-misleading-indentation -Wno-volatile-register-var -fomit-frame-pointer -fno-tree-loop-distribution -ffunction-sections -fdata-sections -Isrc -I$(B)
+LOADER := ../loader
+OBJ := $(addprefix $(B)/,main.o fast.o disk.o c_support.o a_support.o)
+FLAGS := -DFEED=$(FEED) -g -m68000 -O2 -nostdlib -Wall -Wextra -Wno-unused-function -Wno-array-bounds -Wno-misleading-indentation -Wno-volatile-register-var --param=min-pagesize=0 -fomit-frame-pointer -fno-tree-loop-distribution -ffunction-sections -fdata-sections -Isrc -I$(B)
 export PATH := $(TOOLS)/opt/bin:$(PATH)
 
-umbrage-step2.adf: $(B)/a.exe
-	$(TOOLS)/exe2adf -i $< -l "Umbrage step 2" -a $@
+all: umbrage-step2.adf $(B)/a.exe
+umbrage-step2.adf: $(B)/boot.bin $(B)/disk.bin $(B)/stage.h tools/disk.py
+	python3 tools/disk.py $(B) $@
+# the program as it is on the disk, and as a file for VS Code to start. They are the same apart from where they go in memory
+$(B)/disk.bin: src/link.ld $(B)/start.o $(OBJ)
+	$(CC) $(FLAGS) -Wl,--gc-sections,--no-warn-rwx-segments,-T,$^ -o $(B)/disk.elf
+	python3 $(LOADER)/check.py $(B)/disk.elf
+	python3 tools/flat.py $(B)/disk.elf $@
+$(B)/boot.bin: src/boot.s $(B)/disk.bin
+	$(CC) $(FLAGS) -Wa,--defsym,SIZE=$$(stat -c %s $(B)/disk.bin) -c $< -o $(B)/boot.o
+	$(CC) $(FLAGS) -Wl,-Ttext=0,-e,0 -Wl,--oformat=binary $(B)/boot.o -o $@
 $(B)/a.exe: $(B)/a.elf
 	$(TOOLS)/elf2hunk $< $@
-$(B)/a.elf: $(B)/main.o $(B)/fast.o $(B)/c_support.o $(B)/a_support.o
+$(B)/a.elf: $(OBJ)
 	$(CC) $(FLAGS) -Wl,--emit-relocs,--gc-sections,-Ttext=0,-Map=$(B)/a.map $^ -o $@
-$(B)/main.o: src/main.c src/control.h src/music.h $(B)/assets.h $(B)/forest.h
+$(B)/main.o: src/main.c src/control.h src/music.h src/load.h $(LOADER)/src/disk.h $(LOADER)/src/art.h $(B)/assets.h $(B)/forest.h $(B)/stage.h
 	$(CC) $(FLAGS) -c $< -o $@
 $(B)/fast.o: src/fast.s
+	$(CC) $(FLAGS) -c $< -o $@
+$(B)/disk.o $(B)/start.o: $(B)/%.o: $(LOADER)/src/%.s
 	$(CC) $(FLAGS) -c $< -o $@
 $(B)/c_support.o: src/support/gcc8_c_support.c src/support/gcc8_c_support.h
 	$(CC) $(FLAGS) -c $< -o $@
@@ -26,6 +39,11 @@ $(B)/assets.h: tools/convert.py $(wildcard ../../art/placeholder/*.py) ../../art
 	python3 tools/convert.py $(B)
 $(B)/forest.h: $(wildcard ../../music/forest/*.py ../../music/placeholder/*.py)
 	python3 ../../music/forest/forest.py $(B)
+# packs the art and music. Slow, but only for what has changed
+$(B)/stage.h: tools/stage.py $(B)/pack $(B)/assets.h $(B)/forest.h
+	python3 tools/stage.py $(B) $(B)/pack
+$(B)/pack: ../packing/pack.c
+	gcc -O3 -march=native -w -o $@ $<
 clean:
 	rm -rf $(B)
-.PHONY: clean
+.PHONY: all clean
