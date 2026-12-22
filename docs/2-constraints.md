@@ -24,7 +24,7 @@ The limits that shape the design. The facts are fixed; the targets are ours to c
 - **Region:** NTSC.
 - **Smoothness:** 30 updates a second.
 - **Picture:** 320×240.
-- **Disks:** two, with one swap between stages 2 and 3. Is a hard drive install wanted?
+- **Disks:** two, with one swap between stages 2 and 3. No hard drive install for now.
 - **Saving:** none, passwords, or save to disk? *(Proposed: none, if a run fits in one sitting.)*
 - **Authenticity:** must it feel possible for its era, or just run on the hardware?
 

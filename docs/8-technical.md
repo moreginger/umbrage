@@ -219,28 +219,40 @@ Only the processor can reach it, so it works as a store. Data is copied to chip 
 
 ### Packing the art
 
-*(Proposed)* Reorder the art so it packs well, pack it in the ZX0 format, and rebuild it after loading. **Measured** with step 2's placeholder art, 298 KB raw ([test and full results](../prototype/packing/README.md)):
+Reorder the art so it packs well, pack it in a ZX0-style format, and rebuild it after loading. **Measured** with step 2's placeholder art, 298 KB raw ([test and full results](../prototype/packing/README.md)):
 
 | Method | On disk | Unpacking |
 |---|---|---|
 | ZX0-style, art as it is | 89 KB | Not measured |
-| **ZX0-style, art prepared, recommended** | **42 KB** | **1.2 s, plus 1.9 s to rebuild the heroine** |
+| ZX0-style, art prepared, light added by a rule | 42 KB | 1.2 s, plus 1.9 s to rebuild the heroine |
+| **The same, with the light stored in the art, chosen** | **50 KB** | **See [the loader](#the-disk-loader)** |
 | LZ4-style, art prepared | 47 KB | About half of ZX0's, plus the same 1.9 s |
 | Shrinkler, art prepared | 39 KB | About 14 s (estimated from the beast) |
 
-- **Most of the gain is the heroine.** She is stored once, without her sunlit edge, and the A500 makes both directions as it loads. She takes 29 KB instead of 73.
-- **It depends on the light following a rule.** If her final art is lit by hand, she takes about 47 KB.
+- **Most of the gain is the heroine.** She is stored once, and the A500 makes both directions as it loads. She takes 38 KB instead of 73.
+- **Her sunlit edge is part of the art:** a mark for each lit pixel, for each direction, which takes 8 KB of the 38. Any pixel can be lit, but each colour always turns into the same lit colour. Letting lit pixels be any colour would take about 9 KB more.
 - **Colours are renumbered** so similar shades share bitplanes. It costs nothing while playing, but new art needs a new search.
-- **Loading time:** about 5 seconds for this art, against about 14 unpacked. This assumes the drive delivers 22 KB a second, which is not measured. Unpacking while the next track loads would shorten it.
+- **Loading time:** 4.8 seconds for this art, measured with the loader below.
 - **Final art will probably pack less well,** because placeholder art is simple. Don't plan on one disk yet.
-- **Tools:** [Salvador](https://github.com/emmanuel-marty/salvador) makes ZX0 files and has a 68000 unpacker, under the zlib licence according to its own notes. It is untried here: the test used a packer and unpacker of its own.
+- **Tools:** our own packer, which is slow but only runs when the art changes. [Salvador](https://github.com/emmanuel-marty/salvador) makes real ZX0 files much like ours, if we ever need a faster one.
 
 **How *Dread* and *Grind* do it.** Both are recent first-person shooters for the A500. *Dread*'s [source from 2022](https://github.com/Krzysiek-K/Dread-source-drop) is public. *Grind*, its successor, isn't, but there is a [public unpacker](https://github.com/temisu/ancient/blob/master/src/GRNDDecompressor.cpp) for a "Grind" format.
 
 - ***Dread* packs with deflate,** the method zip uses. Our prepared art comes to 41 KB that way against ZX0's 42, but the [unpacker it uses](https://github.com/Krzysiek-K/Dread-source-drop/blob/HEAD/dreadmake/src/inflate.asm) is rated by its author at about 25 KB a second on an A500. That is about 7 seconds for this art, against 1.2.
 - **The Grind format** is similar to deflate, with data padded to 512-byte disk sectors. It wasn't tested here.
-- *(Proposed)* **Copy *Dread*'s loader design:** shut down the operating system, read the disk directly, and fetch the next track while the last one is being used. Our prototype already takes over the machine.
-- **It needs 13 KB of chip RAM** for its track buffer, more than the 10 KB set aside above for loading and everything else.
+- **We copy *Dread*'s loader design:** no operating system, the disk read directly, and the next track fetched while the last one is being used.
+- **It needs 13 KB of chip RAM** for its track buffer while loading, more than the 10 KB set aside above for loading and everything else.
+
+### The disk loader
+
+Built as [a separate test](../prototype/loader/README.md), not in the game yet. It reads the disk from interrupts while the main program unpacks what has arrived. **Measured** in the emulator:
+
+- **Speed:** the disk delivers about 20 KB a second, and all of step 2's art is ready in 4.8 seconds. Rebuilding the heroine is most of the wait after the disk has finished.
+- **Faults:** with a damaged sector, or no data for two seconds, it tried again and every byte came out right.
+- **It uses no timers,** so it doesn't clash with the music. Playing music while loading isn't tested.
+- **Each disk only needs the heroine once,** if she stays in memory between its stages. *(Proposed)*
+- **Hard drives aren't supported.** The loading code is separate, so that could be added later.
+- **Not tested:** a real Amiga, starting the motor from a standstill, and swapping disks.
 
 ## Sound
 
@@ -460,6 +472,5 @@ The heroine's movement and weapons, on step 1's single screen: [program and inst
 
 ## Still open
 
-- Is a hard drive install wanted?
 - Should the game also run on PAL machines?
 - How often do the beast and brother change pose? *(Proposed: 10 to 15 times a second.)*
