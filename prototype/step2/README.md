@@ -58,6 +58,7 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 | `src/fast.s`, `src/support` | The same as in step 1, plus the switch to our own stack |
 | `src/boot.s`, `src/link.ld` | The boot block, and where the program goes in memory |
 | `tools/convert.py` | Turns the art into Amiga data |
+| `tools/accents.py` | Splits the beast and brother between the blitter and their sprites |
 | `tools/stage.py` | Packs the art and music |
 | `tools/flat.py`, `tools/disk.py` | Make the disk image |
 | [`music/forest`](../../music/forest/forest.py) | Writes the forest music, and turns it into data for the player |

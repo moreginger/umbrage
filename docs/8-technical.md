@@ -12,7 +12,7 @@ A **memory slot** is one turn at the memory. The display, blitter and processor 
 |---|---|
 | Target | NTSC, 30 updates a second, 320×240, two disks |
 | Display | Dual playfield: 7-colour front layer, 3-colour back layer, sky and back colours changed by the copper |
-| Figures | Heroine and torch flame are sprites. Beast, brother, arrow and stones are blitted |
+| Figures | Heroine and torch flame are sprites. Beast, brother, arrow and stones are blitted, with one more sprite each for the beast and brother |
 | Scrolling | Mostly one direction per stage, with a small drift the other way |
 | Tried in step 1 | Flipping figures while playing (fits for the beast and brother, not the heroine as well), and drawing on a single screen (not needed so far) |
 | Sound | Three channels for music, one for effects and an echo |
@@ -30,7 +30,7 @@ The chosen look is the lower picture, E. See it [scrolling](../art/placeholder/d
 | Back layer: distant scenery | 2 | 3, plus transparent. The copper changes them down the screen |
 | Sky | None | One colour per line, set by the copper |
 | Heroine | Sprites | 15 of her own |
-| Torch flame | Sprite | 3, shared with the heroine's reds and golds |
+| Torch flame, parts of the beast and brother | Sprites | 3, shared with the heroine: orange, gold and cream |
 
 - **Why dual playfield:** the depth looks far better than one layer, even with fewer colours.
 - **7 colours is a hard limit** for the front layer. The hardware allows three bitplanes per layer.
@@ -45,22 +45,23 @@ The chosen look is the lower picture, E. See it [scrolling](../art/placeholder/d
 | Object | Drawn by | Notes |
 |---|---|---|
 | Heroine | Sprites 0 to 5, joined in three pairs | Every pose fits in 48 pixels wide, hair and weapon included. Any height |
-| Stars, moon, tip of the sun | Sprites 6 and 7, fed by the copper *(Proposed)* | Behind both layers, and still on the screen (see below) |
+| Stars, moon | Sprites 6 and 7, fed by the copper | Behind both layers, and still on the screen (see below) |
 | Fog inside the earth | The heroine's six sprites, below her feet *(Proposed)* | In front of the earth (see below) |
-| Torch flame | Blitter, front layer | |
-| Beast, brother | Blitter, front layer | |
+| Torch flame, brother's shirt | Sprite 6, fed by the copper | Lower down the screen than the sky (see below) |
+| Beast's skull and horns, light on the arm and leg | Sprite 7, fed by the copper | The same |
+| The rest of the beast and brother | Blitter, front layer | |
 | Arrow, stones | Blitter, front layer | Small |
 
 - **Sprites 6 and 7 need help from the copper.** While the picture scrolls sideways, the chipset can't load sprite 7, or half of sprite 6 ([a fault in the original chipset](https://eab.abime.net/showthread.php?t=89276)). The sprites still work, so the copper can write their picture data on every line instead.
 - **Measured in the emulator:** both show correctly while scrolling, in the forest and the tower. The one flaw is sprite 7 in the leftmost 5 pixels of the screen, where a single line can be wrong. It is probably the line where the picture wraps round in memory.
-- **In the forest they draw the sky.** Sprite 6 is every star, one after another down the screen, and one flickers every other update. Sprite 7 is a thin crescent moon, 42 lines tall. It slides sideways as it goes down, so the curve is wider than its 16 pixels. Lower down the two join up as the sun, 32 pixels wide.
-- **The sky takes two copper words a line,** because a sprite keeps showing what it was last given. The moon and sun would need three or four, so [`forest.py`](../art/forest/forest.py) searches for the writes that look closest. The sky adds about 1.5% of an update and 4 KB. It uses the heroine's last three colours: cream, peach and orange.
-- **Sprites 6 and 7 can go behind the scenery while the heroine stays in front.** The chipset sets this for each pair.
+- **In the forest they draw the stars and the moon.** Sprite 6 is every star, one after another down the screen, and one flickers every other update. Sprite 7 is a thin crescent moon, 42 lines tall. It slides sideways as it goes down, so the curve is wider than its 16 pixels.
+- **Below that they belong to the brother and the beast.** Sprite 6 draws the torch flame, then the brother's shirt. Sprite 7 follows the slant of the beast's skull and horns, then slides over to the light on the arm and leg. The rest of both is blitted. [`accents.py`](../prototype/step2/tools/accents.py) splits each pose, and chooses the path of the sprite.
+- **This frees a colour of the front layer.** Bone white is only in the sprites now.
+- **They share three colours with the heroine:** orange `f84`, gold `eb6` and cream `fec`.
+- **The copper draws the sun,** by changing the colour of the sky, in steps of 4 pixels.
+- **Stars at the height of the figures go out.** This would only show if the beast stood on something tall.
+- **What it costs** is in [Costs](costs.md).
 - **Her own six sprites draw fog below her feet.** See [the fog](#fog-inside-the-earth).
-- **Sprite 6 would cost nothing extra as the flame:** it takes the same time as blitting the flame, plus 4 KB of chip RAM for longer copper lists. It also gives back the front-layer colour the blitted flame uses.
-- **Sprite 7 on top** would cost about 1.5% of an update on average, 2 to 3% at worst, and another 4 KB.
-- **Limits:** each is 16 pixels wide, and shares its 3 colours with the last 3 of the heroine's 15. Joining the two for 15 colours should work, but wasn't tried.
-- The prototype blits the flame. `make -B FEED=2` builds it with the sprite, and without the stars, moon and sun.
 - **The heroine is always in front** of the beast and brother.
 - **Changes the art needs:** her slide (52 pixels) and strike (53) must fit in 48, and she must use 15 colours instead of 16.
 - **Her hair is drawn into her frames,** not made of separate moving shapes.
@@ -165,14 +166,15 @@ The heroine never reaches the layer of earth under the grass, so her six sprites
 - **After that it costs the copper nothing.** Each sprite draws three pieces, one below the other, and the data itself says where the next one goes.
 - **The wisps scroll at half the speed of the ground.** Faster than the ground looked odd, whizzing by. They also drift by 4 to 11 pixels a second, and their shapes change in a cycle of 4 frames. `FOG_SCROLL` sets the speed.
 - **Their dither has no pattern.** A regular pattern that slides over the earth's own dither makes moire. They have three colours, light in the middle. They are thin, broken strands, so the earth shows between them.
-- **It takes about 5 KB of chip RAM,** and hardly any processor time.
+- **It takes about 5 KB of chip RAM,** and about 3.5% of an update.
+- **It may have to go.** The sprites here are likely to be needed for the player's information.
 - **Sprites 6 and 7 can't help.** Scrolling takes away the memory reads that would give them pictures.
 - **An earlier version** showed sprites 6 and 7 over and over across the screen, on 12 lines over the grass. It made moire, and it cost about 3% of an update.
 - **Not checked:** a real Amiga.
 
 ### The forest's colours
 
-The front layer still has 7 colours on any one line, but each line can change one of them. [`forest.py`](../art/forest/forest.py) sets what each should be on the way down, and works out the order of the changes.
+The front layer still has 7 colours on any one line, but each line can change one of them. **Near-black `101`, tan `b85`, purple `325` and brown `642` now stay the same all the way down, and in every stage,** for the beast and brother. The table is from before that, and the forest has yet to be redrawn for it. [`forest.py`](../art/forest/forest.py) sets what each should be on the way down, and works out the order of the changes.
 
 | Lines of the layer | Colours |
 |---|---|
@@ -184,7 +186,6 @@ The front layer still has 7 colours on any one line, but each line can change on
 
 - **Tops of ledges are a brighter green,** on the few lines where they can be.
 - **Anything that climbs changes colour with height.** The slopes are low, so for now only the heroine climbs that far.
-- **The torch's orange never changes.**
 
 ## Drawing on one screen
 

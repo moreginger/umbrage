@@ -643,7 +643,7 @@ def moon_and_sun():
     m = lit > 0; t[m] = np.where(lit > .42+(b-.5)*.5, 3, np.where(lit > b*.55, 2, 0))[m]
     left = x < SUN_X; k = (y+left)//2; Y = k*2+1-left; b = BAYER[k % 4, x % 4]           # the sun's two halves change in turn, each every other line
     d = np.hypot(x+.5-SUN_X, Y-SUN_Y)/SUN_R; m = d < 1; t[m] = np.where(d < .74+(b-.5)*.55, 3, np.where(d < .97+(b-.5)*.12, 2, 1))[m]
-    return t
+    return np.array([0, 1, 3, 3])[t]                                                     # the middle colour is the beast's and brother's gold now, so the moon does without it
 def fit(goal, sprites, start, lines, free, pos=None):
     """Chooses the copper's writes, at most free[y] of them on each line, so that the sprites come as close to the goal as they can. A sprite shows its last words again on a line
     where it isn't written, and carries them along when it is moved. Tries many ways at once, and keeps the best few hundred."""

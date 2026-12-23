@@ -20,33 +20,53 @@ def planes(a, n):
 # ---- figures -------------------------------------------------------------
 tip = []
 d.flame = lambda f, p, *a, **k: tip.append(p)               # the flame is a sprite, so only note where it goes
-def torch(f): t = tip[-1] if tip else (0, 0); tip.clear(); return f, t
-BRO = dict(d.BRO)
-bro = [torch(d.run('bro', i)) for i in range(8)]+[torch(d.person('bro', **BRO[k])) for k in ('idle', 'throw', 'ward off')]
-beast = [d.beast('prowl', walk=i/8) for i in range(8)]+[d.beast(p) for p in ('prowl', 'swipe', 'recoil')]
 
 # ---- the front layer's 7 colours, in the order forest.py numbers them -----
 ids = [I[n] for n in ('ink', 'fire1', 'hide2', 'hide3', 'hide1', 'wood1', 'leaf1')]                # fire1 is kept for the torch
 code = np.zeros(len(d.NAMES)+1, int); code[ids] = np.arange(1, 8)           # -1 lands on the last entry: transparent
 lines, seen = W.front_lines(); hexes = lambda t: [int(v, 16) for v in t]
-hdr.append('// colours 1 to 7 at the top of the picture, then one change for each line of the front layer: which colour register, and the new colour'); table('pal_front', hexes(W.CANOPY[i] for i in range(1, 8)))
-table('front_table', [v for r, c in lines for v in (0x180+r*2, int(c, 16))])
+FIX = {1: '101', 3: 'b85', 5: '325', 6: '642'}                              # the same in every stage: near-black, tan, purple and brown. The other three are the stage's own
+hdr.append('// colours 1 to 7 at the top of the picture, then one change for each line of the front layer: which colour register, and the new colour'); table('pal_front', hexes(FIX.get(i, W.CANOPY[i]) for i in range(1, 8)))
+table('front_table', [v for r, c in lines for v in ((0x1fe, 0) if r in FIX else (0x180+r*2, int(c, 16)))])
 
-def figure(name, figs, keep=0):
-    recs = []; blob = b''
-    for f in figs:
-        ys, xs = np.where(f.a >= 0); x0, x1, y0, y1 = xs.min(), xs.max()+1, ys.min(), ys.max()+1
-        a = code[D.dither(f.a, ids)][y0:y1, x0:x1]; w = (x1-x0+15)//16
-        a = np.pad(a, ((0, 0), (0, w*16-(x1-x0)))); recs.append((len(blob), w, y1-y0, x0-f.ox, y0-f.oy)); blob += planes(a, 3)
-    write(name, blob); hdr.append(f'// offset, words wide, lines, left and top from the feet')
+# The beast and brother: what the blitter draws, and what each one's sprite draws over it, for either way they face. A line of the sprite is three words: high, the register for low, low
+sys.path[:0] = [os.path.join(ROOT, 'art/beast'), os.path.dirname(os.path.abspath(__file__))]
+import accents as M, spirit as S, brother as RB
+hdr.append('struct Accent { WORD dy; UWORD n, odd, at; struct { WORD line, x; } move[8]; };   // where it starts, from the feet, how many lines, whether at an odd place, its words, and where it moves to')
+ACCENT_LINES = 70; hdr.append(f'enum {{ ACCENT_LINES={ACCENT_LINES} }};')
+def figure2(name, arts):
+    recs = []; blob = b''; spr = []; low = 0x17c if name == 'beast' else 0x174
+    for art in arts:
+        b, sp = M.split(art, name == 'beast')
+        ys, xs = np.where(b > 0); x0, x1, y0, y1 = xs.min(), xs.max()+1, ys.min(), ys.max()+1; a = b[y0:y1, x0:x1]; w = (x1-x0+15)//16
+        a = np.pad(a, ((0, 0), (0, w*16-(x1-x0)))); recs.append((len(blob), w, y1-y0, x0-S.OX, y0-S.OY)); blob += planes(a, 3)
+        xsr = M.path((sp > 0)*1.); rows = np.where(sp.any(1))[0]; r0, r1 = rows[0], rows[-1]+1
+        for left in (0, 1):
+            out = []
+            for y in range(r0, r1):
+                X = int(xsr[y]); bits = sp[y, X:X+16]; o = X-S.OX
+                if left: bits = bits[::-1]; o = -o-15
+                p = o & 1; out += [int(sum(0x8000 >> i for i in range(16) if bits[i] & 2)), low, int(sum(0x8000 >> i for i in range(16) if bits[i] & 1))]
+                if y == r0: mv = []
+                if y == r0 or (o-p)//2 != mv[-1][1]: mv.append((y-r0, (o-p)//2))
+            assert len(mv) <= 7 and r1-r0 <= ACCENT_LINES; spr.append((r0-S.OY, r1-r0, o & 1, out, mv))
+    write(name, blob)
     hdr.append(f'static const struct Frame {name}_frames[] = {{{",".join("{%d,%d,%d,%d,%d}" % r for r in recs)}}};')
     hdr.append(f'enum {{ {name.upper()}_FRAMES={len(recs)}, {name.upper()}_BYTES={len(blob)}, {name.upper()}_MAXW={max(r[1] for r in recs)}, {name.upper()}_MAXH={max(r[2] for r in recs)} }};')
-    return recs
-figure('beast', beast); figure('brother', [f for f, _ in bro])
+    at = 0; rec = []; words = []
+    for dy, n, p, out, mv in spr: rec.append((dy, n, p, at, '{'+','.join('{%d,%d}' % q for q in mv+[(999, 0)])+'}')); words += [v & 0xffff for v in out]; at += len(out)
+    table(name+'_accents', words); hdr.append(f'static const struct Accent {name}_accent[] = {{{",".join("{%d,%d,%d,%d,%s}" % r for r in rec)}}};'); print(name, 'accents', at*2, 'bytes', max(r[1] for r in recs), 'words wide')
+FI = S.FINAL
+figure2('beast', [S.stand(FI, i/8) for i in range(8)]+[S.stand(FI, 0), S.claw(FI, 2), S.act(FI, S.HURT, 1)])
+bro = [RB.run(i) for i in range(8)]+[RB.lad(**RB.POSES[k]) for k in ('idle', 'idle', 'ward')]
+figure2('brother', [f for f, _ in bro])
 hdr.append(f'static const BYTE torch_tip[][2] = {{{",".join("{%d,%d}" % (round(t[0]), round(t[1])) for _, t in bro)}}};')
 
 # ---- the heroine: 48 pixels wide, three pairs of sprites, 15 colours ------
-table('pal_hero', [rgb4(c) for c in H.PALETTE])                              # colours 13 to 15 are also the flame's
+# her last three, colours 13 to 15, are also the beast's and brother's sprites: orange, gold and cream. Gold takes the place of her dullest linen, which is drawn as tan
+PH = [rgb4(c) for c in H.PALETTE]; PH[10], PH[13] = PH[13], 0xeb6; HMAP = np.array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 2, 11, 12, 10, 14, 13, -1]); table('pal_hero', PH)
+CLOTH = [H.NAMES.index(q) for q in ('blue0', 'blue1', 'blue2', 'blue3', 'linen0', 'linen1', 'white')]
+def lit(a, left=False): t = H.sunlit(a, left); return np.where((t == H.NAMES.index('light')) & np.isin(a, CLOTH), 15, t)     # the sun is gold on her clothes, and peach on her skin and hair
 recs = []; blob = b''; left = b''
 def sprites(a):
     out = b''
@@ -58,7 +78,7 @@ for _, f in H.FRAMES:
     x0, x1, y0, y1 = H.box(f); assert x1-x0 <= 48
     h = (y1-y0+3)//4*4; a = np.full((h, 48), -1); a[h-(y1-y0):, :x1-x0] = f[y0:y1, x0:x1]                 # padded at the top to a multiple of 4 lines
     recs.append((len(blob), 3, h, x0-H.OX, y1-h-H.OY))
-    blob += sprites(H.sunlit(a)+1); left += sprites(H.sunlit(a, True)+1)      # facing left isn't just the mirror image: the sun stays on the right
+    blob += sprites(HMAP[lit(a)]+1); left += sprites(HMAP[lit(a, True)]+1)      # facing left isn't just the mirror image: the sun stays on the right
 write('hero', blob); write('hero_left', left)
 hdr.append(f'static const struct Frame hero_frames[] = {{{",".join("{%d,%d,%d,%d,%d}" % r for r in recs)}}};')
 hdr.append(f'static const BYTE hero_point[][2] = {{{",".join("{%d,%d}" % p for p in H.POINT)}}};   // where an arrow or the edge of the sickle is, from her feet')
@@ -70,12 +90,11 @@ hdr.append('// the first frame of each action\nenum { '+', '.join(f'F_{n.upper()
 import importlib
 draw2 = importlib.reload(d)                                                  # get the real flame() back
 light, dark = max((i for i in range(7) if ids[i] != I['fire1']), key=lambda i: d.RGB[ids[i]].sum())+1, code[I['ink']]
-blob = b''; FH = 16; recs = []
-for lean, size in ((-30, 1.1), (-12, 1.3), (-34, 1.25), (-18, 1.0)):         # drawn into the front layer: see the README for why not a sprite
-    f = draw2.Fig(16, FH, 7, 12); draw2.flame(f, (0, 0), size*1.15, lean)
-    a = np.zeros((FH, 16), int); a[f.a >= 0] = code[I['fire1']]
-    recs.append((len(blob), 1, FH, -7, -12)); blob += planes(a, 3)
-write('flame', blob); hdr.append(f'static const struct Frame flame_frames[] = {{{",".join("{%d,%d,%d,%d,%d}" % r for r in recs)}}};'); hdr.append(f'enum {{ FLAME_FRAMES=4, FLAME_BYTES={len(blob)} }};')
+FL = []                                                                       # the torch flame, laid out like the lines of the other sprites: cream in the middle, then gold, then orange
+for lean, size in ((-30, 1.1), (-12, 1.3), (-34, 1.25), (-18, 1.0)):
+    f = draw2.Fig(16, 16, 7, 12); draw2.flame(f, (0, 0), size*1.05, lean); gold = f.a == I['fire1']; cream = f.a == I['fire2']
+    for y in range(16): hi, lo = (int(sum(0x8000 >> i for i in range(16) if m[y, i])) for m in (gold | cream, (f.a >= 0) & ~gold)); FL += [hi, 0x174, lo]
+table('flame_lines', FL); hdr.append('enum { FLAME_FRAMES=4 };')
 light2, light = light, code[I['fire1']]
 arrows = b''; recs = []                                                       # an arrow at 16 angles, starting ahead and turning upwards
 for k in range(16):
@@ -125,6 +144,12 @@ table('lawns', [(g[1]-kinds[g[0]][0])*256+g[0]+1 if g else 0 for q in secs for g
 reg = W.back(); write('back', planes(reg, 2)); hdr.append(f'enum {{ BACK_H={W.BACK_H}, BACK_W={W.BACK_W} }};')
 table('sky_table', [rgb4(c*17) for c in W.SKY[:240]]); # One of the three changes on each line, whichever is furthest from what it should be, or has waited longest
 SKY_ENDS = 165; hdr.append(f'enum {{ SKY_ENDS={SKY_ENDS} }};   // from here down there is no sky, moon or sun'); assert not (reg[SKY_ENDS-1:] == 0).any()
+# the sun, drawn by the copper with the colour of the sky: for each line where it starts and ends, four pixels at a time, and its colour
+ys = (140, 150, 158, 166); cs = np.array([W.hx(c) for c in ('fec', 'fda', 'fb7', 'f95')]); suns = []
+for y in range(139, 165):
+    h = math.sqrt(max(0, W.SUN_R**2-(y+.5-W.SUN_Y)**2)); a = int(round((W.SUN_X-h)/4))*4; b = max(a+8, int(round((W.SUN_X+h)/4))*4)
+    c = np.floor(np.array([np.interp(y, ys, cs[:, k]) for k in range(3)])+(.75 if y % 2 else .25)).clip(0, 15).astype(int); suns += [a, b, int(c[0]) << 8 | int(c[1]) << 4 | int(c[2])] if y < 164 else [232, 240, 0]
+table('sun_table', suns)
 now = [np.array(t[0]) for t in (W.BACK_A, W.BACK_B, W.BACK_C)]; hdr.append('static const UWORD back_top[3] = {%s};' % ','.join(str(rgb4(q*17)) for q in now)); pairs = []; since = [0]*3; off = 0
 for y in range(W.BACK_H):
     want = [np.array(t[y]) for t in (W.BACK_A, W.BACK_B, W.BACK_C)]; k = max(range(3), key=lambda k: (int((np.abs(want[k]-now[k])**2).sum()), y-since[k])); now[k] = want[k]; since[k] = y; pairs += [0x192+k*2, rgb4(want[k]*17)]
@@ -149,6 +174,6 @@ font = ImageFont.load_default_imagefont(); blob = b''
 for c in range(32, 128):
     im = Image.new('1', (8, 8)); ImageDraw.Draw(im).text((1, -2), chr(c), fill=1, font=font); blob += np.packbits(np.asarray(im).astype(np.uint8), axis=1).tobytes()
 write('font', blob)
-for nm in ('flame', 'arrows', 'small', 'font', 'grass'):                                # the rest is loaded from the disk: see stage.py
+for nm in ('arrows', 'small', 'font', 'grass'):                                # the rest is loaded from the disk: see stage.py
     hdr.append(f'EMBED {nm}_bin[] = {{\n#embed "{os.path.abspath(OUT)}/{nm}.bin"\n}};')
 open(os.path.join(OUT, 'assets.h'), 'w').write('\n'.join(hdr)+'\n')

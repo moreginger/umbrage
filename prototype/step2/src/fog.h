@@ -18,7 +18,7 @@ static void fog_build(struct CopList *l) {                       // all that nev
         for (UWORD i = 0; i < 5; i++) { UWORD k = y * 5 + i; if (k < 9) { *c++ = 0x1a2 + k / 3 * 8 + k % 3 * 2; *c++ = fog_colours[k % 3]; } else { *c++ = 0x1fe; *c++ = 0; } }
     }
     *c++ = 0x086; *c++ = 0; *c++ = 0x08a; *c++ = 0;
-    l->fog_at = -1;
+    l->fog_at = -1; l->fog_now = 0;
 }
 static void fog_setup(void) {
     for (UWORD n = 0; n < 6; n++) fog_x[n] = fog_start[n] * 16;
@@ -35,14 +35,18 @@ static void fog_place(struct CopList *l, WORD at) {              // at: the line
 }
 static void fog_fill(struct CopList *l, const struct View *v) {  // both lists have their own copy of the pictures, so nothing changes while it is shown
     UWORD frame = (fog_time++ >> 4) % FOG_FRAMES, *art = l->fog_art + muluw(frame, FOG_PIECE * 6), *c = fog_row(l, 0) + 6, *p = c + FOG_ROW; WORD dx = v->x - fog_was; fog_was = v->x; if (dx > 32 || dx < -32) dx = 0;   // the demo starting again
-    for (UWORD i = 0; i < 6; i++) put_ptr(c + i * 4, (ULONG)(art + muluw(i, FOG_PIECE)));
+    if (l->fog_now != art) { l->fog_now = art; for (UWORD i = 0; i < 6; i++) put_ptr(c + i * 4, (ULONG)(art + muluw(i, FOG_PIECE))); }
     for (UWORD n = 0; n < 6; n++) {
         UWORD g = n >= 3, b = g ? n - 3 : n, every = fog_every[n]; static UWORD y, *to;
         if (!b) { y = TOP + FOG_TOP + FOG_ROWS - v->y; to = art + (g ? FOG_PIECE * 3 : 0); }
         UWORD e = y + fog_high[n], end = e << 8 | (y >> 8) << 2 | (e >> 8) << 1, x; UWORD *q = to;
         WORD at16 = fog_x[n] - dx * FOG_SCROLL + fog_wind[n]; every <<= 4; if (at16 < -FOG_WIDE * 16) at16 += every; else if (at16 >= (WORD)every - FOG_WIDE * 16) at16 -= every;
         fog_x[n] = at16; x = (at16 >> 4) + 128;
-        for (UWORD i = 0; i < 3; i++, x += 16, q += FOG_PIECE) { UWORD at = x < 448 ? x : 0, pos = y << 8 | (at >> 1), ctl = end | (at & 1); if (b) { q[0] = pos; q[1] = ctl; } else { UWORD *o = p + (g * 3 + i) * 4; o[1] = pos; o[3] = ctl; } }
+        if (x < 448 - 32) {                                        // all three are on the screen, or close to it
+            UWORD pos = y << 8 | (x >> 1), ctl = end | (x & 1);
+            if (b) { *(ULONG *)q = (ULONG)pos << 16 | ctl; q += FOG_PIECE; pos += 8; *(ULONG *)q = (ULONG)pos << 16 | ctl; q += FOG_PIECE; pos += 8; *(ULONG *)q = (ULONG)pos << 16 | ctl; }
+            else { UWORD *o = p + (g ? 13 : 1); o[0] = pos; o[2] = ctl; pos += 8; o[4] = pos; o[6] = ctl; pos += 8; o[8] = pos; o[10] = ctl; }
+        } else for (UWORD i = 0; i < 3; i++, x += 16, q += FOG_PIECE) { UWORD at = x < 448 ? x : 0, pos = y << 8 | (at >> 1), ctl = end | (at & 1); if (b) { q[0] = pos; q[1] = ctl; } else { UWORD *o = p + (g * 3 + i) * 4; o[1] = pos; o[3] = ctl; } }
         to += fog_high[n] * 2 + (b ? 2 : 0); y = e + 1;
     }
 }

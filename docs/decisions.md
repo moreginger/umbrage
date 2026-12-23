@@ -99,6 +99,10 @@
 | 2026-12-22 | To try: brambles that block the way until they are cut | Something to slow her down that she can destroy |
 | 2026-12-22 | To try: dithered fog from sprites, in the earth layer only, wispy and with gaps, scrolling at its own speed and drifting | It covers some detail. The heroine's sprites are free there. Over the grass it made moire |
 | 2026-12-22 | The forest stage's music is agreed, with a struck bass, a richer hurdy-gurdy and a developed second riff | The user listened and called it excellent |
+| 2026-12-23 | The beast and brother get one sprite each, over what is blitted. The flame is a sprite again. Dual playfield stays | Frees bone white, so each stage has 3 front colours of its own. A background made of sprites would repeat every 96 pixels, and the heroine would have to be blitted |
+| 2026-12-23 | The two sprites are orange `f84`, gold `eb6` and cream `fec`. The front layer's near-black, tan, purple and brown are fixed. Agreed after playing it | One gold helps the brother's flame and shirt, the beast's bone and limbs, and the sunlit edge of the heroine's clothes |
+| 2026-12-23 | The claws use the stage's own colour | A redder stage would probably want red anyway |
+| 2026-12-23 | The fog goes if time runs short | Its sprites are likely to be needed for the player's information |
 
 ## Open
 
@@ -109,5 +113,5 @@ In the order worth answering. Proposed answers are in the linked documents.
 | Which tools generate the art and music, and who cleans up the results? | Final art | [Presentation](5-presentation.md#making-the-art-and-music) |
 | Is the village burning, smouldering or deserted? (Needs a prototype) | Stage 2 art | [World](4-world.md#the-state-of-the-village) |
 | What are the characters called? | Story | [World](4-world.md#characters) |
-| What are sprites 6 and 7 for in each stage, now that the copper can feed them? *(Proposed: in the forest, the stars, moon and sun. The flame stays blitted)* | Front layer's colours | [Technical](8-technical.md#figures) |
+| What do sprites 6 and 7 draw above the figures in the other stages? In the forest it is the stars and moon | Front layer's colours | [Technical](8-technical.md#figures) |
 | Should it run on PAL machines? | Release | [Technical](8-technical.md#still-open) |

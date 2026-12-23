@@ -18,6 +18,8 @@ Work through these roughly in order. Each one narrows the next.
 | 8 | [Technical](docs/8-technical.md) | How does the game use the machine, and what do we build it with? | Draft |
 | 9 | [Drawing characters](docs/9-character-art.md) | How do we draw people at this size? | Draft |
 
+[Costs](docs/costs.md) shows where the time, memory, disk space, sprites and colours are going.
+
 [Decisions](docs/decisions.md) records what has been settled, and what is still open.
 
 Status values: Empty → Draft → Agreed.
