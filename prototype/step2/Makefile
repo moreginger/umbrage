@@ -5,7 +5,8 @@ B := build
 CC := $(TOOLS)/opt/bin/m68k-amiga-elf-gcc
 LOADER := ../loader
 OBJ := $(addprefix $(B)/,main.o fast.o disk.o c_support.o a_support.o)
-FLAGS := -g -m68000 -O2 -nostdlib -Wall -Wextra -Wno-unused-function -Wno-array-bounds -Wno-misleading-indentation -Wno-volatile-register-var --param=min-pagesize=0 -fomit-frame-pointer -fno-tree-loop-distribution -ffunction-sections -fdata-sections -Isrc -I$(B)
+EXTRA ?=
+FLAGS := $(EXTRA) -g -m68000 -O2 -nostdlib -Wall -Wextra -Wno-unused-function -Wno-array-bounds -Wno-misleading-indentation -Wno-volatile-register-var --param=min-pagesize=0 -fomit-frame-pointer -fno-tree-loop-distribution -ffunction-sections -fdata-sections -Isrc -I$(B)
 export PATH := $(TOOLS)/opt/bin:$(PATH)
 
 all: umbrage-step2.adf $(B)/a.exe
@@ -23,7 +24,7 @@ $(B)/a.exe: $(B)/a.elf
 	$(TOOLS)/elf2hunk $< $@
 $(B)/a.elf: $(OBJ)
 	$(CC) $(FLAGS) -Wl,--emit-relocs,--gc-sections,-Ttext=0,-Map=$(B)/a.map $^ -o $@
-$(B)/main.o: src/main.c src/control.h src/beast.h src/brother.h src/music.h src/sections.h src/breeze.h src/fog.h src/load.h $(LOADER)/src/disk.h $(LOADER)/src/art.h $(B)/assets.h $(B)/forest.h $(B)/stage.h
+$(B)/main.o: src/main.c src/control.h src/beast.h src/brother.h src/music.h src/sections.h src/breeze.h src/pips.h src/rules.h src/journey.h src/load.h $(LOADER)/src/disk.h $(LOADER)/src/art.h $(B)/assets.h $(B)/forest.h $(B)/stage.h
 	$(CC) $(FLAGS) -c $< -o $@
 $(B)/fast.o: src/fast.s
 	$(CC) $(FLAGS) -c $< -o $@

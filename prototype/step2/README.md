@@ -1,6 +1,6 @@
 # Prototype step 2
 
-The heroine's movement and weapons, with her [new art](../../docs/7-prototype.md#the-heroines-art). It answers whether she is enjoyable to control. The beast hunts her for part of the time and keeps its distance for the rest. Measurements are in [Technical](../../docs/8-technical.md#prototype-step-2).
+The heroine's movement and weapons, with her [new art](../../docs/7-prototype.md#the-heroines-art). It is now a whole first stage: bring her brother to the shrine, with the beast after them both ([the rules](../../docs/3-gameplay.md#winning-and-losing-a-stage)). Measurements are in [Technical](../../docs/8-technical.md#prototype-step-2).
 
 ## Run it
 
@@ -8,7 +8,7 @@ Start `umbrage-step2.adf` on an NTSC Amiga 500 with 512 KB of chip RAM, the 512 
 
 It loads its art and music from the disk first, which takes about 10 seconds. From VS Code, F5 puts `build/debug.adf` in the drive for this, so run `make` first.
 
-Use a joystick in port 2, or the arrow keys and the space bar.
+Press fire on the first page to start, and on the last to try again. **Her hearts are at the bottom left. His torch shows how often he can still drive the beast off.** Use a joystick in port 2, or the arrow keys and the space bar.
 
 | Input | Action |
 |---|---|
@@ -30,22 +30,21 @@ Use a joystick in port 2, or the arrow keys and the space bar.
 | F2 | Timing bars, as in step 1 |
 | F3 | The beast and her brother, there or not. |
 | F4 | Hits her, from the side the beast is on. For testing. She flickers once as she recovers, and can't be hit again for a second |
-| F5 | Asks the music for its next part. It changes at the end of the four bars being played |
+| F5 | Asks the music for its next part, in the demo. It changes at the end of the four bars being played |
 | F6 | Music on or off |
-| F7 | The flicker of the torch flame, on or off |
 | Esc | Results page |
 | F10 | Start again |
 
-The forest is 12 [sections](../../art/forest/sections-x2.png) that follow each other in a changing order for as long as you run: branches, gentle slopes, fallen and hollow logs, rocks, a rock tunnel, walls and brambles. The order follows the music, so F5 changes the scenery to come as well. The demo goes through all of them in turn. The beast and her brother walk over the slopes, and pass in front of the scenery.
+The forest is 12 [sections](../../art/forest/sections-x2.png) that follow each other in a changing order, 12 to a stage, with the shrine always last: branches, gentle slopes, fallen and hollow logs, rocks, a rock tunnel, walls and brambles. Each third of the stage has its own. The demo goes through all of them in turn. The beast and her brother walk over the slopes, and pass in front of the scenery.
 
-Her brother limps after her at 60 pixels a second, a little slower than the beast walks. He crouches through tunnels, waits at the foot of rocks and logs until she pulls him up, and takes about 1.4 seconds to get to his feet after a fall or a blow. The beast goes for whichever of them is nearer. If he is left far behind, he turns up again just out of sight.
+Her brother limps along at 60 pixels a second, a little slower than the beast walks, and goes ahead of her when the beast is behind. He crouches through tunnels, waits at the foot of rocks and logs until she pulls him up, and takes about 1.4 seconds to get to his feet after a fall or a blow. The beast goes for whichever of them is nearer. She can't go more than 220 pixels from him. When she has no hearts left he comes back, steps in between her and the beast, and drives it off with the torch. He holds out his arm when he needs a lift.
 
 - **Brambles block her** until two swipes of the sickle cut them down. Landing on them hurts.
-- **The beast** walks at half her speed, climbs what is in its way, and leaps to catch up when there is open ground ahead. It holds its claws up for a moment before it strikes. It goes straight through brambles. In the demo its blows don't land.
+- **The beast** walks at half her speed, climbs what is in its way, and leaps to catch up when there is open ground ahead. It holds its claws up for a moment before it strikes. From further off, the same swipe sends a slash flying at her, which can be parried back at it, ducked or jumped. It is solid, so nobody can walk through it, unless it is running away. It goes straight through brambles. In the demo its blows don't land.
 - **Small allowances:** a jump counts up to 4 updates after leaving a ledge, or 4 before landing. The aim holds for 4 updates after the stick is let go, so letting go of the stick and fire together still shoots where she was aiming.
 - **A full charge glints,** and takes two thirds of a second. Letting go sooner still shoots, but slower and not as far. A tap is anything shorter than a sixth of a second (`TAP`).
-- **The music moves through its three parts by itself** for now, as there is no fight to follow yet: about 22 seconds of opening, then 36 of middle and 36 of closing. [How it works](../../docs/8-technical.md#the-music-player).
-- **To change the feel,** edit the settings at the top of `src/control.h`, or `src/beast.h` for the beast, and run `make`.
+- **The music follows the stage,** with one part for each third of it. In the demo it moves on by itself. [How it works](../../docs/8-technical.md#the-music-player).
+- **To change the feel,** edit the settings at the top of `src/control.h`, `src/beast.h` for the beast, or `src/rules.h` for how hard the stage is, and run `make`.
 
 ## Build it
 
@@ -56,10 +55,13 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 | `src/control.h` | How she moves and fights, and the demo |
 | `src/beast.h` | How the beast moves and fights |
 | `src/brother.h` | What her brother does, and how she pulls him up |
+| `src/rules.h` | What wins and loses a stage, with its settings |
+| `src/journey.h` | The course of a stage: the last blow at the shrine, and the pages before and after |
+| `src/bot.h` | A test player, to measure how hard the stage is. Only in builds made with `EXTRA=-DBOT` |
 | `src/main.c` | The engine, cut down from step 1 to its recommended version, with small changes to the drawing order |
 | `src/sections.h` | Puts the sections of the stage in order, and the grass on them |
 | `src/breeze.h` | Moves the leaves and grass, and redraws brambles when they are cut |
-| `src/fog.h` | The fog inside the earth, drawn by the heroine's sprites |
+| `src/pips.h` | Her hearts, drawn in the earth by her own sprites |
 | `src/music.h` | Plays the music |
 | `src/load.h` | Loads and unpacks the art and music, with the [loader](../loader/README.md) |
 | `src/fast.s`, `src/support` | The same as in step 1, plus the switch to our own stack |

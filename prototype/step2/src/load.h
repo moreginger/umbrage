@@ -1,6 +1,6 @@
 // Loads the stage's art and music from the disk, once, before the first run. The loader is ../../loader/src/disk.h.
 // What the display, blitter and sound need goes to the top of chip memory and stays there. The rest goes in the expansion.
-enum { MAP_WORDS = SECTIONS * SECTION_COLS * MAP_ROWS, STAGE_SECTOR = 26 * 11, TILE_BYTES = TILES * 96, BACK_ROW = 92, BACK_BYTES = BACK_H * BACK_ROW * 2 };   // the back layer is widened to 92 bytes a row, so it can wrap
+enum { MAP_WORDS = SECTIONS * SECTION_COLS * MAP_ROWS, STAGE_SECTOR = 30 * 11, TILE_BYTES = TILES * 96, BACK_ROW = 92, BACK_BYTES = BACK_H * BACK_ROW * 2 };   // the back layer is widened to 92 bytes a row, so it can wrap
 #define EVEN __attribute__((aligned(4)))
 static UBYTE hero_bin[HERO_BYTES] EVEN, hero_left_bin[HERO_BYTES] EVEN, brother_mem[BROTHER_BYTES] EVEN, music_bin[MUSIC_BYTES] EVEN; static UWORD map_bin[MAP_WORDS];
 static UBYTE *const chip_samples = (UBYTE *)(0x80000 - ((SAMPLE_BYTES + 7) & ~7));
@@ -36,7 +36,7 @@ static void load_stage(void) {
     _Static_assert(BEAST_BYTES <= TILE_BYTES && BACK_H * (BACK_W / 4) <= TILE_BYTES, "the tiles should be what needs the most room to unpack");
     enum { FREE_TO = 0x80000 - SAMPLE_BYTES - BEAST_BYTES - TILE_BYTES - BACK_BYTES - 64 };
     _Static_assert(0x8000 + PACKED_1 + 512 <= 0x80000 - SAMPLE_BYTES - 8 && 0x8000 + PACKED_2 + 1024 + TILE_BYTES <= FREE_TO, "no room to unpack");
-    clear_page(); page_at = 104; put(16, "LOADING"); page_at = 124; show_page();
+    clear_page(); page_at = 100; put(10, "UMBRAGE OF THE BEAST"); page_at = 116; put(15, "LOADING..."); page_at = 140; show_page();
     *(volatile APTR *)0x64 = (APTR)disk_int; *(volatile APTR *)0x6c = (APTR)blank_int; fields = 0;
     hw.intreq = 0x7fff; hw.intena = INTF_SETCLR | INTF_INTEN | INTF_VERTB | INTF_DSKBLK;
     disk_on(); disk_start(STAGE_SECTOR, PACKED_1, packed);                                     // the sound and the heroine. Then everything else, in the same place

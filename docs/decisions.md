@@ -103,6 +103,23 @@
 | 2026-12-23 | The two sprites are orange `f84`, gold `eb6` and cream `fec`. The front layer's near-black, tan, purple and brown are fixed. Agreed after playing it | One gold helps the brother's flame and shirt, the beast's bone and limbs, and the sunlit edge of the heroine's clothes |
 | 2026-12-23 | The claws use the stage's own colour | A redder stage would probably want red anyway |
 | 2026-12-23 | The fog goes if time runs short | Its sprites are likely to be needed for the player's information |
+| 2026-12-23 | A stage is won by getting her brother to a shrine at the end of it. His torch drives the beast off three times, dimming each time, and after that the next attack loses the stage. Replaces the stage that lasts as long as the fight | Protecting him becomes the point of the game |
+| 2026-12-23 | She has a life meter, shown as hearts by the sprites that drew the fog. The fog is gone | She can't act with impunity |
+| 2026-12-23 | Who is wounded is passive. Replaces the choice of wound with the stick | Simpler. The player's play decides it |
+| 2026-12-23 | To try: she takes the wound if she never fell, and he takes it if she did. At no hearts she only falls for a while | Both outcomes stay possible without ending the stage early |
+| 2026-12-23 | To try: when she falls, her brother comes back and drives the beast off, which uses up one of his torch's three times. Tim's idea | They look after each other, and falling has a price |
+| 2026-12-23 | Her wounds come in a set order: leg, drawing arm, striking arm, head | Less ambitious, and less to draw and balance |
+| 2026-12-23 | A playable first stage is enough for now, with no cutscene for the wound | Reduces ambition |
+| 2026-12-23 | Her brother doesn't throw stones, for now | Keeps it simpler |
+| 2026-12-23 | The orange of the sprites is `f51`, not `f84`, and the torch flame is mostly that, with a dithered edge | The flame was too pale. She gets redder hair with it |
+| 2026-12-23 | The torch flame doesn't flicker on and off. Replaces the flame that was only in every other showing | It didn't look good |
+| 2026-12-23 | She gets up with one heart, not two | The stage was a bit too easy |
+| 2026-12-23 | The beast is solid, to her and her brother | |
+| 2026-12-23 | When she falls, her brother steps in between her and the beast. He holds out his arm when he needs a lift | |
+| 2026-12-23 | The last attack comes from behind, on the left. Replaces the one from ahead | |
+| 2026-12-23 | The beast has an attack from a distance, which can be parried. It has the picture of the ordinary swipe, for now | |
+| 2026-12-23 | The page before the game only says "RUN!" | The player will work out the controls |
+| 2026-12-23 | The view frames her and the beast, and moves the way she aims | Leaves room to use the bow at an angle |
 
 ## Open
 

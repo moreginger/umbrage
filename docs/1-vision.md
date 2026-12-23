@@ -2,7 +2,7 @@
 
 ## Pitch
 
-A village woman and her younger brother flee the monster he provoked in one long battle fought across four stages. Nobody comes out of a stage unhurt: win, and you choose your own wound; lose, and your brother takes the blow for you.
+A village woman and her younger brother flee the monster he provoked in one long battle fought across four stages. Nobody comes out of a stage unhurt: hold your ground, and you take the blow meant for your brother; fall, and he takes it himself.
 
 **Genre:** 2D side-scrolling action, one boss for the whole game. The look and sound of *Shadow of the Beast*, with the fluid control of a modern action platformer.
 

@@ -5,15 +5,35 @@ Items marked *(Proposed)* are suggestions, not yet agreed.
 ## Core loop
 
 - **Every few seconds:** read the beast's attack, avoid or parry it, strike back.
-- **Every stage:** wear the beast down before it wears you down.
+- **Every stage:** get your brother to the end of it alive.
 - **Across the game:** carry the wounds forward and adapt to them.
 
-## Stage outcomes
+## Winning and losing a stage
 
-| Result | Who is wounded | Effect on the next stage |
+**The goal is to bring her brother to the shrine at the end of the stage.** The beast can't be killed on the way, only driven off for a while. All of this is working in [prototype step 2](7-prototype.md). The numbers are settings in [`rules.h`](../prototype/step2/src/rules.h).
+
+| Who | What they have | When it runs out |
 |---|---|---|
-| **Win:** beast is beaten | The player, who chooses the wound | Player loses some ability, so it is harder |
-| **Loss:** player takes too much damage | The companion, who steps in (short cutscene or still) | Player is no weaker, so it is easier overall |
+| Brother | A torch that drives the beast off 3 times. It burns lower each time. He takes a fresh one in each stage | The next attack that reaches him loses the stage |
+| Heroine | 4 hearts | She falls for about 4 seconds, and her brother comes back for her. He steps in between her and the beast and drives it off with the torch, which uses up one of its 3 times. He stays until she is up. If the torch is out, or he can't get to her, the beast goes for him instead. She gets up with 1 heart, and the other 3 stay broken |
+| Beast | Its nerve: 4 to 6 points, more in each third of the stage. A swipe or a quick arrow takes 1, a parry or a full arrow 2 | It runs away for 8 to 11 seconds, less in each third |
+
+The beast goes for whichever of the two is nearer. If she stands out of its reach, it goes for him.
+
+- **The beast is solid.** Neither of them can walk through it, and it can't walk through them: it strikes at whoever is in its way. A well-timed jump from higher up gets over it. It only runs through them when it is driven off.
+- **It also strikes from a distance.** From 70 to 240 pixels away, a swipe sends a slash of its claws flying at her. She can parry it, which sends it back at the beast, or duck, slide or jump out of its way. It is only for her: it passes her brother by, and the beast doesn't use it when he is in between. *(It has the picture of the ordinary swipe, for now.)*
+
+### Who is wounded
+
+**At the shrine the beast attacks once more, from behind. How the stage was played decides who takes the blow.** Nothing is chosen.
+
+| During the stage | Who is wounded | Effect on the next stage |
+|---|---|---|
+| She never fell | Her. She steps in front of him | She loses some ability, so it is harder |
+| She fell at least once | Him. She is too slow | She is no weaker, so it is easier |
+| He was caught with the torch out | Nobody. The stage is lost, and starts again | None |
+
+For now, the wound is only named on the page at the end. It has no effect yet.
 
 The beast follows the same fixed progression of wounds each game. *(Proposed: so it is wounded even when the player loses, by the companion stepping in.)*
 
@@ -22,6 +42,7 @@ The companion survives two hits. The third kills them, the player dies too, and 
 ### What this adds up to
 
 - Wounds carried into a stage equal the stages won so far.
+- *(To revisit: these totals and the endings below were worked out when a lost stage was what wounded him. Read "won" as she is wounded, and "lost" as he is.)*
 - Losing stages 1, 2 and 3 ends the game, so the player always reaches stage 4 with between one and three wounds.
 - The difficulty balances itself: a struggling player stays healthier but runs out of safety net.
 
@@ -45,24 +66,21 @@ This is the simple version, chosen for now. The alternative was to let the final
 
 ## Player wounds
 
-One is chosen after each win in stages 1 to 3, with a joystick direction. Each wound weakens one core ability.
+They come in a set order, one for each stage in which she takes the blow. Each weakens one core ability.
 
-| Direction *(proposed)* | Wound | Weakens | Effect | Pushes the player towards |
+| Order | Wound | Weakens | Effect | Pushes the player towards |
 |---|---|---|---|---|
-| Up | Head | Parry | Shorter parry window | Dodging rather than parrying |
-| Down | Leg | Jump | Lower jump; hauls up onto ledges | Sliding and parrying |
-| Towards the beast | Striking arm | Sickle | Weaker strike | Bow, full charges |
-| Away from the beast | Drawing arm | Bow | Slower charge | Closing in |
+| 4 | Head | Parry | Shorter parry window | Dodging rather than parrying |
+| 1 | Leg | Jump | Lower jump; hauls up onto ledges | Sliding and parrying |
+| 3 | Striking arm | Sickle | Weaker strike | Bow, full charges |
+| 2 | Drawing arm | Bow | Slower charge | Closing in |
 
 - The slide is never weakened, so she always has one dependable way to avoid an attack.
-- A player who wins the first three stages takes three of the four, so they decide which ability to keep whole for the final fight.
+- Someone who never falls in the first three stages goes into the final fight with three of the four.
 
 Rules to hold to:
 
-- **No free choice.** The beast fights closer each stage, so a bow wound could become the obvious pick. Later stages need moments where only the bow reaches.
 - **Never impossible.** Every stage must be finishable with any set of wounds. A leg wound changes how the tower is climbed, not which way (see [Hauling up](#hauling-up)).
-
-*(Proposed)* **Make the choice part of the action.** As the beast lunges, time slows, and the stick direction decides how she takes the blow. Wounds she already has are not offered.
 
 ## The beast
 
@@ -79,7 +97,7 @@ Moves from distant attacks to close ones as its own wounds mount.
 
 ## The companion
 
-On screen throughout the fight, engaging the beast and helping the player. They have no health: nothing that happens to them during a stage counts, only how the stage ends.
+On screen throughout the fight, engaging the beast and helping the player. His torch is his only protection (see [Winning and losing a stage](#winning-and-losing-a-stage)).
 
 ### How they help
 
@@ -90,8 +108,9 @@ On screen throughout the fight, engaging the beast and helping the player. They 
 
 | Action | Range | Effect |
 |---|---|---|
-| Throw stones | Far | Does no damage, but makes the beast turn towards them |
-| Burning torch | Close | Wards the beast off, so they aren't hit themselves |
+| Burning torch | Close | Drives the beast off when it reaches him, 3 times in a stage |
+
+Throwing stones is left out for now, to keep it simple.
 
 ### How their wounds show
 
@@ -99,9 +118,9 @@ On screen throughout the fight, engaging the beast and helping the player. They 
 
 | Wounds | Condition |
 |---|---|
-| 0 | Quick and bold. Torch burns bright, stones come often |
-| 1 | Limping. Torch burns lower, fewer stones |
-| 2 | Barely standing. Torch nearly out, rarely throws |
+| 0 | Quick and bold. Torch burns bright |
+| 1 | Limping. Torch burns lower |
+| 2 | Barely standing. Torch nearly out |
 
 **Balance rule:** losing a stage should still make the next one easier overall. So the help lost to a companion's wound must matter less than a wound to the player.
 
@@ -109,9 +128,9 @@ On screen throughout the fight, engaging the beast and helping the player. They 
 
 *(Proposed)*
 
-- **Never a burden.** They don't block the player's movement or shots, and never need rescuing during a stage.
+- **Never in the way.** They don't block the player's movement or shots. Protecting him is the point of the stage, but it should never feel like minding him: he always makes for the end, and never climbs back. He only turns round when she has fallen.
 - **The torch explains why they aren't hurt.** The beast recoils from the flame. When the player falls, they step in and the torch no longer protects them, which is how they take the wound.
-- **They needn't follow every step.** They can drop out of view and rejoin, as the beast does. Each section marks where they can run, jump and climb.
+- **They stay together.** She can't go more than 220 pixels from him, in either direction. He goes ahead of her when the beast is behind.
 - **Easy to tell apart.** The player must never lose track of who is who.
 
 ## Controls
@@ -185,25 +204,26 @@ When something she can't pass stops her, she leans on it as if tired or shelteri
 
 - Side-on and scrolling.
 - **The chase runs towards the right.** Scenery can block or help differently from each side.
+- **The view makes room for the beast.** When it is near, the view shifts towards it, by up to 45 pixels while she runs, so that she still sees what is ahead. It shifts by up to 88 while she stands to face it. While she draws the bow the view moves the way she aims.
 - Stages 1 to 3 travel: the fight moves through the landscape. Stage 4 is fought in one place, on the tower roof.
 
 ## How a travelling fight works
 
-**The stage lasts as long as the fight.** It is assembled as the player moves, from hand-made sections that link together. It ends when the beast or the player is beaten, not at a fixed place. There are no locked screens, and no barriers that vanish once enough damage is done.
+**A stage has a set length and an end they can see: the shrine.** It is assembled as the player moves, from hand-made sections that link together, 12 of them for now. That takes about 2.5 to 5 minutes. There are no locked screens, and no barriers that vanish once enough damage is done.
 
 The details below are a working draft, to be tested in the prototype.
 
 ### What keeps the fight together
 
-- **The player can always run, but running doesn't end the stage.** The beast is faster and catches up.
+- **She can always run, but he can't.** He is slower than the beast, so leaving him behind loses the stage.
 - **Distance sets the style of fight.** Running opens a gap, which brings out the bow and the beast's ranged attacks. Standing ground brings the sickle and close attacks.
 - **The beast sets the rhythm.** When hurt it can break off, vanish into the scenery, and return from ahead, behind or above. This gives quiet moments without stopping the player.
 - **Standing still is risky.** The beast presses harder the longer the player holds one spot, so the fight keeps moving.
 
 ### What makes it feel like a journey
 
-- Sections come in three groups: opening, middle and closing. The fight's progress decides which group is used, so the landscape changes as the beast weakens.
-- Once either side is close to falling, the closing sections bring the destination into view. The player arrives as the fight is decided.
+- Sections come in three groups: opening, middle and closing. How far along they are decides which group is used, and which part of the music.
+- The shrine is always in the last section.
 
 ### Rules for sections
 
@@ -221,11 +241,11 @@ The details below are a working draft, to be tested in the prototype.
 ### To settle
 
 - How many sections does each stage need before repeats become obvious?
-- What stops a very cautious player dragging a stage out? *(Proposed: the beast grows fiercer over time.)*
+- What stops a very cautious player dragging a stage out? For now, only that the beast keeps coming back.
 
 The player's health carries across the whole stage.
 
 ## Challenge
 
 - Is the beast the only enemy? *(Proposed: yes, plus stage hazards.)*
-- How is player health shown, and does it refill each stage? *(Proposed: it refills; wounds are the lasting damage.)*
+- Her health is 4 hearts in the earth at the bottom left. It refills each stage, and wounds are the lasting damage.

@@ -1,16 +1,15 @@
-// The stage: sections that follow each other for as long as the fight lasts. They are drawn and laid out in art/forest/forest.py.
+// The stage: sections that follow each other, in a new order each time, until the shrine. They are drawn and laid out in art/forest/forest.py.
 // The map is a loop of 64 columns. Columns are copied in from their section as the view comes near, so the stage can be any length.
-enum { BEHIND = 20, SLOTS = 128, START = 4 };        // BEHIND: columns kept to the left of the view. START: the slot she starts in
+enum { BEHIND = 20, SLOTS = 128 };                  // BEHIND: columns kept to the left of the view
 static WORD ring_x; static UBYTE order[SLOTS]; static UWORD order_n, order_seed;   // order: which section is in each slot, decided when it is first needed
 static struct Box boxes[MOST_BOXES * 3], *boxes_end; static WORD boxes_at;
 static UBYTE thorn[SLOTS];                          // how often she has cut the brambles in each slot. After two blows they are gone
 static WORD mend_x; static UWORD mend;              // brambles that have to be drawn again: the first column, and a bit for each of the three: see breeze.h
-static UWORD part_now(UWORD slot) { return cfg.music ? music.part : (slot >> 3) % 3; }   // the scenery follows the music: opening, middle, closing. With no fight yet, that is what moves both on
 static UWORD section_at(UWORD slot) {
     if (slot >= SLOTS) slot = SLOTS - 1;
     while (order_n <= slot) {
         UWORD n = (order_n + SECTIONS - START) % SECTIONS;                  // the demo goes through them in turn
-        if (cfg.demo != 1) { UWORD g = part_now(order_n), was = order_n ? order[order_n - 1] : SECTIONS; do { order_seed = order_seed * 25173 + 13849; n = (UWORD)(order_seed >> 8) % SECTIONS; } while (section_group[n] != g || n == was); }   // never the same one twice in a row
+        if (cfg.demo != 1) { UWORD g = slot_third(order_n), was = order_n ? order[order_n - 1] : SECTIONS; do { order_seed = order_seed * 25173 + 13849; n = (UWORD)(order_seed >> 8) % (SECTIONS - 1); } while (section_group[n] != g || n == was); if (order_n == START + LENGTH - 1) n = SECTIONS - 1; }   // never the same one twice in a row. The last section is the shrine, and it is only at the end
         order[order_n++] = n;
     }
     return order[slot];

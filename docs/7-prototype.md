@@ -8,6 +8,8 @@ The technology is chosen in [Technical](8-technical.md), which also [defines ste
 
 **Step 2 is [built](../prototype/step2/README.md) and has been played once, with changes made since** (2026-12-21). It also has the controls of step 3: the bow, aftertouch, the sickle and the parry, against a beast that moves but doesn't attack. Whether they are enjoyable is for a person to judge.
 
+**It now has a whole first stage that can be won or lost** (2026-12-23), which covers most of steps 4 and 5: see [the rules](3-gameplay.md#winning-and-losing-a-stage). The wounds of step 6 are only named at the end.
+
 Pass marks are *(Proposed)*.
 
 ## Main steps

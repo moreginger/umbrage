@@ -12,7 +12,7 @@ A **memory slot** is one turn at the memory. The display, blitter and processor 
 |---|---|
 | Target | NTSC, 30 updates a second, 320×240, two disks |
 | Display | Dual playfield: 7-colour front layer, 3-colour back layer, sky and back colours changed by the copper |
-| Figures | Heroine and torch flame are sprites. Beast, brother, arrow and stones are blitted, with one more sprite each for the beast and brother |
+| Figures | Heroine and torch flame are sprites. Beast, brother, arrows and the beast's slash are blitted, with one more sprite each for the beast and brother |
 | Scrolling | Mostly one direction per stage, with a small drift the other way |
 | Tried in step 1 | Flipping figures while playing (fits for the beast and brother, not the heroine as well), and drawing on a single screen (not needed so far) |
 | Sound | Three channels for music, one for effects and an echo |
@@ -46,22 +46,22 @@ The chosen look is the lower picture, E. See it [scrolling](../art/placeholder/d
 |---|---|---|
 | Heroine | Sprites 0 to 5, joined in three pairs | Every pose fits in 48 pixels wide, hair and weapon included. Any height |
 | Stars, moon | Sprites 6 and 7, fed by the copper | Behind both layers, and still on the screen (see below) |
-| Fog inside the earth | The heroine's six sprites, below her feet *(Proposed)* | In front of the earth (see below) |
+| Her life | Four of the heroine's six sprites, below her feet | In front of the earth (see below) |
 | Torch flame, brother's shirt | Sprite 6, fed by the copper | Lower down the screen than the sky (see below) |
 | Beast's skull and horns, light on the arm and leg | Sprite 7, fed by the copper | The same |
 | The rest of the beast and brother | Blitter, front layer | |
-| Arrow, stones | Blitter, front layer | Small |
+| Arrow, the beast's slash | Blitter, front layer | Small |
 
 - **Sprites 6 and 7 need help from the copper.** While the picture scrolls sideways, the chipset can't load sprite 7, or half of sprite 6 ([a fault in the original chipset](https://eab.abime.net/showthread.php?t=89276)). The sprites still work, so the copper can write their picture data on every line instead.
 - **Measured in the emulator:** both show correctly while scrolling, in the forest and the tower. The one flaw is sprite 7 in the leftmost 5 pixels of the screen, where a single line can be wrong. It is probably the line where the picture wraps round in memory.
 - **In the forest they draw the stars and the moon.** Sprite 6 is every star, one after another down the screen, and one flickers every other update. Sprite 7 is a thin crescent moon, 42 lines tall. It slides sideways as it goes down, so the curve is wider than its 16 pixels.
-- **Below that they belong to the brother and the beast.** Sprite 6 draws the torch flame, then the brother's shirt. Sprite 7 follows the slant of the beast's skull and horns, then slides over to the light on the arm and leg. The rest of both is blitted. The flame is only there for the second of the two showings of each picture, so it flickers 30 times a second. [`accents.py`](../prototype/step2/tools/accents.py) splits each pose, and chooses the path of the sprite.
+- **Below that they belong to the brother and the beast.** Sprite 6 draws the torch flame, then the brother's shirt. Sprite 7 follows the slant of the beast's skull and horns, then slides over to the light on the arm and leg. The rest of both is blitted. [`accents.py`](../prototype/step2/tools/accents.py) splits each pose, and chooses the path of the sprite.
 - **This frees a colour of the front layer.** Bone white is only in the sprites now.
-- **They share three colours with the heroine:** orange `f84`, gold `eb6` and cream `fec`.
+- **They share three colours with the heroine:** orange `f51`, gold `eb6` and cream `fec`. The orange is as red as it is for the torch flame. In her it is only the brightest strands of her hair. Every other pixel round the edge of the flame is left out, so it looks softer.
 - **The copper draws the sun,** by changing the colour of the sky, in steps of 4 pixels.
 - **Stars at the height of the figures go out.** This would only show if the beast stood on something tall.
 - **What it costs** is in [Costs](costs.md).
-- **Her own six sprites draw fog below her feet.** See [the fog](#fog-inside-the-earth).
+- **Four of her own six sprites draw her hearts below her feet.** See [the hearts](#hearts-in-the-earth).
 - **The heroine is always in front** of the beast and brother.
 - **Changes the art needs:** her slide (52 pixels) and strike (53) must fit in 48, and she must use 15 colours instead of 16.
 - **Her hair is drawn into her frames,** not made of separate moving shapes.
@@ -124,6 +124,7 @@ The machine has no hardware flip, so facing the other way costs either memory or
 - **The sky stays fixed to the screen.**
 - **The village must fit in one screen height,** rooftops included, and the tower is one screen wide.
 - *(Proposed)* The camera drifts gently instead of copying every jump, so aiming stays comfortable.
+- **The view leans towards the beast and towards her aim.** The settings are above `camera` in [`main.c`](../prototype/step2/src/main.c).
 
 ### The copper list
 
@@ -158,21 +159,17 @@ Now and then a gust stirs the low leaves and the grass, and grass leans away fro
 
 Each section gives the height of the ground at the edges of its 16 columns, and it is straight in between. It rises 4 or 8 pixels in each column, to 16 at most, and always ends level, so the sections still follow each other in any order. The heroine, the beast, her brother and arrows all use the same height. The view stays still as she walks up a slope, because it follows her height above the ground.
 
-### Fog inside the earth
+### Hearts in the earth
 
-The heroine never reaches the layer of earth under the grass, so her six sprites are free there. They draw six wisps of fog, each three sprites wide, over 22 lines.
+The heroine never reaches the layer of earth under the grass, so her sprites are free there. Four of them show her life, at the bottom left.
 
-- **Two lines of the picture set it up.** They have a copper list of their own, which the main list jumps to, and which jumps back. It gives the sprites new pictures, places and colours. [`fog.h`](../prototype/step2/src/fog.h) does this.
-- **After that it costs the copper nothing.** Each sprite draws three pieces, one below the other, and the data itself says where the next one goes.
-- **The wisps scroll at half the speed of the ground.** Faster than the ground looked odd, whizzing by. They also drift by 4 to 11 pixels a second, and their shapes change in a cycle of 4 frames. `FOG_SCROLL` sets the speed.
-- **Their dither has no pattern.** A regular pattern that slides over the earth's own dither makes moire. They have three colours, light in the middle. They are thin, broken strands, so the earth shows between them.
-- **It takes about 5 KB of chip RAM,** and about 3.5% of an update.
-- **It may have to go.** The sprites here are likely to be needed for the player's information.
+- **Two lines of the picture set it up.** They have a copper list of their own, which the main list jumps to, and which jumps back. It gives the sprites new pictures, places and colours. [`pips.h`](../prototype/step2/src/pips.h) does this.
+- **After that it costs the copper nothing,** and the pictures are only changed when she gains or loses one.
+- **The view never drops so low that they are hidden.**
 - **Sprites 6 and 7 can't help.** Scrolling takes away the memory reads that would give them pictures.
-- **An earlier version** showed sprites 6 and 7 over and over across the screen, on 12 lines over the grass. It made moire, and it cost about 3% of an update.
-- **Not checked:** a real Amiga.
+- **The same sprites drew wisps of fog before.** They cost about 3.5% of an update and 5 KB. An earlier fog over the grass made moire.
 
-### The forest's colours
+## The forest's colours
 
 The front layer still has 7 colours on any one line, but each line can change one of them. **Near-black `101`, tan `b85`, purple `325` and brown `642` stay the same all the way down, and in every stage,** for the beast and brother. The scenery is drawn with them too. The other three are the stage's own. [`forest.py`](../art/forest/forest.py) sets what each should be on the way down, and works out the order of the changes.
 
@@ -521,6 +518,18 @@ Attacks, hits, real AI, linked sections, disk loading, music and final art.
 ## Prototype step 2
 
 The heroine's movement and weapons, on step 1's single screen: [program and instructions](../prototype/step2/README.md). The settings that decide the feel are together at the top of [`control.h`](../prototype/step2/src/control.h).
+
+**The whole first stage, played by a scripted test player in the emulator on 2026-12-23,** 24 games at each skill. 2 of 363,161 updates were late.
+
+| Test player | Stages won | The same, before the beast was made harder |
+|---|---|---|
+| Good: parries most blows, stands between them | 17 | 21 |
+| Average: misses about half its parries | 12 | 15 |
+| Weak: hardly fights | 2 | 5 |
+
+- **What made it harder:** she gets up with one heart, the beast is solid, and it can strike from a distance. It does that about every 20 seconds.
+- **She fell at least once in every stage that was won,** so her brother always took the wound. Before, she took it in 21 of 41. A person may do better, but the rule for who is wounded may need to be kinder.
+- **It shows that the stage can be won, not that it is fun.** The test player reacts faster than a person, but handles jumps and rocks badly.
 
 **The forest redrawn, measured in the emulator on 2026-12-22,** with music, in runs of 1,697 updates:
 

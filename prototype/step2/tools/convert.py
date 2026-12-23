@@ -60,11 +60,11 @@ def figure2(name, arts, OX=S.OX, OY=S.OY, sides=None):
         dy, n, p, out, mv = q; rec.append((dy, n, p, at, '{'+','.join('{%d,%d}' % q for q in mv+[(999, 0)])+'}')); words += [v & 0xffff for v in out]; at += len(out)
     table(name+'_accents', words); hdr.append(f'static const struct Accent {name}_accent[] = {{{",".join("{%d,%d,%d,%d,%s}" % r for r in rec)}}};'); print(name, 'accents', at*2, 'bytes', max(r[1] for r in recs), 'words wide')
 FI = S.FINAL
-# its pictures: the walk, standing, the strike, being hit, the climb and the leap. Times are in pictures, which last two updates each
+# its pictures: the walk, standing, the strike, being hit, the climb, the leap and the torch. Times are in pictures, which last two updates each
 CL = list(S.CLIMB); half = lambda poses: [int(v) for v in np.cumsum([max(1, round(n/2)) for n, _ in poses])]
-figure2('beast', [M.split(q) for q in [S.walk(FI, i) for i in range(S.STEPS)]+[S.stand(FI)]+[S.claw(FI, i) for i in range(len(S.CLAW))]+[S.act(FI, S.HURT, i) for i in range(len(S.HURT))]+[S.climb(FI, k) for k in CL]+[S.leap(FI, i) for i in range(len(S.LEAP))]])
-at = {'WALK': 0, 'STAND': S.STEPS}; at['CLAW'] = S.STEPS+1; at['HURT'] = at['CLAW']+len(S.CLAW); c0 = at['HURT']+len(S.HURT); at.update({k.upper(): c0+i for i, k in enumerate(CL)}); at['LEAP'] = c0+len(CL)
-hdr.append(f'enum {{ BEAST_STEPS={S.STEPS}, '+', '.join(f'BF_{k}={v}' for k, v in at.items())+' };'); table('beast_stride', [round(16*S.CYCLE*p/sum(S.PACE)) for p in S.PACE]); table('claw_ends', half(S.CLAW)); table('hurt_ends', half(S.HURT))
+figure2('beast', [M.split(q) for q in [S.walk(FI, i) for i in range(S.STEPS)]+[S.stand(FI)]+[S.claw(FI, i) for i in range(len(S.CLAW))]+[S.act(FI, S.HURT, i) for i in range(len(S.HURT))]+[S.climb(FI, k) for k in CL]+[S.leap(FI, i) for i in range(len(S.LEAP))]+[S.act(FI, S.FEAR, i) for i in range(len(S.FEAR))]])
+at = {'WALK': 0, 'STAND': S.STEPS}; at['CLAW'] = S.STEPS+1; at['HURT'] = at['CLAW']+len(S.CLAW); c0 = at['HURT']+len(S.HURT); at.update({k.upper(): c0+i for i, k in enumerate(CL)}); at['LEAP'] = c0+len(CL); at['FEAR'] = at['LEAP']+len(S.LEAP)
+hdr.append(f'enum {{ BEAST_STEPS={S.STEPS}, '+', '.join(f'BF_{k}={v}' for k, v in at.items())+' };'); table('beast_stride', [round(16*S.CYCLE*p/sum(S.PACE)) for p in S.PACE]); table('claw_ends', half(S.CLAW)); table('hurt_ends', half(S.HURT)); table('fear_ends', half(S.FEAR))
 UPS = ['high', 'heave', 'low', 'knee', 'push', 'rise']; NEXT = {'high': 1, 'heave': 3, 'low': 3, 'knee': 4, 'push': 5, 'rise': 6}      # the order of a climb: from high up, from lower down, or only a step
 hdr.append('enum { CLIMB_HIGH=0, CLIMB_LOW=2, CLIMB_STEP=3, CLIMB_END=6 }; static const UBYTE beast_climb[][4] = {'+','.join('{%d,%d,%d,%d}' % (at[k.upper()], round(S.UNDER[k]*FI['size']), max(1, round(S.CLIMB[k][0]/2)), NEXT[k]) for k in UPS)+'};   // the picture, how far the corner is above the bottom of it, how long, and what comes next')
 # her brother: every picture facing right, then every one facing left, as the light stays on the right of the screen
@@ -76,8 +76,8 @@ table('brother_stride', [round(16*RB.STRIDE), round(16*RB.SHUFFLE)]); table('dow
 hdr.append('// the pull-up, from the corner of the ledge: how many pictures each pose lasts, where he is, and how far along the ledge she is. The last is his start at a low ledge\nstatic const BYTE pull_path[][4] = {'+','.join('{%d,%d,%d,%d}' % (q[0]//2, *q[1], q[9]) for q in RB.PULL)+',{%d,%d,%d,%d}' % (4, *RB.LOW[0], RB.PULL[2][9])+'};')
 
 # ---- the heroine: 48 pixels wide, or 32 where that is enough: two or three pairs of sprites, 15 colours ------
-# her last three, colours 13 to 15, are also the beast's and brother's sprites: orange, gold and cream. Gold takes the place of her dullest linen, which is drawn as tan
-PH = [rgb4(c) for c in H.PALETTE]; PH[10], PH[13] = PH[13], 0xeb6; HMAP = np.array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 2, 11, 12, 10, 14, 13, -1]); table('pal_hero', PH)
+# her last three, colours 13 to 15, are also the beast's and brother's sprites: orange, gold and cream. The orange is the torch flame's, so it is redder than in her own drawing: it is only the brightest of her hair. Gold takes the place of her dullest linen, which is drawn as tan
+PH = [rgb4(c) for c in H.PALETTE]; PH[10], PH[12], PH[13] = PH[13], 0xf51, 0xeb6; HMAP = np.array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 2, 11, 12, 10, 14, 13, -1]); table('pal_hero', PH)
 CLOTH = [H.NAMES.index(q) for q in ('blue0', 'blue1', 'blue2', 'blue3', 'linen0', 'linen1', 'white')]
 def lit(a, left=False): t = H.sunlit(a, left); return np.where((t == H.NAMES.index('light')) & np.isin(a, CLOTH), 15, t)     # the sun is gold on her clothes, and peach on her skin and hair
 recs = []; blob = b''; left = b''
@@ -99,15 +99,24 @@ hdr.append(f'enum {{ HAULS={H.HAULS}, HAUL_HOLD={H.HOLD} }}; static const BYTE h
 hdr.append(f'enum {{ HERO_FRAMES={len(recs)}, HERO_BYTES={len(blob)}, HERO_MAXH={max(r[2] for r in recs)} }};')
 hdr.append('// the first frame of each action\nenum { '+', '.join(f'F_{n.upper().replace(" ", "_")}={i}' for n, (i, _) in H.INDEX.items())+' };')
 
-# ---- flame, arrow and stone ----------------------------------------------
-import importlib
-draw2 = importlib.reload(d)                                                  # get the real flame() back
+# ---- flame, arrow and the beast's slash ----------------------------------
 light, dark = max((i for i in range(7) if ids[i] != I['fire1']), key=lambda i: d.RGB[ids[i]].sum())+1, code[I['ink']]
-FL = []                                                                       # the torch flame, laid out like the lines of the other sprites: cream in the middle, then gold, then orange
-for lean, size in ((-30, 1.1), (-12, 1.3), (-34, 1.25), (-18, 1.0)):
-    f = draw2.Fig(16, 16, 7, 12); draw2.flame(f, (0, 0), size*1.05, lean); gold = f.a == I['fire1']; cream = f.a == I['fire2']
-    for y in range(16): hi, lo = (int(sum(0x8000 >> i for i in range(16) if m[y, i])) for m in (gold | cream, (f.a >= 0) & ~gold)); FL += [hi, 0x174, lo]
-table('flame_lines', FL); hdr.append('enum { FLAME_FRAMES=4 };')
+def flame(lean, size, k):
+    """0 is clear, 1 orange, 2 gold. It is nearly all orange, with a little gold low down, and every other pixel of its edge is left out."""
+    a = np.zeros((16, 16), int)
+    for y in range(16):
+        u = (14.5-y)/(13*size); up = 14.5-y                                  # u: 0 at the foot, 1 at the tip
+        if not 0 <= u <= 1: continue
+        mid = 7.5+math.tan(math.radians(lean))*up*u*.9+.7*math.sin(u*6+k*1.6)*u; w = size*4.5*min(1, u*4+.35)*(1-u)**.75+.35
+        for x in range(16):
+            far = abs(x+.5-mid)/w
+            if far <= 1.12: a[y, x] = (x+y+k) & 1 if far > .68 or u > .8 else 2 if far < .36 and .12 < u < .42 and ((x+y+k) & 1 or far < .18) else 1
+    return a
+FL = []                                                                       # the torch flame, laid out like the lines of the other sprites
+for burn in (1, .74, .5):                                                     # three sizes, for how much of the torch is left
+    for k, (lean, size) in enumerate(((-26, 1.0), (-10, 1.08), (-32, 1.04), (-16, .92))):
+        for row in flame(lean, size*burn, k): hi, lo = (int(sum(0x8000 >> i for i in range(16) if row[i] == c)) for c in (2, 1)); FL += [hi, 0x174, lo]
+table('flame_lines', FL); hdr.append('enum { FLAME_FRAMES=12 };')
 light2, light = light, code[I['fire1']]
 arrows = b''; recs = []                                                       # an arrow at 16 angles, starting ahead and turning upwards
 for k in range(16):
@@ -115,10 +124,21 @@ for k in range(16):
     for t in np.arange(-7, 7.1, .5): a[at(t)] = light
     for u in (-1, 1): a[at(5, u)] = light; a[at(-6, u)] = light2; a[at(-5, u)] = light2
     recs.append((len(arrows), 1, 16, -8, -8)); arrows += planes(a, 3)
-write('arrows', arrows); hdr.append(f'enum {{ ARROW_BYTES={len(arrows)} }};')
-light = light2; s = np.zeros((6, 16), int); s[0, 2:5] = dark; s[1, 1:6] = light; s[2:4, 0:7] = light; s[3, 1:7:2] = dark; s[4, 1:6] = dark; s[5, 2:5] = dark
-write('small', planes(s, 3))
-hdr.append('enum { SMALL_BYTES=36 };')
+def slash(k, left):
+    """What the beast's swipe sends flying: three blades, one behind the other, in the green of its claws and in tan, with a dark edge so they show against the fog. k: 0 or 1, two pictures that alternate."""
+    a = np.zeros((16, 16), int); green, tan = code[I['leaf1']], code[I['hide2']]
+    for y in range(16):
+        v = (y-7.5)/7.5
+        for n, (tall, col) in enumerate(((1.0, green), (.85, tan), (.6, green))):
+            if abs(v) > tall: continue
+            x = round(14-n*4.4-5*v*v); thick = 1+(abs(v) < tall*.75)+(abs(v) < tall*.4 and n == 0)
+            for i in range(x-thick, x+1):
+                if i >= 0: a[y, i] = dark if i == x-thick and (n < 2 or (y+k) & 1) else col
+        if k and abs(v) > .7: a[y] = np.where((np.arange(16)+y) & 1, a[y], 0)      # the tips shimmer
+    return a[:, ::-1] if left else a
+for left in (0, 1):
+    for k in (0, 1): arrows += planes(slash(k, left), 3)
+write('arrows', arrows); hdr.append(f'enum {{ ARROW_BYTES={len(arrows)}, SMALLS={len(arrows)//96}, SLASH=16 }};   // 16 angles of the arrow, then the slash: two pictures to the right, and two to the left')
 
 # ---- forest: 16x16 tiles, and sections of 16 columns by 16 rows that can follow each other in any order --------------
 secs = W.sections(); uniq = {}; m = []; boxes = []; first = []
@@ -172,21 +192,12 @@ table('back_table', pairs); print('back colours:', off, 'times one step off, in'
 H, _, stars = W.heavens(); hdr.append('// the stars, moon and sun: two copper writes for each line of the screen. Then the stars that can twinkle: the line, and the 16 pixels')
 table('heavens_table', [v for q in H for w in q for v in w]); table('stars', [v for q in stars for v in q]); hdr.append(f'enum {{ STARS={len(stars)} }};')
 
-hdr.append('// fog inside the earth, drawn by sprites 0 to 5: for each frame and sprite, three pieces, each with room for the two words that say where the next one goes. See fog.h')
-F = []
-for f in W.fog():
-    for k in range(6):
-        for b in range(3):
-            p = f[k//3*3+b][:, k%3*16:k%3*16+16]; F += [int(v) for v in np.packbits(np.stack([p & 1, p >> 1], 1).astype(np.uint8), axis=2).reshape(-1, 2).astype(int) @ [256, 1]]+[0, 0]
-table('fog_words', F)
-hdr.append(f'enum {{ FOG_TOP={W.FOG_TOP-2}, FOG_FRAMES={W.FOG_FRAMES}, FOG_PIECE={len(F)//6//W.FOG_FRAMES} }}; static const UWORD fog_colours[] = {{{",".join("0x"+c for c in W.FOG_COLOURS)}}}; static const UBYTE fog_high[] = {{{",".join(str(h) for q in W.FOG_BANDS for h in q)}}};')
-
 # ---- small font for the results page --------------------------------------
 from PIL import ImageDraw, ImageFont
 font = ImageFont.load_default_imagefont(); blob = b''
 for c in range(32, 128):
     im = Image.new('1', (8, 8)); ImageDraw.Draw(im).text((1, -2), chr(c), fill=1, font=font); blob += np.packbits(np.asarray(im).astype(np.uint8), axis=1).tobytes()
 write('font', blob)
-for nm in ('arrows', 'small', 'font', 'grass'):                                # the rest is loaded from the disk: see stage.py
+for nm in ('arrows', 'font', 'grass'):                                # the rest is loaded from the disk: see stage.py
     hdr.append(f'EMBED {nm}_bin[] = {{\n#embed "{os.path.abspath(OUT)}/{nm}.bin"\n}};')
 open(os.path.join(OUT, 'assets.h'), 'w').write('\n'.join(hdr)+'\n')

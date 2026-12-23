@@ -14,7 +14,7 @@ static const struct Start *music_loop[4];
 static UBYTE music_next(void) {                                // a block has ended. Which one follows?
     UBYTE b = music.block, p = music.part;
     if (b == WAY_IN) { music.part = P_MIDDLE; return part_of[P_MIDDLE].enter; }
-    if (b == part_of[p].last && music.want == p) music.want = p == P_CLOSING ? P_OPENING : p + 1;   // nobody has asked for another part, so move on by itself. A game would leave this out
+    if (cfg.demo && b == part_of[p].last && music.want == p) music.want = p == P_CLOSING ? P_OPENING : p + 1;   // nobody has asked for another part, so the demo moves on by itself
     if (music.want != p) { if (p == P_OPENING && music.want == P_MIDDLE) return WAY_IN; music.part = music.want; return part_of[music.want].enter; }
     return b == part_of[p].last ? part_of[p].back : b == 2 ? 1 : b + 1;
 }

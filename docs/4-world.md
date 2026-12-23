@@ -15,7 +15,7 @@ A village woman and her younger brother are attacked by a monster and try to get
 | Name | Role | Notes |
 |---|---|---|
 | Protagonist (name TBD) | Player | An adult woman in a simple medieval dress, with long flowing hair if it can be done. A villager, not a warrior. Carries a bow on her back and a sickle through the back of her belt |
-| Companion: her younger brother (name TBD) | Carries a torch and throws stones to distract the beast, and takes the hit when a stage is lost | Slight, not imposing, so it makes sense that she does the fighting. Survives two wounds |
+| Companion: her younger brother (name TBD) | Carries a torch that drives the beast off, and takes the wound when she has fallen | Slight, not imposing, so it makes sense that she does the fighting. Survives two wounds |
 | The beast | The only opponent | Visibly more damaged each stage |
 
 The companion is on screen during the fight (see [Gameplay](3-gameplay.md#the-companion)). The player has to care about them for the central choice to work.

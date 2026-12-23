@@ -1,7 +1,7 @@
 """python3 disk.py BUILD FILE.adf     Puts the boot block, the program and the packed stage file on a disk image.
 Also makes BUILD/debug.adf, the same without a boot block, for running the program from VS Code."""
 import struct, sys
-B, adf = sys.argv[1:]; rd = lambda n: open(f'{B}/{n}', 'rb').read(); STAGE = 26*11*512            # the same as STAGE_SECTOR in main.c
+B, adf = sys.argv[1:]; rd = lambda n: open(f'{B}/{n}', 'rb').read(); STAGE = 30*11*512            # the same as STAGE_SECTOR in main.c
 boot, prog, stage = rd('boot.bin'), rd('disk.bin'), rd('stage.bin')
 assert 0x58000+(len(prog)+511 & ~511) <= 0x7f000, 'the program is too long for where boot.s loads it'
 assert len(boot) <= 1024 and 1024+len(prog) <= STAGE and STAGE+len(stage) <= 901120, 'too big for the disk'
