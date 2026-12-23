@@ -17,7 +17,7 @@ struct ExecBase *SysBase;                                      // only for the s
 #define INLINE static inline __attribute__((always_inline))
 
 // ---- settings: changed by the function keys, or by the test scripts before they start a run ----
-volatile struct { UWORD magic, demo, bars, company, ai, run, tick, over, hold, s6, music; } cfg = { 0x5542, 0, 0, 1, 40000 / 40, 0, 0, 0, 0, 0, 1 };   // demo: 1 plays every move in turn, more than 1 moves the stick at random. company: the beast and her brother are there. s6: not used now. music: 0 is off, and more than 1 starts from a later block
+volatile struct { UWORD magic, demo, bars, company, ai, run, tick, over, hold, flicker, music; } cfg = { 0x5542, 0, 0, 1, 40000 / 40, 0, 0, 0, 0, 1, 1 };   // demo: 1 plays every move in turn, more than 1 moves the stick at random. company: the beast and her brother are there. flicker: the torch flame is only in the second of the two showings of each picture. music: 0 is off, and more than 1 starts from a later block
 
 // ---- measuring ---------------------------------------------------------------------------------
 enum { J_AI, J_LOGIC, J_HERO, J_BEAST, J_BROTHER, J_SCENERY, J_ERASE, J_DRAW, J_COPPER, J_WAIT, JOBS };
@@ -440,7 +440,7 @@ static void hero_pose(UWORD frame, UWORD left) {
 
 // ---- the copper list: sprites, picture addresses, then the same five instructions for each line -----
 // sw: the line where sprites 6 and 7 change from the sky to the figures. was_y, was_e: the lines the beast's sprite and the brother's took. moved: the words that place them, to undo
-struct CopList { WORD sw, was_y[2], was_e[2]; UWORD *moved[20], **last, *mem, *planes, *scroll, *sprptr, *sprpos, *lines, *side; WORD back_y, front_y; UWORD *patched; UWORD patched_was; UWORD *fog, *fog_art, *fog_now; WORD fog_at; };
+struct CopList { WORD sw, was_y[2], was_e[2]; UWORD *moved[20], **last, *mem, *planes, *scroll, *sprptr, *sprpos, *lines, *side; WORD back_y, front_y; UWORD *patched; UWORD patched_was; UWORD *fog, *fog_art, *fog_now; WORD fog_at; UWORD *flame, flame_x; };   // flame: the word that places the flame, if it has to wait for the second showing, and what goes in it
 static struct CopList list[2]; static UBYTE *back_chip; static UWORD *back_cols, *front_cols;
 enum { EDGES = 4, BACK_MOD = BACK_ROW * 2 - 42 };
 #ifndef EDGE_R
@@ -473,7 +473,7 @@ struct View { WORD x, y, back_x, back_y; };
 INLINE void put_ptr(UWORD *c, ULONG a) { c[1] = a >> 16; c[3] = a; }
 #include "fog.h"
 static void build_list(struct CopList *l) {
-    UWORD *c = l->mem = chip(LIST_BYTES); l->side = chip(64); l->back_y = l->front_y = -1; l->patched = 0;
+    UWORD *c = l->mem = chip(LIST_BYTES); l->side = chip(64); l->back_y = l->front_y = -1; l->patched = 0; l->flame = 0;
     l->sw = 240; l->was_y[0] = l->was_y[1] = l->was_e[0] = l->was_e[1] = 0; l->last = l->moved; *c++ = 0x104; *c++ = 0x1b;
     *c++ = 0x084; *c++ = (ULONG)l->side >> 16; *c++ = 0x086; *c++ = (ULONG)l->side; { for (UWORD i = 0; i < 12; i += 4) { *c++ = 0x1a2 + i * 2; *c++ = pal_hero[i]; *c++ = 0x1a4 + i * 2; *c++ = pal_hero[i + 1]; *c++ = 0x1a6 + i * 2; *c++ = pal_hero[i + 2]; } }   // the fog changes these
     for (UWORD i = 0; i < 7; i++) { *c++ = 0x182 + i * 2; *c++ = pal_front[i]; }   // the front colours as they are at the top
@@ -552,7 +552,9 @@ static void accents(struct CopList *l) {
         WORD a = l->was_y[i], b = l->was_e[i]; if (b <= oy[i] || a >= oe[i]) acc_blank(l, !!i, oy[i], oe[i]); else { if (oy[i] < a) acc_blank(l, !!i, oy[i], a); if (b < oe[i]) acc_blank(l, !!i, b, oe[i]); }
     }
     if (on_b) acc_draw(l, 0, yb, eb, acc_pose(0, beast_accents + ab->at, ab->n, ib), ab, xb >> 1);
-    if (on_r) { if (lit) { acc_draw(l, 1, yf, ef, flame_chip + fl_f * 48, &still, (fl_x + 128) >> 1); if (ef < gap) acc_blank(l, 1, ef < B_AT + 2 ? B_AT + 2 : ef, gap); } acc_draw(l, 1, yr, er, acc_pose(1, brother_accents + ar->at, ar->n, ir), ar, xr >> 1); }
+    l->flame = 0;
+    if (on_r) { if (lit) { UWORD **at = l->last; acc_draw(l, 1, yf, ef, flame_chip + fl_f * 48, &still, (fl_x + 128) >> 1); if (cfg.flicker && l->last != at) { l->flame = *at + 1; l->flame_x = (*at)[1]; (*at)[1] = 0; }   // off the left of the screen, until vblank() puts it right
+        if (ef < gap) acc_blank(l, 1, ef < B_AT + 2 ? B_AT + 2 : ef, gap); } acc_draw(l, 1, yr, er, acc_pose(1, brother_accents + ar->at, ar->n, ir), ar, xr >> 1); }
     if (sw < 240) { UWORD *q = slots(l, sw); q[6] = 0x104; q[7] = 0x24; q[8] = 0x17a; q[9] = xb & 1; q[10] = 0x172; q[11] = xr & 1; }
 }
 static void twinkle(struct CopList *l) {                        // every other update one star flickers, and the one before last is bright again. Both lists get the same change
@@ -624,7 +626,9 @@ static UWORD joystick(void) {
 }
 
 // ---- start-up -------------------------------------------------------------------------------------------
-static __attribute__((interrupt)) void vblank(void) { hw.intreq = INTF_VERTB; hw.intreq = INTF_VERTB; fields++; }
+static UWORD *volatile flame_at; static volatile UWORD flame_x, flame_in;   // in how many showings from now the flame comes on
+static __attribute__((interrupt)) void vblank(void) { hw.intreq = INTF_VERTB; hw.intreq = INTF_VERTB; fields++; if (flame_in && !--flame_in) *flame_at = flame_x; }
+INLINE void show_list(struct CopList *l) { hw.cop1lc = (ULONG)l->mem; flame_at = l->flame; flame_x = l->flame_x; flame_in = l->flame ? 2 : 0; }   // from the next showing on
 static void take_over(void) {
     hw.intena = 0x7fff; hw.intreq = 0x7fff; hw.dmacon = 0x7fff;
     CIAA(13) = 0x7f; CIAB(13) = 0x7f; (void)CIAA(13); (void)CIAB(13);
@@ -633,7 +637,7 @@ static void take_over(void) {
     *(volatile APTR *)0x6c = (APTR)vblank;
 }
 static void setup(void) {
-    hw.dmacon = 0x7fff; chip_next = 0x400; chip_end = CHIP_END; hw.intena = 0x7fff; pending = 0; key_down = 0;
+    hw.dmacon = 0x7fff; flame_in = 0; chip_next = 0x400; chip_end = CHIP_END; hw.intena = 0x7fff; pending = 0; key_down = 0;
     memset((void *)&stats, 0, sizeof stats); stats.fast_data = sizeof brother_mem + sizeof hero_bin + sizeof hero_left_bin + sizeof music_bin + sizeof map_bin;
     for (UWORD i = 0; i < 256; i++) { UBYTE m = 0; for (UWORD b = 0; b < 8; b++) if (i >> b & 1) m |= 128 >> b; mirror[i] = m; }
     back_n = 0; op_end = op_next = ops; stale_x = stale_y = 32767;   // nothing left over from the last run
@@ -704,7 +708,7 @@ static void results(void) {
 static UWORD blow;                                             // F4 hits her, as the beast doesn't attack yet
 static UWORD handle_key(UWORD k) {                             // true if the test has to start again
     if (k == 0x50) cfg.demo = !cfg.demo; else if (k == 0x51) cfg.bars ^= 1; else if (k == 0x52) cfg.company ^= 1; else if (k == 0x53) { blow = STICK_HIT; return 0; } else if (k == 0x54) { music_ask(); return 0; }
-    else if (k == 0x55) { cfg.music = !cfg.music; music_silence(); if (cfg.music) { music_play(music.block); music_resume(); } return 0; } else return k == 0x59;
+    else if (k == 0x55) { cfg.music = !cfg.music; music_silence(); if (cfg.music) { music_play(music.block); music_resume(); } return 0; } else if (k == 0x56) { cfg.flicker ^= 1; return 0; } else return k == 0x59;
     return 1;
 }
 
@@ -825,7 +829,7 @@ static UWORD run(void) {                                       // returns true t
             shown_from = last_flip; spare_lines = 999; UWORD left = cfg.ai, turned = 0, stir = AT_ONCE; job(J_AI);
             for (;;) {                                           // the rest of the update's work, with the drawing cutting in as the beam passes each thing. A game would use a copper interrupt
                 UWORD f = fields - last_flip;
-                if (!turned && (f > 1 || (f && beam() >= HERO_LINE))) { turned = 1; hero_step(l, &v, t, last_flip); hw.cop1lc = (ULONG)l->mem; }
+                if (!turned && (f > 1 || (f && beam() >= HERO_LINE))) { turned = 1; hero_step(l, &v, t, last_flip); show_list(l); }
                 UWORD done = play(); if (!left && done && turned) break;
                 if (!left) {                                       // nothing left but waiting for the beam: time for the leaves and grass
                     if (stir) {

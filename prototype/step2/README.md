@@ -32,6 +32,7 @@ Use a joystick in port 2, or the arrow keys and the space bar.
 | F4 | Hits her, from the side the beast is on. For testing. She flickers once as she recovers, and can't be hit again for a second |
 | F5 | Asks the music for its next part. It changes at the end of the four bars being played |
 | F6 | Music on or off |
+| F7 | The flicker of the torch flame, on or off |
 | Esc | Results page |
 | F10 | Start again |
 
