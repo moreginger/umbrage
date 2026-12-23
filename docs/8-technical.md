@@ -369,7 +369,7 @@ Built into [prototype step 2](../prototype/step2/README.md) on 2026-12-22, in [`
 | Language | C, with 68000 assembly for flipping, the copper, the blitter and the drawing burst |
 | Compiler, debugger, profiler | [amiga-debug](https://github.com/BartmanAbyss/vscode-amiga-debug) extension for VS Code |
 | Engine | Our own. *(Proposed)* [ACE](https://github.com/AmigaPorts/ACE) is a useful reference |
-| Testing | Emulator for now. A real Amiga 500 may be possible later |
+| Testing | Emulator for now, with `--warp_mode=1` for test runs: about five times faster, with the same measurements. A real Amiga 500 may be possible later |
 
 - **The extension's profiler works for NTSC,** although its display is laid out for PAL's 313 lines. On Linux its NTSC setting does nothing by itself: the emulator also needs `uae_ntsc = true` ([how](../prototype/step1/README.md#ntsc-in-the-emulator)).
 - **Timing bars:** the program also changes the border colour while each job runs. This shows its cost in any emulator and on a real machine.
