@@ -21,7 +21,7 @@ enum {
     LEFT_END = 200, RIGHT_END = 31000
 };
 enum { STICK_RIGHT = 1, STICK_LEFT = 2, STICK_UP = 4, STICK_DOWN = 8, STICK_FIRE = 16, STICK_HIT = 32 };           // the last isn't on a joystick: something has hit her
-enum { M_MOVE, M_CROUCH, M_SLIDE, M_CHARGE, M_SHOT, M_STRIKE, M_PARRY, M_LEDGE, M_HIT };
+enum { M_MOVE, M_CROUCH, M_SLIDE, M_CHARGE, M_SHOT, M_STRIKE, M_PARRY, M_LEDGE, M_HIT, M_HELP };                    // the last: pulling her brother up, see brother.h
 enum { UP, RISING, LEVEL, FALLING, DOWN };                               // the order of the aiming poses
 struct Shot { WORD x, y, vx, vy; UWORD life, bend, stuck; };              // x, y in pixels; the fractions are kept apart
 static struct {
@@ -142,6 +142,7 @@ static void control(UWORD stick) {
     if (pressed & STICK_UP && !busy && !her.hold) her.early = EARLY_JUMP + 1;
     if (her.early) her.early--; if (her.late) her.late--; if (her.landed) her.landed--; if (flash) flash--;
 
+    if (her.mode == M_HELP) { if ((ahead && (ahead < 0) != her.left) || up) { her.mode = M_MOVE; busy = 0; } else { if (pressed & STICK_FIRE) her.mode = M_MOVE; fly(0); her.idle++; return; } }   // moving away from him, or fire: she lets go. That press does nothing else
     if (her.mode == M_LEDGE) {                                            // nothing else until she is up, or lets go
         if ((stick & 15) != her.loosed) her.steer = 1;
         climb(ahead, up, down); fly(her.steer ? stick : 0); her.idle++; her.frame = her.mode != M_LEDGE ? (her.air ? F_DROP : F_IDLE) : her.timer ? F_HAUL + (her.timer - 1) / HAUL_HOLD : F_HANG + (her.idle >> 3 & 3); return;
@@ -249,7 +250,9 @@ static void control(UWORD stick) {
 #define H STICK_HIT
 static const UBYTE demo[][2] = {
     // a fallen trunk: run, turn back and stop, up against the trunk, a hop, a full jump, then over the trunk
-    { 30, 0 }, { 14, L }, { 12, R }, { 20, 0 }, { 48, R }, { 14, 0 }, { 13, L }, { 4, R }, { 24, 0 }, { 3, U }, { 24, 0 }, { 14, U }, { 20, 0 }, { 8, R | U }, { 18, R }, { 12, 0 }, { 10, R }, { 14, R | U }, { 16, R },
+    { 30, 0 }, { 14, L }, { 12, R }, { 20, 0 }, { 48, R }, { 14, 0 }, { 13, L }, { 4, R }, { 24, 0 }, { 3, U }, { 24, 0 }, { 14, U }, { 20, 0 }, { 8, R | U }, { 18, R },
+    // on top of it, back to the edge to pull her brother up: down, and the rest goes by itself
+    { 7, 0 }, { 9, L }, { 22, 0 }, { 10, D }, { 47, 0 }, { 7, R }, { 12, 0 }, { 8, R }, { 14, R | U }, { 16, R },
     // brambles: they stop her until she has cut them twice
     { 14, D }, { 24, R }, { 14, 0 }, { 3, B | R }, { 24, 0 }, { 3, B | R }, { 24, 0 },
     // up a slope, for the bow: all round, the arrow bent in flight, a shot from a jump
@@ -270,19 +273,13 @@ static const UBYTE demo[][2] = {
 #undef D
 #undef B
 #undef H
-enum { DEMO = 1795, DEMO_NEAR = 945 };                                      // how long it all takes, and when the beast comes close
+enum { DEMO = 1895, DEMO_NEAR = 1045, DEMO_ALONE = 380 };                                      // how long it all takes, when the beast comes close, and how long it stays away at first
 static UWORD demo_stick(UWORD t) {
     if (cfg.demo > 1) { static UWORD seed, now; if (!t) seed = cfg.demo; if (!(t & 7)) { seed = seed * 25173 + 13849; now = seed >> 8 & 31; return seed >> 13 ? now : now | STICK_HIT; } return now; }   // test scripts: anything at all
     UWORD n = t % DEMO; for (UWORD i = 0; i < sizeof demo / 2; i++) { if (n < demo[i][0]) return demo[i][1]; n -= demo[i][0]; } return 0;
 }
 
 #include "beast.h"
-// The beast hunts her for a while, then only watches for a while, so both weapons get used. Her brother keeps close to her.
-static void others(UWORD t) {
-    beast_moves(t, cfg.demo ? t % DEMO >= DEMO_NEAR : t % 420 >= 180);
-    WORD me = her.x >> 4, d = (WORD)(foe.x >> 4) - me, side = d < 0 ? -1 : 1;
-    WORD to = me - (foe.here ? side : her.left ? -1 : 1) * 46 - (WORD)(bro.x >> 4), go = to > 8 ? (to > 40 ? 4 : 2) : to < -8 ? (to < -40 ? -4 : -2) : 0;
-    if (to > 300 || to < -300) { bro.x += (LONG)to << 4; }
-    if (go) { bro.walk++; bro.frame = bro.walk >> 1 & 7; bro.left = go < 0; } else { bro.frame = foe.here && d * side < 90 ? 10 : 8; bro.left = foe.here ? side < 0 : her.left; }
-    bro.x += (LONG)go << 4; bro.h = ground_at(bro.x >> 4);
-}
+#include "brother.h"
+// The beast hunts for a while, then only watches for a while, so both weapons get used. Her brother keeps close to her.
+static void others(UWORD t) { beast_moves(t, cfg.demo ? t % DEMO >= DEMO_NEAR : t % 420 >= 180); brother_moves(t); }

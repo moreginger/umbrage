@@ -541,7 +541,7 @@ static void accents(struct CopList *l) {
     WORD yb = acc_b.y + ab->dy, eb = yb + ab->n, yr = acc_r.y + ar->dy, er = yr + ar->n, yf = fl_y;
     WORD xb = acc_b.x + 128 + ab->odd, xr = acc_r.x + 128 + ar->odd, on_b = xb > 60 && xb < 500, on_r = xr > 60 && xr < 500; if (!cfg.company) on_b = on_r = 0;
     if (eb > FOG_LINES - 1) eb = FOG_LINES - 1; if (er > FOG_LINES - 1) er = FOG_LINES - 1;   // the line after each one's last has to be there too, to turn its sprite off
-    static const struct Accent still = { .move = { { 0, 0 }, { 999, 0 } } }; UWORD lit = on_r && fl_f < FLAME_FRAMES; WORD ef = yf + 16; if (ef > yr) ef = yr;
+    static const struct Accent still = { .move = { { 0, 0 }, { 999, 0 } } }; UWORD lit = on_r && fl_f < FLAME_FRAMES; WORD ef = yf + 16, gap = yr > FOG_LINES - 1 ? FOG_LINES - 1 : yr; if (ef > gap) ef = gap;   // when he is down on the ground, the flame can reach the last line too
     WORD top = on_b ? yb : 240; if (on_r && (lit ? yf : yr) < top) top = lit ? yf : yr; if (top < B_AT + 2) top = B_AT + 2;
     WORD sw = top > FOG_LINES - 2 ? 240 : top - 1; l->sw = sw;
     if (old < 113 || sw < 113) for (WORD y = old < sw ? old : sw; y < 113; y++) star_line(l, y, y < sw);
@@ -552,7 +552,7 @@ static void accents(struct CopList *l) {
         WORD a = l->was_y[i], b = l->was_e[i]; if (b <= oy[i] || a >= oe[i]) acc_blank(l, !!i, oy[i], oe[i]); else { if (oy[i] < a) acc_blank(l, !!i, oy[i], a); if (b < oe[i]) acc_blank(l, !!i, b, oe[i]); }
     }
     if (on_b) acc_draw(l, 0, yb, eb, acc_pose(0, beast_accents + ab->at, ab->n, ib), ab, xb >> 1);
-    if (on_r) { if (lit) { acc_draw(l, 1, yf, ef, flame_chip + fl_f * 48, &still, (fl_x + 128) >> 1); if (ef < yr) acc_blank(l, 1, ef < B_AT + 2 ? B_AT + 2 : ef, yr); } acc_draw(l, 1, yr, er, acc_pose(1, brother_accents + ar->at, ar->n, ir), ar, xr >> 1); }
+    if (on_r) { if (lit) { acc_draw(l, 1, yf, ef, flame_chip + fl_f * 48, &still, (fl_x + 128) >> 1); if (ef < gap) acc_blank(l, 1, ef < B_AT + 2 ? B_AT + 2 : ef, gap); } acc_draw(l, 1, yr, er, acc_pose(1, brother_accents + ar->at, ar->n, ir), ar, xr >> 1); }
     if (sw < 240) { UWORD *q = slots(l, sw); q[6] = 0x104; q[7] = 0x24; q[8] = 0x17a; q[9] = xb & 1; q[10] = 0x172; q[11] = xr & 1; }
 }
 static void twinkle(struct CopList *l) {                        // every other update one star flickers, and the one before last is bright again. Both lists get the same change
@@ -599,7 +599,7 @@ struct Actor { WORD x, y; UWORD left, frame; };
 #include "control.h"
 #include "breeze.h"
 static void actor(struct Actor *a, UWORD who) {               // 1 beast, 2 brother
-    if (who == 1) { a->y = GROUND + 1 - foe.h; a->x = foe.x >> 4; a->left = foe.left; a->frame = foe.frame; } else { a->y = GROUND + 1 - bro.h; a->x = bro.x >> 4; a->left = bro.left; a->frame = bro.frame; }
+    if (who == 1) { a->y = GROUND + 1 - foe.h; a->x = foe.x >> 4; a->left = foe.left; a->frame = foe.frame; } else { a->y = GROUND + 1 - bro.h; a->x = bro.x >> 4; a->left = bro.left; a->frame = bro.frame + (bro.left ? BROS : 0); }   // he has his own pictures for facing left
     if (!cfg.company) a->x = -2000;                            // out of sight
 }
 static WORD look;                                              // the view leans towards where she is facing
@@ -684,7 +684,7 @@ static void setup(void) {
     for (UWORD i = 0; i < 7; i++) hw.color[i + 1] = pal_front[i];
     for (UWORD i = 0; i < 15; i++) hw.color[i + 17] = pal_hero[i];
     memset(&her, 0, sizeof her); memset(shots, 0, sizeof shots); memset(&foe, 0, sizeof foe); memset(&bro, 0, sizeof bro); flash = 0; look = 36;
-    her.x = PX(1) * (START * 256L + 80); foe.x = her.x + PX(1) * 130L; bro.x = her.x - PX(1) * 50L; order_n = 0; memset(thorn, 0, sizeof thorn); mend = 0; order_seed = cfg.demo ? cfg.demo : fields ^ beam(); boxes_at = -1; boxes_near(her.x >> 4); foe.here = cfg.company; mind_starts(foe.x); foe.left = mind.left = 1;
+    her.x = PX(1) * (START * 256L + 80); foe.x = her.x + PX(1) * 130L; bro.x = her.x - PX(1) * 50L; order_n = 0; memset(thorn, 0, sizeof thorn); mend = 0; order_seed = cfg.demo ? cfg.demo : fields ^ beam(); boxes_at = -1; boxes_near(her.x >> 4); foe.here = cfg.company; mind_starts(foe.x); lad_starts(bro.x); foe.left = mind.left = 1;
 }
 
 // ---- results page ---------------------------------------------------------------------------------------
@@ -758,8 +758,8 @@ static UWORD run(void) {                                       // returns true t
 
         job(J_SCENERY);
         struct Actor b, r; actor(&b, 1); actor(&r, 2);
-        WORD tx = torch_tip[shown_r.frame][0], ty = r.y + torch_tip[shown_r.frame][1]; if (shown_r.left) tx = -tx;   // the flame goes on the torch in the brother's hand, in the pose that is on show
-        fl_f = shown_r.frame != 9 ? (t >> 1) & 3 : 99; fl_x = r.x + tx - 7 - v.x; fl_y = ty - 15 - v.y; acc_b.frame = shown_b.frame; acc_b.left = shown_b.left; acc_b.x = b.x - v.x; acc_b.y = b.y - v.y; acc_r.frame = shown_r.frame; acc_r.left = shown_r.left; acc_r.x = r.x - v.x; acc_r.y = r.y - v.y;
+        WORD tx = torch_tip[shown_r.frame % BROS][0], ty = r.y + torch_tip[shown_r.frame % BROS][1]; if (shown_r.left) tx = -tx;   // the flame goes on the torch in the brother's hand, in the pose that is on show
+        fl_f = (t >> 1) & 3; fl_x = r.x + tx - 7 - v.x; fl_y = ty - 15 - v.y; acc_b.frame = shown_b.frame; acc_b.left = shown_b.left; acc_b.x = b.x - v.x; acc_b.y = b.y - v.y; acc_r.frame = shown_r.frame; acc_r.left = shown_r.left; acc_r.x = r.x - v.x; acc_r.y = r.y - v.y;
         {
             static WORD old_y; static struct Layer after; after.x = wx; after.y = wy;
             big_box(&after, &big[0], &beast.pose[beast.use], b.x, b.y); big_box(&after, &big[1], &brother.pose[brother.use], r.x, r.y); big_over = overlap(&big[0].now, &big[1].now);
@@ -775,7 +775,7 @@ static UWORD run(void) {                                       // returns true t
             job(J_ERASE); op_end = op_next = ops; gate_passed = -999; play_from = last_flip; if (t == t0) old_y = v.y;
             static struct Big small[3]; UWORD n = 3; static struct Rect was[8]; UWORD olds = 0;
             for (UWORD i = 0; i < 2; i++) { const struct Shot *q = &shots[i]; small[i].p = &arrow[shot_angle(q)]; small[i].y = GROUND + 1 - q->y; small[i].x = q->life && small[i].y - 16 >= v.y ? q->x : -2000; }   // the top 8 lines are for scenery only, and the beam is back there too soon
-            { UWORD p = t % 90; small[2].p = &stone; small[2].x = cfg.company && p < 24 ? (WORD)(bro.x >> 4) + (bro.left ? -p : p) * 5 : -2000; small[2].y = GROUND - 30 - bro.h - (p * (24 - p) >> 3); }   // her brother's stones
+            { UWORD p = t % 90; small[2].p = &stone; small[2].x = cfg.company && p < 24 && lad.state == R_GO ? (WORD)(bro.x >> 4) + (bro.left ? -p : p) * 5 : -2000; small[2].y = GROUND - 30 - bro.h - (p * (24 - p) >> 3); }   // her brother's stones
             for (UWORD i = 1; i < n; i++) for (UWORD j = i; j && small[j].y < small[j - 1].y; j--) { struct Big q = small[j]; small[j] = small[j - 1]; small[j - 1] = q; }   // highest first: the beam comes back to it soonest
             find_layer(s); later_erase_small(s, old_y, still); back_n = 0;
             static struct Zone zone[12]; before_n = s->rects; for (UWORD i = 0; i < before_n; i++) before[i] = s->rect[i];   // for breeze.h

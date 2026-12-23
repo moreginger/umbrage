@@ -20,6 +20,7 @@ Use a joystick in port 2, or the arrow keys and the space bar.
 | Tap fire | Swipe with the sickle. Left or right turns her first. In the air, chop downwards |
 | Press fire just before a blow lands | Parry, against the beast's claws, its leap, or F4 |
 | Hold fire | Draw the bow. The stick aims. On the ground she stops, in the air the jump carries on |
+| Hold down at the edge of a rock or log, with her brother at the foot of it | Pull him up. It goes by itself once it starts. Moving away from him, or a press of fire, lets go |
 | Let go of fire after a hold | Shoot |
 | Stick just after letting go of fire | Turns the arrow towards the stick. She keeps it on the string for a moment, to give time to move the stick. Holding the stick where she was aiming leaves the arrow alone |
 
@@ -34,7 +35,9 @@ Use a joystick in port 2, or the arrow keys and the space bar.
 | Esc | Results page |
 | F10 | Start again |
 
-The forest is 12 [sections](../../art/forest/sections-x2.png) that follow each other in a changing order for as long as you run: branches, gentle slopes, fallen and hollow logs, rocks, a rock tunnel, walls and brambles. The order follows the music, so F5 changes the scenery to come as well. The demo goes through all of them in turn. The beast and her brother walk over the slopes, and pass in front of everything else.
+The forest is 12 [sections](../../art/forest/sections-x2.png) that follow each other in a changing order for as long as you run: branches, gentle slopes, fallen and hollow logs, rocks, a rock tunnel, walls and brambles. The order follows the music, so F5 changes the scenery to come as well. The demo goes through all of them in turn. The beast and her brother walk over the slopes, and pass in front of the scenery.
+
+Her brother limps after her at 60 pixels a second, a little slower than the beast walks. He crouches through tunnels, waits at the foot of rocks and logs until she pulls him up, and takes about 1.4 seconds to get to his feet after a fall or a blow. The beast goes for whichever of them is nearer. If he is left far behind, he turns up again just out of sight.
 
 - **Brambles block her** until two swipes of the sickle cut them down. Landing on them hurts.
 - **The beast** walks at half her speed, climbs what is in its way, and leaps to catch up when there is open ground ahead. It holds its claws up for a moment before it strikes. It goes straight through brambles. In the demo its blows don't land.
@@ -51,6 +54,7 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 |---|---|
 | `src/control.h` | How she moves and fights, and the demo |
 | `src/beast.h` | How the beast moves and fights |
+| `src/brother.h` | What her brother does, and how she pulls him up |
 | `src/main.c` | The engine, cut down from step 1 to its recommended version, with small changes to the drawing order |
 | `src/sections.h` | Puts the sections of the stage in order, and the grass on them |
 | `src/breeze.h` | Moves the leaves and grass, and redraws brambles when they are cut |

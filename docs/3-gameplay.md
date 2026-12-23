@@ -215,7 +215,8 @@ The details below are a working draft, to be tested in the prototype.
 - *(Proposed)* The ground shows what blocks her. Grass grows over the foot of what she can walk past, and what stops her stands on bare earth.
 - **Obstacles are natural shapes:** rocks, tree stumps, fallen and hollow logs, field walls and rock tunnels. The ground itself only rises and falls gently, and everyone can walk over it.
 - **Brambles hold her up** until she cuts them away. *(Proposed: two swipes. They hurt if she lands on them, and the beast and her brother walk straight through.)*
-- *(Proposed)* Low passages make her crawl or slide. Her brother should duck too, but walks through for now.
+- Low passages make her crawl or slide. Her brother crouches through them.
+- **Her brother needs her help to climb.** He waits at the foot of a rock or log until she kneels at the edge and pulls him up: hold down to start. Moving away from him, or fire, lets go. He limps, no faster than the beast walks, and is slow to get up after a fall.
 
 ### To settle
 

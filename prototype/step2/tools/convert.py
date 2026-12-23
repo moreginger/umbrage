@@ -29,44 +29,51 @@ hdr.append('// colours 1 to 7 at the top of the picture, then one change for eac
 table('front_table', [v for r, c in lines for v in ((0x1fe, 0) if r in W.FIXED else (0x180+r*2, int(c, 16)))])
 
 # The beast and brother: what the blitter draws, and what each one's sprite draws over it, for either way they face. A line of the sprite is three words: high, the register for low, low
-sys.path[:0] = [os.path.join(ROOT, 'art/beast'), os.path.dirname(os.path.abspath(__file__))]
+sys.path[:0] = [os.path.join(ROOT, 'art/beast'), os.path.join(ROOT, 'art/brother'), os.path.join(ROOT, 'art/heroine'), os.path.dirname(os.path.abspath(__file__))]
 import accents as M, spirit as S, brother as RB
 hdr.append('struct Accent { WORD dy; UWORD n, odd, at; struct { WORD line, x; } move[12]; };   // where it starts, from the feet, how many lines, whether at an odd place, its words, and where it moves to')
 ACCENT_LINES = 70; hdr.append(f'enum {{ ACCENT_LINES={ACCENT_LINES} }};')
-def figure2(name, arts):
+def figure2(name, arts, OX=S.OX, OY=S.OY, sides=None):
+    """arts: for each picture, what the blitter draws and what the sprite draws. sides: which ways it can face, if not both."""
     recs = []; blob = b''; spr = []; low = 0x17c if name == 'beast' else 0x174
-    for art in arts:
-        b, sp = M.split(art, name == 'beast')
+    for k, (b, sp) in enumerate(arts):
         ys, xs = np.where(b > 0); x0, x1, y0, y1 = xs.min(), xs.max()+1, ys.min(), ys.max()+1; a = b[y0:y1, x0:x1]; w = (x1-x0+15)//16
-        a = np.pad(a, ((0, 0), (0, w*16-(x1-x0)))); recs.append((len(blob), w, y1-y0, x0-S.OX, y0-S.OY)); blob += planes(a, 3)
+        a = np.pad(a, ((0, 0), (0, w*16-(x1-x0)))); recs.append((len(blob), w, y1-y0, x0-OX, y0-OY)); blob += planes(a, 3)
         xsr = M.path((sp > 0)*1.); rows = np.where(sp.any(1))[0]; r0, r1 = rows[0], rows[-1]+1
         for left in (0, 1):
+            if sides and sides[k] != left: spr.append(None); continue
             out = []
             for y in range(r0, r1):
-                X = int(xsr[y]); bits = sp[y, X:X+16]; o = X-S.OX
+                X = int(xsr[y]); bits = sp[y, X:X+16]; o = X-OX
                 if left: bits = bits[::-1]; o = -o-15
                 p = o & 1; out += [int(sum(0x8000 >> i for i in range(16) if bits[i] & 2)), low, int(sum(0x8000 >> i for i in range(16) if bits[i] & 1))]
                 if y == r0: mv = []
                 if y == r0 or (o-p)//2 != mv[-1][1]: mv.append((y-r0, (o-p)//2))
             if r1-r0 > ACCENT_LINES or len(mv) > 11: print('accent', len(recs)-1, r1-r0, len(mv))
-            assert len(mv) <= 11 and r1-r0 <= ACCENT_LINES; spr.append((r0-S.OY, r1-r0, o & 1, out, mv))
+            assert len(mv) <= 11 and r1-r0 <= ACCENT_LINES; spr.append((r0-OY, r1-r0, o & 1, out, mv))
     write(name, blob)
     hdr.append(f'static const struct Frame {name}_frames[] = {{{",".join("{%d,%d,%d,%d,%d}" % r for r in recs)}}};')
     hdr.append(f'enum {{ {name.upper()}_FRAMES={len(recs)}, {name.upper()}_BYTES={len(blob)}, {name.upper()}_MAXW={max(r[1] for r in recs)}, {name.upper()}_MAXH={max(r[2] for r in recs)} }};')
     at = 0; rec = []; words = []
-    for dy, n, p, out, mv in spr: rec.append((dy, n, p, at, '{'+','.join('{%d,%d}' % q for q in mv+[(999, 0)])+'}')); words += [v & 0xffff for v in out]; at += len(out)
+    for q in spr:
+        if q is None: rec.append((0, 0, 0, 0, '{{999,0}}')); continue
+        dy, n, p, out, mv = q; rec.append((dy, n, p, at, '{'+','.join('{%d,%d}' % q for q in mv+[(999, 0)])+'}')); words += [v & 0xffff for v in out]; at += len(out)
     table(name+'_accents', words); hdr.append(f'static const struct Accent {name}_accent[] = {{{",".join("{%d,%d,%d,%d,%s}" % r for r in rec)}}};'); print(name, 'accents', at*2, 'bytes', max(r[1] for r in recs), 'words wide')
 FI = S.FINAL
 # its pictures: the walk, standing, the strike, being hit, the climb and the leap. Times are in pictures, which last two updates each
 CL = list(S.CLIMB); half = lambda poses: [int(v) for v in np.cumsum([max(1, round(n/2)) for n, _ in poses])]
-figure2('beast', [S.walk(FI, i) for i in range(S.STEPS)]+[S.stand(FI)]+[S.claw(FI, i) for i in range(len(S.CLAW))]+[S.act(FI, S.HURT, i) for i in range(len(S.HURT))]+[S.climb(FI, k) for k in CL]+[S.leap(FI, i) for i in range(len(S.LEAP))])
+figure2('beast', [M.split(q) for q in [S.walk(FI, i) for i in range(S.STEPS)]+[S.stand(FI)]+[S.claw(FI, i) for i in range(len(S.CLAW))]+[S.act(FI, S.HURT, i) for i in range(len(S.HURT))]+[S.climb(FI, k) for k in CL]+[S.leap(FI, i) for i in range(len(S.LEAP))]])
 at = {'WALK': 0, 'STAND': S.STEPS}; at['CLAW'] = S.STEPS+1; at['HURT'] = at['CLAW']+len(S.CLAW); c0 = at['HURT']+len(S.HURT); at.update({k.upper(): c0+i for i, k in enumerate(CL)}); at['LEAP'] = c0+len(CL)
 hdr.append(f'enum {{ BEAST_STEPS={S.STEPS}, '+', '.join(f'BF_{k}={v}' for k, v in at.items())+' };'); table('beast_stride', [round(16*S.CYCLE*p/sum(S.PACE)) for p in S.PACE]); table('claw_ends', half(S.CLAW)); table('hurt_ends', half(S.HURT))
 UPS = ['high', 'heave', 'low', 'knee', 'push', 'rise']; NEXT = {'high': 1, 'heave': 3, 'low': 3, 'knee': 4, 'push': 5, 'rise': 6}      # the order of a climb: from high up, from lower down, or only a step
 hdr.append('enum { CLIMB_HIGH=0, CLIMB_LOW=2, CLIMB_STEP=3, CLIMB_END=6 }; static const UBYTE beast_climb[][4] = {'+','.join('{%d,%d,%d,%d}' % (at[k.upper()], round(S.UNDER[k]*FI['size']), max(1, round(S.CLIMB[k][0]/2)), NEXT[k]) for k in UPS)+'};   // the picture, how far the corner is above the bottom of it, how long, and what comes next')
-bro = [RB.run(i) for i in range(8)]+[RB.lad(**RB.POSES[k]) for k in ('idle', 'idle', 'ward')]
-figure2('brother', [f for f, _ in bro])
-hdr.append(f'static const BYTE torch_tip[][2] = {{{",".join("{%d,%d}" % (round(t[0]), round(t[1])) for _, t in bro)}}};')
+# her brother: every picture facing right, then every one facing left, as the light stays on the right of the screen
+bro = [(k, i, *q) for k, l in RB.PICTURES for i, q in enumerate(l)]
+figure2('brother', [M.split_brother(RB.lit(a, left), tip, RB.OY) for left in (0, 1) for _, _, a, tip in bro], RB.OX, RB.OY, [left for left in (0, 1) for _ in bro])
+hdr.append(f'static const BYTE torch_tip[][2] = {{{",".join("{%d,%d}" % (round(t[0]), round(t[1])) for *_, t in bro)}}};   // where the flame goes, from his feet')
+hdr.append(f'enum {{ BROS={len(bro)}, LIMPS={RB.STEPS}, DUCKS={RB.DUCKS}, PULLS={len(RB.PULL)}, '+', '.join(f'RF_{k}={n}' for n, (k, i, *_) in enumerate(bro) if i == 0)+' };')
+table('brother_stride', [round(16*RB.STRIDE), round(16*RB.SHUFFLE)]); table('down_ends', [int(v) for v in np.cumsum([n//2 for n, _ in RB.DOWN])])
+hdr.append('// the pull-up, from the corner of the ledge: how many pictures each pose lasts, where he is, and how far along the ledge she is. The last is his start at a low ledge\nstatic const BYTE pull_path[][4] = {'+','.join('{%d,%d,%d,%d}' % (q[0]//2, *q[1], q[9]) for q in RB.PULL)+',{%d,%d,%d,%d}' % (4, *RB.LOW[0], RB.PULL[2][9])+'};')
 
 # ---- the heroine: 48 pixels wide, or 32 where that is enough: two or three pairs of sprites, 15 colours ------
 # her last three, colours 13 to 15, are also the beast's and brother's sprites: orange, gold and cream. Gold takes the place of her dullest linen, which is drawn as tan

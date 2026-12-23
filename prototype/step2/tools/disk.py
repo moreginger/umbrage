@@ -3,6 +3,7 @@ Also makes BUILD/debug.adf, the same without a boot block, for running the progr
 import struct, sys
 B, adf = sys.argv[1:]; rd = lambda n: open(f'{B}/{n}', 'rb').read(); STAGE = 26*11*512            # the same as STAGE_SECTOR in main.c
 boot, prog, stage = rd('boot.bin'), rd('disk.bin'), rd('stage.bin')
+assert 0x58000+(len(prog)+511 & ~511) <= 0x7f000, 'the program is too long for where boot.s loads it'
 assert len(boot) <= 1024 and 1024+len(prog) <= STAGE and STAGE+len(stage) <= 901120, 'too big for the disk'
 boot = bytearray(boot.ljust(1024, b'\0')); struct.pack_into('>I', boot, 4, 0); s = 0
 for (v,) in struct.iter_unpack('>I', boot): s += v; s = (s & 0xffffffff)+(s >> 32)

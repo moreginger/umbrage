@@ -525,8 +525,25 @@ ANIMS += [('hit', 0, [
   pose(thigh=(62, 78), flex=(18, 30), lean=38, arms=((70, 6), (88, 4)), lift=8, whip=(-112, -22, 34), hem=-2, flare=1.2, length=.3, fold=.2, look='down', spin=.5, toes=(-20, -20)),
   pose(thigh=(28, 58), flex=(66, 34), lean=-42, nod=1.2, arms=((-104, 18), (134, 18)), lift=8, whip=(-176, -148, -96), hem=0, flare=2.6, length=.3, fold=.4, look='up', spin=.85, toes=(None, 10))])]
 
+# ---- the pull-up, with both of them. Everything is measured from the corner of the ledge: across (she is on the right), then up
+PULL = (  # updates | his: where he stands, hips, lean, feet (bad, good), knees, hands (nearer, torch), torch, look | her: where she stands, hips, lean, hands, knees, ankles, hair, look
+ (8, (-8, -48), (-8, -28.4), 3, ((-9.5, -48), (-5, -47)), (None, None), ((-2.4, -5.5), (-15, -17)), -96, 'up', 12, (15, 7.2), 97, ((-1.6, -4.6), (-1, -3)), ((8.6, 1.4), (11, 1.4)), ((18.5, 1.6), (21, 1.6)), (214, 112, 98), 'down'),
+ (6, (-8, -44), (-7.6, -25.6), 6, ((-7, -43), (-1.8, -37)), (None, None), ((-1.6, -4.6), (-15, -14)), -100, 'up', 12, (15.4, 7.6), 95, ((-1.6, -4.6), (-1, -3.2)), ((8.8, 1.4), (11.2, 1.4)), ((18.7, 1.6), (21.2, 1.6)), (214, 118, 100), 'down'),
+ (6, (-7, -36), (-7.2, -18.4), 8, ((-7.5, -35.5), (-1.8, -27)), (None, None), ((.8, 1.6), (-13, -4)), -92, 'up', 14, (19.4, 8), 72, ((.8, 1.6), (1.8, 2.4)), ((12, 1.4), (14.2, 1.4)), ((22, 1.6), (24.2, 1.6)), (204, 124, 100), 'down'),
+ (6, (-5, -26), (-5, -8.6), 24, ((-8, -25), (3.4, 0)), (None, (1.4, 5.4)), ((8.2, 9), (-13, 5)), -98, 'side', 18, (22.4, 9.4), 36, ((8.2, 9), (9.2, 9.4)), (None, (24.5, 1.4)), ((13.2, 0), (33.5, 1.6)), (190, 132, 104), 'level'),
+ (6, (1, -11), (.2, 5.4), 42, ((-7.4, -9.6), (9.8, 0)), (None, None), ((17.3, 12), (-3.5, 13)), -104, 'side', 24, (25, 9.6), -13, ((17.3, 12), (18.2, 12.6)), (None, None), ((17, 0), (32, 0)), (150, 112, 96), 'level'),
+ (6, (6, 0), (6, 12), 30, ((-1, 3.4), (10, 0)), (None, None), ((21, 18.6), (.5, 19)), -100, 'side', 28, (30, 16.8), 8, ((21, 18.6), (22, 18)), (None, None), ((23, 0), (36, 0)), (166, 122, 98), 'level'),
+ (6, (9, 0), (9, 18), 10, ((3, 0), (14, 0)), (None, None), None, -72, 'turned', 36, (36, 19.4), -1, None, (None, None), ((30.6, 0), (41, 0)), (120, 100, 92), 'level'))
+def pulling(n):
+    """Her pose, and how far she is from the corner. She faces him, so ahead is towards him."""
+    o, hip, lean, hands, knees, ankles, hair, look = PULL[n][9:]; d = lambda q: (o-q[0], q[1]); legs = []
+    for i, (k, a) in enumerate(zip(knees, ankles)):
+        a = d((a[0], a[1]+(1.7 if a[1] == 0 else 0))); q = (ik(P(d(hip)[0]+(i*2-1)*.3, -hip[1]), P(a[0], -a[1]), 10.1, 10.1, -1)[0]*(1, -1)) if k is None else d(k); legs.append((tuple(q), a))
+    return pose(hip=hip[1], hx=o-hip[0], lean=lean, spin=.3, climb=legs, whip=hair, look=look, toes=(120 if n < 3 else 0, 120 if n < 4 else 0), hem=.6, flare=1, length=.3, fold=.1*n, nod=.3 if lean > 60 else .5, wave=.15*n, **(dict(grip=[(d(q)[0], q[1]) for q in hands]) if hands else dict(arms=((-26, 40), (14, 30))))), o
+ANIMS.append(('lift', 0, [pulling(n)[0] for n in range(len(PULL))]))
+
 # how far she turns to the camera. The run stays side on
-TURN = {'idle': .95, 'run': .12, 'skid': .6, 'leap': .7, 'apex': .8, 'drop': .85, 'land': .7, 'crouch': .7, 'crawl': .2, 'slide': .5, 'rise': .45, 'bow': .9, 'air': .85, 'lower': .4, 'sickle': .85, 'parry': .9, 'hang': .2, 'haul': .2, 'brace': .35}
+TURN = {'idle': .95, 'run': .12, 'skid': .6, 'leap': .7, 'apex': .8, 'drop': .85, 'land': .7, 'crouch': .7, 'crawl': .2, 'slide': .5, 'rise': .45, 'bow': .9, 'air': .85, 'lower': .4, 'sickle': .85, 'parry': .9, 'hang': .2, 'haul': .2, 'brace': .35, 'lift': .3}
 for name, loop, poses in ANIMS:
     for k, p in enumerate(poses):
         p['turn'] = TURN[name.split()[0]] if p['spin'] is None else p['spin']
