@@ -3,9 +3,14 @@
 Colour 2 is the beast's own: the copper gives it a different value on each line of the figure (GLOW)."""
 import math, os
 import numpy as np
-INK, OWN, MID, LIT, DARK, WOOD, LEAF = range(1, 8)
+INK, OWN, MID, LIT, DARK, WOOD, LEAF = range(1, 8); SUN = 9                       # SUN: light on an edge that faces up. The sprite makes some of it gold, and the rest is tan
 S = 4; W, H, OX, OY = 136, 100, 68, 90
-YY, XX = np.mgrid[0:H*S, 0:W*S].astype(float); XX = (XX+.5)/S-OX; YY = (YY+.5)/S-OY
+K = 1.; YY, XX = None, None
+def size(k):
+    """Everything is drawn k times as big, measured from the ground under the figure. Claws, teeth and eyes stay single pixels."""
+    global K, XX, YY
+    K = k; YY, XX = np.mgrid[0:H*S, 0:W*S].astype(float); XX = ((XX+.5)/S-OX)/k; YY = ((YY+.5)/S-OY)/k
+size(1.)
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])/16+1/32
 L = np.array([.30, -.86, .42]); L /= np.linalg.norm(L)
 P = lambda *a: np.array(a, float)
@@ -35,32 +40,33 @@ def curve(pts, n=5):
 
 COAT = [INK, INK, DARK, DARK, MID, LIT]; FAR = [INK, INK, DARK, DARK]; HORN = [INK, WOOD, WOOD, OWN, OWN]; FARHORN = [INK, INK, WOOD]; BONE = [INK, DARK, MID, LIT, OWN, OWN]; GLOWING = [WOOD, OWN, OWN]
 class Pic:
-    def __init__(s):
-        s.tone = np.zeros((H*S, W*S)); s.mat = np.zeros((H*S, W*S), int); s.ramps = [None]; s.rim = np.zeros((H*S, W*S), bool); s.dots = []
+    def __init__(s, k=1.):
+        size(k); s.k = k; s.behind = []; s.tone = np.zeros((H*S, W*S)); s.mat = np.zeros((H*S, W*S), int); s.ramps = [None]; s.rim = np.zeros((H*S, W*S), bool); s.dots = []
     def shape(s, chains):
         h = np.full((H*S, W*S), -1.); u = np.zeros_like(h); v = np.zeros_like(h)
         for pts, rad in chains:
             pts = [np.array(p, float) for p in pts]; rad = np.interp(np.linspace(0, 1, len(pts)), np.linspace(0, 1, len(rad)), rad); at = 0
             for p, q, r0, r1 in zip(pts, pts[1:], rad, rad[1:]):
                 d = q-p; n = max(1e-6, np.hypot(*d)); R = max(r0, r1)+1; x0, x1 = sorted((p[0], q[0])); y0, y1 = sorted((p[1], q[1]))
-                i0, i1 = max(0, int((x0-R+OX)*S)), int((x1+R+OX)*S)+1; j0, j1 = max(0, int((y0-R+OY)*S)), int((y1+R+OY)*S)+1; X, Y = XX[j0:j1, i0:i1]-p[0], YY[j0:j1, i0:i1]-p[1]
+                i0, i1 = max(0, int(((x0-R)*K+OX)*S)), int(((x1+R)*K+OX)*S)+1; j0, j1 = max(0, int(((y0-R)*K+OY)*S)), int(((y1+R)*K+OY)*S)+1; X, Y = XX[j0:j1, i0:i1]-p[0], YY[j0:j1, i0:i1]-p[1]
                 t = np.clip((X*d[0]+Y*d[1])/(n*n), 0, 1); r = r0+(r1-r0)*t; ex, ey = X-d[0]*t, Y-d[1]*t; g = r*r-ex*ex-ey*ey; z = np.where(g > 0, np.sqrt(np.maximum(g, 0)), -1)
                 k = z > h[j0:j1, i0:i1]; h[j0:j1, i0:i1][k] = z[k]; u[j0:j1, i0:i1][k] = (at+t*n)[k]; v[j0:j1, i0:i1][k] = ((X*d[1]-Y*d[0])/n)[k]; at += n
         return h, u, v
     def poly(s, *polys):
         from PIL import Image, ImageDraw
         im = Image.new('L', (W*S, H*S)); g = ImageDraw.Draw(im)
-        for p in polys: g.polygon([((q[0]+OX)*S, (q[1]+OY)*S) for q in p], fill=255)
+        for p in polys: g.polygon([((q[0]*K+OX)*S, (q[1]*K+OY)*S) for q in p], fill=255)
         return np.asarray(im) > 0
     def lay(s, m, tone, ramp, shadow=.0, rim=False, reach=2.2):
         if shadow: s.tone -= shadow*np.clip(np.roll(blur(m.astype(float), reach), int(1.2*S), 0)*1.6, 0, 1)*(~m)
         if ramp not in s.ramps: s.ramps.append(ramp)
         s.tone[m] = np.broadcast_to(tone, m.shape)[m]; s.tone = np.maximum(s.tone, 0); s.mat[m] = s.ramps.index(ramp); s.rim[m] = rim
+        if s.behind: s.behind = [q for q in s.behind if not s.covers(m, q[0])]
     def body(s, chains, ramp=COAT, soft=1.2, bias=0, gain=1., fur=.0, grain=(3.2, .9), slant=.5, seed=0, shadow=.25, rim=True, clip=None):
         """Rounded forms, blended together. fur: how much the hair shows. grain: how long and how wide the locks are."""
         h, u, v = s.shape(chains); m = h >= 0
         if clip is not None: m &= clip
-        k = blur((h >= 0).astype(float), soft)+1e-6; z = blur(np.maximum(h, 0), soft)/k; gy, gx = np.gradient(z, 1/S); n = np.sqrt(gx*gx+gy*gy+1); lit = (-gx*L[0]-gy*L[1]+L[2])/n
+        k = blur((h >= 0).astype(float), soft)+1e-6; z = blur(np.maximum(h, 0), soft)/k; gy, gx = np.gradient(z, 1/S/K); n = np.sqrt(gx*gx+gy*gy+1); lit = (-gx*L[0]-gy*L[1]+L[2])/n
         t = .30+.62*lit+bias
         if fur: a = tex((u+v*slant)/grain[0], (v-u*slant*.3)/grain[1], seed); b = tex(u/7, v/4, seed+3); t = t+fur*(a-.5)*1.5+fur*(b-.5)*.8
         s.lay(m, .42+(t-.42)*gain, ramp, shadow, rim); return m
@@ -71,6 +77,8 @@ class Pic:
             b = r.uniform(-14, 22); q = p+pol(a, n*.5); e = q+pol(a+b, n*.5); c = curve([p, q, e], 3); h, u, v = s.shape([(c, [base*.8, base, base*.7, .2])]); m = h >= 0
             s.lay(m, tone+r.uniform(-vary, vary)+.30*(1-u/n)-.12-v*.09, ramp, shadow, rim, 1.4)
     def dot(s, p, c): s.dots.append((p, c))
+    def covers(s, m, p): i, j = int(math.floor(p[0]*s.k+OX))*S, int(math.floor(p[1]*s.k+OY))*S; return m[j:j+S, i:i+S].mean() > .4
+    # s.behind: dots that whatever is drawn after them hides, such as the claws of the far hand
     def done(s, rim=1., soft=.75, seed=0):
         f = lambda a: a.reshape(H, S, W, S).mean((1, 3)); on = s.mat > 0; cov = f(on.astype(float)); a = np.zeros((H, W), int); full = cov > .46; t = f(np.where(on, s.tone, 0))/np.maximum(cov, 1e-6)
         votes = np.stack([f((s.mat == k).astype(float)) for k in range(len(s.ramps))]); votes[0] = 0; m = votes.argmax(0); edge = f(s.rim.astype(float)) > .4
@@ -80,9 +88,14 @@ class Pic:
         up = np.zeros_like(full); up[1:] = full[:-1]; top = full & ~up & edge
         y, x = np.mgrid[0:H, 0:W]; keep = tex(x/3.1, y/9, 7+seed) < rim; a[top & keep] = getattr(s, 'edge', OWN)                      # the light along its upper edges
         q = np.pad(full, 1); side = full & ~(q[2:, 1:-1] & q[1:-1, 2:] & q[1:-1, :-2]) & np.isin(a, (MID, LIT, DARK)) & ~np.isin(m, [k for k, z in enumerate(s.ramps) if z and OWN in z]); a[side] = INK      # dark at the sides and below, to part it from the rocks
-        for p, c in s.dots:
-            i, j = int(math.floor(p[0]+OX)), int(math.floor(p[1]+OY)); a[j, i] = c
-        # stray single pixels of light join what is beside them
+        for p, c in s.behind+s.dots:
+            i, j = int(math.floor(p[0]*K+OX)), int(math.floor(p[1]*K+OY)); a[j, i] = c
+        if getattr(s, 'edge', OWN) == SUN:                                                              # the sun: on whatever faces up, and two pixels deep where that is nearly level. Not on the far limbs, nor the bone, which is bright enough
+            g = blur(np.kron(np.pad(full, 0).astype(float), np.ones((S, S))), 1.6)[S//2::S, S//2::S]; gy, gx = np.gradient(g); up = gy/(np.hypot(gx, gy)+1e-6); a[a == SUN] = MID
+            dull = [k for k, z in enumerate(s.ramps) if not z or OWN in z or (len(z) < 5 and LEAF not in z)]; lit = full & ~np.isin(m, dull) & (g > .3)
+            q = np.pad(full, 1); open_ = ~q[:-2, 1:-1] | ~q[1:-1, :-2] | ~q[1:-1, 2:]; one = lit & open_ & (up > .34); two = np.zeros_like(one); two[1:] = (one & (up > .7))[:-1]; a[two & lit] = MID; a[one] = SUN
+            for p, c in s.dots:                                                                          # claws, eyes and teeth stay on top
+                i, j = int(math.floor(p[0]*K+OX)), int(math.floor(p[1]*K+OY)); a[j, i] = c
         return a
 
 def gait(ph, stride, lift, duty=.62):
@@ -109,7 +122,7 @@ def foreleg(s, sh, foot, D, ramp, k, far, ang=0, grab=False, bend=1):
 
 def place(o, ang, k): c, n = math.cos(math.radians(ang)), math.sin(math.radians(ang)); return lambda x, y: o+P(x*c-y*n, x*n+y*c)*k
 def horn(s, at, shape, rad, ramp, ridges=2.6, own=0., shadow=.3):
-    c = curve([at(*p) for p in shape], 6); h, u, v = s.shape([(c, rad)]); m = h >= 0; z = np.maximum(h, 0); gy, gx = np.gradient(z, 1/S); n = np.sqrt(gx*gx+gy*gy+1); t = .32+.55*(-gx*L[0]-gy*L[1]+L[2])/n+own
+    c = curve([at(*p) for p in shape], 6); h, u, v = s.shape([(c, rad)]); m = h >= 0; z = np.maximum(h, 0); gy, gx = np.gradient(z, 1/S/K); n = np.sqrt(gx*gx+gy*gy+1); t = .32+.55*(-gx*L[0]-gy*L[1]+L[2])/n+own
     if ridges: t = t-.30*(np.cos((u+v*.35)*2*math.pi/ridges) > .35)
     s.lay(m, t, ramp, shadow, False)
 

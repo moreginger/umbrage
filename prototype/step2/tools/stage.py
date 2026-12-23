@@ -32,11 +32,12 @@ def pack(n):
         open(raw, 'wb').write(parts[n]); subprocess.run([PACKER, 'z', raw, z+'.new'], check=True, stdout=subprocess.DEVNULL); os.rename(z+'.new', z)
     return open(z, 'rb').read()
 with ThreadPoolExecutor() as pool: packed = dict(zip(parts, pool.map(pack, parts)))
-blob = b''; h = '// made by tools/stage.py: where each part is in the packed file\n'
+blob = b''; h = '// made by tools/stage.py: where each part is in the packed file. It is loaded in two goes, and the second starts at a new sector\n'; second = 0
 for n in parts:
+    if n == 'tiles': h += f'#define PACKED_1 {len(blob)}\n'; second = len(blob)+511 & ~511; h += f'#define SECOND_SECTOR {second//512}\n'; whole = blob.ljust(second, b'\0'); blob = b''
     h += f'#define AT_{n.upper()} {len(blob)}\n'; blob += packed[n]+b'\0'*(len(packed[n]) & 1); print(f'{n:8} {len(parts[n]):7} {len(packed[n]):6}')
 arr = lambda n, v: f'static const UBYTE {n}[] = {{{",".join(map(str, v))}}};\n'
 hero = [f[2] for f in frames('hero')]
-h += f'#define PACKED {len(blob)}\n#define FRAMES {len(hero)}\n#define TALLEST {max(hero)}\n'+arr('heights', hero)+arr('pairs', [f[1] for f in frames('hero')])+'#define PAIRS(f) pairs[f]\n'
+h += f'#define PACKED_2 {len(blob)}\n'; blob = whole+blob; h += f'#define FRAMES {len(hero)}\n#define TALLEST {max(hero)}\n'+arr('heights', hero)+arr('pairs', [f[1] for f in frames('hero')])+'#define PAIRS(f) pairs[f]\n'
 for n in ('beast', 'brother'): h += arr(n+'_size', [v for f in frames(n) for v in f[1:3]])
 open(f'{B}/stage.h', 'w').write(h); open(f'{B}/stage.bin', 'wb').write(blob); print('stage file', len(blob), 'bytes, from', sum(map(len, parts.values())))

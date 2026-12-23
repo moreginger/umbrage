@@ -1,12 +1,12 @@
 # Prototype step 2
 
-The heroine's movement and weapons, with her [new art](../../docs/7-prototype.md#the-heroines-art). It answers whether she is enjoyable to control. The beast wanders near and far as a target, but doesn't attack. Measurements are in [Technical](../../docs/8-technical.md#prototype-step-2).
+The heroine's movement and weapons, with her [new art](../../docs/7-prototype.md#the-heroines-art). It answers whether she is enjoyable to control. The beast hunts her for part of the time and keeps its distance for the rest. Measurements are in [Technical](../../docs/8-technical.md#prototype-step-2).
 
 ## Run it
 
 Start `umbrage-step2.adf` on an NTSC Amiga 500 with 512 KB of chip RAM, the 512 KB expansion and Kickstart 1.3, real or emulated. Or press F5 in VS Code and pick "Prototype step 2" ([setup](../step1/README.md#run-it)). It takes over the machine, so reset to leave.
 
-It loads its art and music from the disk first, which takes about 9 seconds. From VS Code, F5 puts `build/debug.adf` in the drive for this, so run `make` first.
+It loads its art and music from the disk first, which takes about 10 seconds. From VS Code, F5 puts `build/debug.adf` in the drive for this, so run `make` first.
 
 Use a joystick in port 2, or the arrow keys and the space bar.
 
@@ -18,7 +18,7 @@ Use a joystick in port 2, or the arrow keys and the space bar.
 | In the air, towards an edge | Catch it. Hold towards it, or up, to haul herself up. Let go to stop there. Down or away lowers her again, then she drops |
 | Down while running | Slide |
 | Tap fire | Swipe with the sickle. Left or right turns her first. In the air, chop downwards |
-| Press fire just before a blow lands | Parry. The beast doesn't attack yet, so tap fire and then F4 at once |
+| Press fire just before a blow lands | Parry, against the beast's claws, its leap, or F4 |
 | Hold fire | Draw the bow. The stick aims. On the ground she stops, in the air the jump carries on |
 | Let go of fire after a hold | Shoot |
 | Stick just after letting go of fire | Turns the arrow towards the stick. She keeps it on the string for a moment, to give time to move the stick. Holding the stick where she was aiming leaves the arrow alone |
@@ -28,7 +28,7 @@ Use a joystick in port 2, or the arrow keys and the space bar.
 | F1 | A demo that plays every move by itself, or you |
 | F2 | Timing bars, as in step 1 |
 | F3 | The beast and her brother, there or not. |
-| F4 | Hits her, from the side the beast is on. The beast doesn't attack yet. She flickers once as she recovers, and can't be hit again for a second |
+| F4 | Hits her, from the side the beast is on. For testing. She flickers once as she recovers, and can't be hit again for a second |
 | F5 | Asks the music for its next part. It changes at the end of the four bars being played |
 | F6 | Music on or off |
 | Esc | Results page |
@@ -37,10 +37,11 @@ Use a joystick in port 2, or the arrow keys and the space bar.
 The forest is 12 [sections](../../art/forest/sections-x2.png) that follow each other in a changing order for as long as you run: branches, gentle slopes, fallen and hollow logs, rocks, a rock tunnel, walls and brambles. The order follows the music, so F5 changes the scenery to come as well. The demo goes through all of them in turn. The beast and her brother walk over the slopes, and pass in front of everything else.
 
 - **Brambles block her** until two swipes of the sickle cut them down. Landing on them hurts.
+- **The beast** walks at half her speed, climbs what is in its way, and leaps to catch up when there is open ground ahead. It holds its claws up for a moment before it strikes. It goes straight through brambles. In the demo its blows don't land.
 - **Small allowances:** a jump counts up to 4 updates after leaving a ledge, or 4 before landing. The aim holds for 4 updates after the stick is let go, so letting go of the stick and fire together still shoots where she was aiming.
 - **A full charge glints,** and takes two thirds of a second. Letting go sooner still shoots, but slower and not as far. A tap is anything shorter than a sixth of a second (`TAP`).
 - **The music moves through its three parts by itself** for now, as there is no fight to follow yet: about 22 seconds of opening, then 36 of middle and 36 of closing. [How it works](../../docs/8-technical.md#the-music-player).
-- **To change the feel,** edit the settings at the top of `src/control.h` and run `make`.
+- **To change the feel,** edit the settings at the top of `src/control.h`, or `src/beast.h` for the beast, and run `make`.
 
 ## Build it
 
@@ -49,6 +50,7 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 | File | Contents |
 |---|---|
 | `src/control.h` | How she moves and fights, and the demo |
+| `src/beast.h` | How the beast moves and fights |
 | `src/main.c` | The engine, cut down from step 1 to its recommended version, with small changes to the drawing order |
 | `src/sections.h` | Puts the sections of the stage in order, and the grass on them |
 | `src/breeze.h` | Moves the leaves and grass, and redraws brambles when they are cut |

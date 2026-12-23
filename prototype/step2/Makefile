@@ -23,7 +23,7 @@ $(B)/a.exe: $(B)/a.elf
 	$(TOOLS)/elf2hunk $< $@
 $(B)/a.elf: $(OBJ)
 	$(CC) $(FLAGS) -Wl,--emit-relocs,--gc-sections,-Ttext=0,-Map=$(B)/a.map $^ -o $@
-$(B)/main.o: src/main.c src/control.h src/music.h src/sections.h src/breeze.h src/fog.h src/load.h $(LOADER)/src/disk.h $(LOADER)/src/art.h $(B)/assets.h $(B)/forest.h $(B)/stage.h
+$(B)/main.o: src/main.c src/control.h src/beast.h src/music.h src/sections.h src/breeze.h src/fog.h src/load.h $(LOADER)/src/disk.h $(LOADER)/src/art.h $(B)/assets.h $(B)/forest.h $(B)/stage.h
 	$(CC) $(FLAGS) -c $< -o $@
 $(B)/fast.o: src/fast.s
 	$(CC) $(FLAGS) -c $< -o $@

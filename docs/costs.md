@@ -5,31 +5,31 @@ Where the time, memory, disk space, sprites and colours go in [prototype step 2]
 | What | Used | Limit | Left |
 |---|---|---|---|
 | Time, average | 90% of an update | 100% | 10%, which the leaves partly fill |
-| Time, worst update | 110 to 113% | Must still be shown on time | Nothing was late |
-| Chip RAM | 321 KB, or 455 KB with room set aside for the full game | 512 KB | 57 KB |
-| Expansion | 310 KB | 512 KB | 202 KB |
-| Art and music on disk, one stage | 183 KB packed | 191 KB, to load the way it does now | **8 KB** |
+| Time, worst update | 111 to 113% | Must still be shown on time | **None.** 3 of 2,989 updates were late |
+| Chip RAM | 342 KB, or 454 KB with room set aside for the full game | 512 KB | 57 KB |
+| Expansion | 333 KB | 512 KB | 179 KB |
+| Art and music on disk, one stage | 194 KB packed, loaded in two parts | What fits on the disk with the other stages | |
 | Sprites | All 8 | 8 | None on the same lines |
 | Front layer's colours | 7 | 7 | 3 of them are the stage's own |
 
-**The tightest are the stage's space on disk, and the worst updates.**
+**The tightest are the worst updates.** A late one shows the picture before it for 1/30 of a second longer.
 
 ## Time
 
-One update is 1/30 of a second. The demo, once through (1,792 updates, none late):
+One update is 1/30 of a second. The demo, once through (1,792 updates, 1 late):
 
 | Job | Average | Worst |
 |---|---|---|
-| AI stand-in: a guess at what the beast's thinking will need | 22.5% | 26.7% |
-| Copper list: scrolling, colours, sky, fog, and the sprites of the beast and brother | 13.0% | 20.9% |
-| Erasing the beast, brother and small things | 12.4% | 21.0% |
-| Heroine: reading the stick, moving her (5.7%), copying her pose (1.9%, at worst 6.7%) and placing her | 9.7% | 16.3% |
-| New scenery, and moving leaves in the time left | 9.5% | 20.9% |
-| Drawing the beast, brother and small things | 9.2% | 15.7% |
-| Beast's pose | 6.0% | 10.1% |
-| Brother's pose | 4.9% | 8.2% |
-| Logic and controls | 3.0% | 5.8% |
-| **Total** | **90.3%** | **109.9%** |
+| AI stand-in: a guess at what the beast's thinking will need | 22.2% | 25.7% |
+| Copper list: scrolling, colours, sky, fog, and the sprites of the beast and brother | 12.8% | 22.8% |
+| Erasing the beast, brother and small things | 12.6% | 20.7% |
+| Heroine: reading the stick, moving her (5.7%), copying her pose (1.9%, at worst 6.7%) and placing her | 9.5% | 15.9% |
+| New scenery, and moving leaves in the time left | 10.1% | 33.4% |
+| Drawing the beast, brother and small things | 8.6% | 16.3% |
+| Beast's pose | 5.6% | 9.3% |
+| Brother's pose | 4.8% | 8.3% |
+| Logic and controls, with the beast's walking, climbing and attacks | 3.2% | 8.1% |
+| **Total** | **89.5%** | **111.0%** |
 
 The worst of each job comes in different updates, so they don't add up to the total.
 
@@ -56,22 +56,22 @@ What switching one thing off saves:
 | Copper lists | 22 |
 | Poses in use, and the scenery behind the figures | 21 |
 | Grass | 20 |
-| Beast | 15 |
+| Beast, 33 pictures | 37 |
 | Arrow, stones and other small things | 6 |
 | Fog | 5 |
 | Colour tables, beast's and brother's sprites, start of memory | 4 |
-| **Total** | **321** |
-| Set aside: more poses for the beast (to 65 KB), sound (to 160 KB), and 10 KB for loading | 135 |
+| **Total** | **342** |
+| Set aside: more poses for the beast (to 65 KB), sound (to 160 KB), and 10 KB for loading | 112 |
 
 ## Expansion
 
 | Contents | KB |
 |---|---|
 | Heroine, facing both ways. 77 of her 118 frames are stored 32 pixels wide, the rest 48 | 179 |
-| Program, with its tables | 95 |
+| Program, with its tables. The beast's sprite takes 22 | 118 |
 | Working data | 17 |
 | Brother, music score and map | 19 |
-| **Total** | **310** |
+| **Total** | **333** |
 
 ## Disk, for one stage
 
@@ -81,11 +81,11 @@ What switching one thing off saves:
 | Heroine, facing both ways | 65 |
 | Scenery tiles | 30 |
 | Back layer | 9 |
-| Beast and brother | 7 |
+| Beast and brother | 18 |
 | Music score and map | 5 |
-| **Total** | **183** |
+| **Total** | **194** |
 
-The program takes another 95 KB, of the 120 KB set aside for it. A disk holds 880 KB.
+The program takes another 118 KB, of the 142 KB set aside for it. A disk holds 880 KB.
 
 ## Sprites
 

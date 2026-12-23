@@ -540,7 +540,7 @@ static void accents(struct CopList *l) {
     UWORD ib = acc_b.frame * 2 + (acc_b.left != 0), ir = acc_r.frame * 2 + (acc_r.left != 0); const struct Accent *ab = &beast_accent[ib], *ar = &brother_accent[ir];
     WORD yb = acc_b.y + ab->dy, eb = yb + ab->n, yr = acc_r.y + ar->dy, er = yr + ar->n, yf = fl_y;
     WORD xb = acc_b.x + 128 + ab->odd, xr = acc_r.x + 128 + ar->odd, on_b = xb > 60 && xb < 500, on_r = xr > 60 && xr < 500; if (!cfg.company) on_b = on_r = 0;
-    if (eb > FOG_LINES) eb = FOG_LINES; if (er > FOG_LINES) er = FOG_LINES;
+    if (eb > FOG_LINES - 1) eb = FOG_LINES - 1; if (er > FOG_LINES - 1) er = FOG_LINES - 1;   // the line after each one's last has to be there too, to turn its sprite off
     static const struct Accent still = { .move = { { 0, 0 }, { 999, 0 } } }; UWORD lit = on_r && fl_f < FLAME_FRAMES; WORD ef = yf + 16; if (ef > yr) ef = yr;
     WORD top = on_b ? yb : 240; if (on_r && (lit ? yf : yr) < top) top = lit ? yf : yr; if (top < B_AT + 2) top = B_AT + 2;
     WORD sw = top > FOG_LINES - 2 ? 240 : top - 1; l->sw = sw;
@@ -684,7 +684,7 @@ static void setup(void) {
     for (UWORD i = 0; i < 7; i++) hw.color[i + 1] = pal_front[i];
     for (UWORD i = 0; i < 15; i++) hw.color[i + 17] = pal_hero[i];
     memset(&her, 0, sizeof her); memset(shots, 0, sizeof shots); memset(&foe, 0, sizeof foe); memset(&bro, 0, sizeof bro); flash = 0; look = 36;
-    her.x = PX(1) * (START * 256L + 80); foe.x = her.x + PX(1) * 130L; bro.x = her.x - PX(1) * 50L; order_n = 0; memset(thorn, 0, sizeof thorn); mend = 0; order_seed = cfg.demo ? cfg.demo : fields ^ beam(); boxes_at = -1; boxes_near(her.x >> 4); foe.here = cfg.company; foe.left = 1;
+    her.x = PX(1) * (START * 256L + 80); foe.x = her.x + PX(1) * 130L; bro.x = her.x - PX(1) * 50L; order_n = 0; memset(thorn, 0, sizeof thorn); mend = 0; order_seed = cfg.demo ? cfg.demo : fields ^ beam(); boxes_at = -1; boxes_near(her.x >> 4); foe.here = cfg.company; mind_starts(foe.x); foe.left = mind.left = 1;
 }
 
 // ---- results page ---------------------------------------------------------------------------------------

@@ -31,7 +31,7 @@ table('front_table', [v for r, c in lines for v in ((0x1fe, 0) if r in W.FIXED e
 # The beast and brother: what the blitter draws, and what each one's sprite draws over it, for either way they face. A line of the sprite is three words: high, the register for low, low
 sys.path[:0] = [os.path.join(ROOT, 'art/beast'), os.path.dirname(os.path.abspath(__file__))]
 import accents as M, spirit as S, brother as RB
-hdr.append('struct Accent { WORD dy; UWORD n, odd, at; struct { WORD line, x; } move[8]; };   // where it starts, from the feet, how many lines, whether at an odd place, its words, and where it moves to')
+hdr.append('struct Accent { WORD dy; UWORD n, odd, at; struct { WORD line, x; } move[12]; };   // where it starts, from the feet, how many lines, whether at an odd place, its words, and where it moves to')
 ACCENT_LINES = 70; hdr.append(f'enum {{ ACCENT_LINES={ACCENT_LINES} }};')
 def figure2(name, arts):
     recs = []; blob = b''; spr = []; low = 0x17c if name == 'beast' else 0x174
@@ -48,7 +48,8 @@ def figure2(name, arts):
                 p = o & 1; out += [int(sum(0x8000 >> i for i in range(16) if bits[i] & 2)), low, int(sum(0x8000 >> i for i in range(16) if bits[i] & 1))]
                 if y == r0: mv = []
                 if y == r0 or (o-p)//2 != mv[-1][1]: mv.append((y-r0, (o-p)//2))
-            assert len(mv) <= 7 and r1-r0 <= ACCENT_LINES; spr.append((r0-S.OY, r1-r0, o & 1, out, mv))
+            if r1-r0 > ACCENT_LINES or len(mv) > 11: print('accent', len(recs)-1, r1-r0, len(mv))
+            assert len(mv) <= 11 and r1-r0 <= ACCENT_LINES; spr.append((r0-S.OY, r1-r0, o & 1, out, mv))
     write(name, blob)
     hdr.append(f'static const struct Frame {name}_frames[] = {{{",".join("{%d,%d,%d,%d,%d}" % r for r in recs)}}};')
     hdr.append(f'enum {{ {name.upper()}_FRAMES={len(recs)}, {name.upper()}_BYTES={len(blob)}, {name.upper()}_MAXW={max(r[1] for r in recs)}, {name.upper()}_MAXH={max(r[2] for r in recs)} }};')
@@ -56,7 +57,13 @@ def figure2(name, arts):
     for dy, n, p, out, mv in spr: rec.append((dy, n, p, at, '{'+','.join('{%d,%d}' % q for q in mv+[(999, 0)])+'}')); words += [v & 0xffff for v in out]; at += len(out)
     table(name+'_accents', words); hdr.append(f'static const struct Accent {name}_accent[] = {{{",".join("{%d,%d,%d,%d,%s}" % r for r in rec)}}};'); print(name, 'accents', at*2, 'bytes', max(r[1] for r in recs), 'words wide')
 FI = S.FINAL
-figure2('beast', [S.stand(FI, i/8) for i in range(8)]+[S.stand(FI, 0), S.claw(FI, 2), S.act(FI, S.HURT, 1)])
+# its pictures: the walk, standing, the strike, being hit, the climb and the leap. Times are in pictures, which last two updates each
+CL = list(S.CLIMB); half = lambda poses: [int(v) for v in np.cumsum([max(1, round(n/2)) for n, _ in poses])]
+figure2('beast', [S.walk(FI, i) for i in range(S.STEPS)]+[S.stand(FI)]+[S.claw(FI, i) for i in range(len(S.CLAW))]+[S.act(FI, S.HURT, i) for i in range(len(S.HURT))]+[S.climb(FI, k) for k in CL]+[S.leap(FI, i) for i in range(len(S.LEAP))])
+at = {'WALK': 0, 'STAND': S.STEPS}; at['CLAW'] = S.STEPS+1; at['HURT'] = at['CLAW']+len(S.CLAW); c0 = at['HURT']+len(S.HURT); at.update({k.upper(): c0+i for i, k in enumerate(CL)}); at['LEAP'] = c0+len(CL)
+hdr.append(f'enum {{ BEAST_STEPS={S.STEPS}, '+', '.join(f'BF_{k}={v}' for k, v in at.items())+' };'); table('beast_stride', [round(16*S.CYCLE*p/sum(S.PACE)) for p in S.PACE]); table('claw_ends', half(S.CLAW)); table('hurt_ends', half(S.HURT))
+UPS = ['high', 'heave', 'low', 'knee', 'push', 'rise']; NEXT = {'high': 1, 'heave': 3, 'low': 3, 'knee': 4, 'push': 5, 'rise': 6}      # the order of a climb: from high up, from lower down, or only a step
+hdr.append('enum { CLIMB_HIGH=0, CLIMB_LOW=2, CLIMB_STEP=3, CLIMB_END=6 }; static const UBYTE beast_climb[][4] = {'+','.join('{%d,%d,%d,%d}' % (at[k.upper()], round(S.UNDER[k]*FI['size']), max(1, round(S.CLIMB[k][0]/2)), NEXT[k]) for k in UPS)+'};   // the picture, how far the corner is above the bottom of it, how long, and what comes next')
 bro = [RB.run(i) for i in range(8)]+[RB.lad(**RB.POSES[k]) for k in ('idle', 'idle', 'ward')]
 figure2('brother', [f for f, _ in bro])
 hdr.append(f'static const BYTE torch_tip[][2] = {{{",".join("{%d,%d}" % (round(t[0]), round(t[1])) for _, t in bro)}}};')

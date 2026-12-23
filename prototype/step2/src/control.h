@@ -99,7 +99,7 @@ static void shoot(void) {
     s->x = (her.x >> 4) + (her.left ? -x : x); s->y = (her.h >> 4) - hero_point[f][1]; shot_fx[i] = shot_fy[i] = 0;
     s->vx = (WORD)(way[her.aim][0] * speed) >> 4; if (her.left) s->vx = -s->vx; s->vy = (WORD)(way[her.aim][1] * speed) >> 4; s->life = 150; s->bend = BEND; s->stuck = 0;
 }
-static void strike_beast(void) { foe.hurt = 10; }
+static void strike_beast(void) { foe.hurt = 1; }
 static void fly(UWORD stick) {                                            // the arrows, and the bend the stick gives them just after the shot
     for (UWORD i = 0; i < 2; i++) {
         struct Shot *s = &shots[i]; if (!s->life) continue; s->life--; if (s->stuck) continue;
@@ -276,14 +276,11 @@ static UWORD demo_stick(UWORD t) {
     UWORD n = t % DEMO; for (UWORD i = 0; i < sizeof demo / 2; i++) { if (n < demo[i][0]) return demo[i][1]; n -= demo[i][0]; } return 0;
 }
 
-// The beast wanders near and far, so both weapons get used. It doesn't attack: that is for a later step. Her brother keeps close to her.
+#include "beast.h"
+// The beast hunts her for a while, then only watches for a while, so both weapons get used. Her brother keeps close to her.
 static void others(UWORD t) {
-    WORD me = her.x >> 4, d = (WORD)(foe.x >> 4) - me, side = d < 0 ? -1 : 1, want = (cfg.demo ? t % DEMO < DEMO_NEAR : t % 420 < 240) ? 130 : 46, off = d * side - want; WORD v = off > 6 ? -side * 3 : off < -40 ? side * 5 : off < -6 ? side * 3 : 0;
-    if (cfg.demo == 1 && t && t % DEMO == 0) { d = 260; side = 1; foe.x = (LONG)(me + d) << 4; }   // so that every round of the demo is alike
-    if (d > 400 || d < -400) { foe.x = (LONG)(me + side * 200) << 4; }
-    foe.left = d > 0; foe.frame = 8;
-    if (foe.hurt) { foe.hurt--; foe.frame = 10; v = foe.hurt > 5 ? side * 3 : 0; } else if (v) { foe.walk++; foe.frame = foe.walk >> 1 & 7; }
-    foe.x += (LONG)v << 4; if (foe.x < PX(1) * 40L) foe.x = PX(1) * 40L; foe.h = ground_at(foe.x >> 4);   // the two of them pass in front of everything, and over the slopes
+    beast_moves(t, cfg.demo ? t % DEMO >= DEMO_NEAR : t % 420 >= 180);
+    WORD me = her.x >> 4, d = (WORD)(foe.x >> 4) - me, side = d < 0 ? -1 : 1;
     WORD to = me - (foe.here ? side : her.left ? -1 : 1) * 46 - (WORD)(bro.x >> 4), go = to > 8 ? (to > 40 ? 4 : 2) : to < -8 ? (to < -40 ? -4 : -2) : 0;
     if (to > 300 || to < -300) { bro.x += (LONG)to << 4; }
     if (go) { bro.walk++; bro.frame = bro.walk >> 1 & 7; bro.left = go < 0; } else { bro.frame = foe.here && d * side < 90 ? 10 : 8; bro.left = foe.here ? side < 0 : her.left; }
