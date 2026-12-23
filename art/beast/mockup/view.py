@@ -40,7 +40,7 @@ def grid(ims,n,gap=8):
 
 # honest colours: between lines 140 and 229 the even lines belong to the beast, so the scenery only changes colour on the odd ones
 def shared():
-    w=F.wanted(); now=np.array([F.hx(F.CANOPY[r]) if r else F.hx('000') for r in range(8)]); seen=[]
+    w=F.wanted(); now=np.array([F.hx(F.FIXED.get(r) or F.STOPS[r][0][1]) if r else F.hx('000') for r in range(8)]); seen=[]
     for y in range(256):
         if not (140<=y<230 and y%2==0):
             goal=np.floor(w[y]+(.75 if y%4>1 else .25)); err=((goal-now)**2*[3,4,2]).sum(1); err[2]=0; r=int(err[1:].argmax())+1; now[r]=goal[r].clip(0,15)

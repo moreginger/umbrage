@@ -8,7 +8,7 @@ Where the time, memory, disk space, sprites and colours go in [prototype step 2]
 | Time, worst update | 110 to 113% | Must still be shown on time | Nothing was late |
 | Chip RAM | 321 KB, or 455 KB with room set aside for the full game | 512 KB | 57 KB |
 | Expansion | 363 KB | 512 KB | 149 KB |
-| Art and music on disk, one stage | 185 KB packed | 191 KB, to load the way it does now | **6 KB** |
+| Art and music on disk, one stage | 184 KB packed | 191 KB, to load the way it does now | **7 KB** |
 | Sprites | All 8 | 8 | None on the same lines |
 | Front layer's colours | 7 | 7 | 3 of them are the stage's own |
 
@@ -50,7 +50,7 @@ What switching one thing off saves:
 | Contents | KB |
 |---|---|
 | Music samples | 86 |
-| Scenery tiles (670) | 63 |
+| Scenery tiles (678, of 682 at most) | 64 |
 | Back layer | 45 |
 | Front layer | 35 |
 | Copper lists | 22 |
@@ -79,11 +79,11 @@ What switching one thing off saves:
 |---|---|
 | Music samples | 68 |
 | Heroine, facing both ways | 66 |
-| Scenery tiles | 31 |
+| Scenery tiles | 30 |
 | Back layer | 9 |
 | Beast and brother | 7 |
 | Music score and map | 5 |
-| **Total** | **185** |
+| **Total** | **184** |
 
 The program takes another 95 KB, of the 120 KB set aside for it. A disk holds 880 KB.
 

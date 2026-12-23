@@ -174,16 +174,17 @@ The heroine never reaches the layer of earth under the grass, so her six sprites
 
 ### The forest's colours
 
-The front layer still has 7 colours on any one line, but each line can change one of them. **Near-black `101`, tan `b85`, purple `325` and brown `642` now stay the same all the way down, and in every stage,** for the beast and brother. The table is from before that, and the forest has yet to be redrawn for it. [`forest.py`](../art/forest/forest.py) sets what each should be on the way down, and works out the order of the changes.
+The front layer still has 7 colours on any one line, but each line can change one of them. **Near-black `101`, tan `b85`, purple `325` and brown `642` stay the same all the way down, and in every stage,** for the beast and brother. The scenery is drawn with them too. The other three are the stage's own. [`forest.py`](../art/forest/forest.py) sets what each should be on the way down, and works out the order of the changes.
 
-| Lines of the layer | Colours |
-|---|---|
-| 0 to 50: treetops | Five greens and teals, and near-black |
-| 50 to 104: lower leaves and upper limbs | Three greens, with brown and a purple for the wood |
-| 104 to 164: trunks, branches, her jumps | The two lighter purples turn warm, like sunset light, and back again |
-| 164 to 228: the ground fight | The same 7 as before, with a lighter green: `101 fa2 547 87a 325 642 364` |
-| 230 to 256: earth | Its own browns |
+| Lines of the layer | Colour 2 | Colour 4 | Colour 7 |
+|---|---|---|---|
+| 0 to 104: treetops | Middle green | Bright leaves | Dark green |
+| 104 to 164: trunks, branches, her jumps | Warm light on the bark | Sun on the edges of the wood | Leaves |
+| 164 to 228: the ground fight | Candle | Stone | Grass, and the beast's claws |
+| 230 to 256: earth | Eyes in a burrow | Stones and roots | Dark green, under the grass |
 
+- **Wood is near-black, purple and brown, with tan only on its brightest edges,** so that the figures stand out against it.
+- **Stone has one colour of its own,** and shades into purple in scattered grains instead of a checked pattern.
 - **Tops of ledges are a brighter green,** on the few lines where they can be.
 - **Anything that climbs changes colour with height.** The slopes are low, so for now only the heroine climbs that far.
 

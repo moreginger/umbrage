@@ -9,30 +9,25 @@ OUT = os.path.dirname(os.path.abspath(__file__))
 HGT, GROUND, SEC = 256, 228, 256                                             # lines in the front layer, the line she stands on, and the width of a section
 
 # ---- the front layer's seven colours -----------------------------------------------------------------------
-INK, FIRE, MID, LIT, DARK, WOOD, LEAF = range(1, 8)                          # what each is called where the figures are. The leaves above and the earth below reuse them
-FIGHT = {INK: '101', FIRE: 'fa2', MID: '547', LIT: '87a', DARK: '325', WOOD: '642', LEAF: '364'}
-CANOPY = {INK: '012', FIRE: 'fa2', MID: '475', LIT: '9b5', DARK: '132', WOOD: '364', LEAF: '253'}
-TOP_RAMP = [INK, DARK, LEAF, WOOD, MID, LIT]                                 # the leaves, dark to light
-# (line, colour) stops for each colour that changes on the way down. In between, the colour slides from one to the next
+INK, FREE, TAN, LIT, DARK, WOOD, LEAF = range(1, 8)
+FIXED = {INK: '101', TAN: 'b85', DARK: '325', WOOD: '642'}                    # the same on every stage and every line, because the beast and her brother are drawn with them
+# The other three belong to the stage. (line, colour) stops for each on the way down. In between, the colour slides from one to the next
 STOPS = {
- INK: [(48, '012'), (54, '101')],
- DARK: [(103, '132'), (104, '213'), (112, '325'), (231, '325'), (232, '312'), (255, '101')],
- WOOD: [(49, '364'), (50, '642'), (231, '642'), (244, '421'), (255, '210')],
- MID: [(50, '475'), (51, '436'), (104, '647'), (128, '748'), (160, '547'), (232, '547'), (233, '532'), (255, '321')],
- LIT: [(98, '9b5'), (106, 'b76'), (134, 'e86'), (150, 'b79'), (164, '87a'), (233, '87a'), (234, '754'), (255, '532')],
- LEAF: [(56, '253'), (106, '253')]+[q for t in (116, 132, 148, 164, 180) for q in ((t-5, '364'), (t-4, '8b4'), (t-1, '5a3'), (t+1, '4a4'), (t+3, '374'), (t+6, '364'))]+[(188, '364'), (194, '6a4'), (208, '7b4'), (223, '8b4'), (227, '6a3'), (229, '4a4'), (232, '374'), (236, '253'), (246, '132')],
+ FREE: [(0, '475'), (106, '475'), (122, 'a64'), (158, '964'), (178, 'fa2')],  # the leaves' middle green, then light on the bark, then candles, and eyes in the earth
+ LIT: [(0, '9b5'), (98, '9b5'), (106, 'b76'), (134, 'e86'), (150, 'b79'), (164, '87a'), (180, '779'), (231, '779'), (233, '853'), (255, '532')],   # the brightest leaves, then the sun on the wood, then stone, then stones in the earth
+ LEAF: [(0, '253'), (106, '253')]+[q for t in (116, 132, 148, 164, 180) for q in ((t-5, '364'), (t-4, '8b4'), (t-1, '5a3'), (t+1, '4a4'), (t+3, '374'), (t+6, '364'))]+[(187, '374'), (192, '9d4'), (212, '9d4'), (224, '8b4'), (227, '6a3'), (229, '4a4'), (232, '374'), (236, '253'), (246, '132')],   # the beast's claws have this one too, so it is bright where they hang
 }
 def hx(c): return np.array([int(q, 16) for q in c], float)
 def wanted():
     """The colour each of the seven would have on every line, if they could all change at once."""
     w = np.zeros((HGT, 8, 3))
     for r in range(1, 8):
-        st = [(0, CANOPY[r])]+STOPS.get(r, []); ys = [s[0] for s in st]; cs = np.array([hx(s[1]) for s in st])
+        st = STOPS.get(r) or [(0, FIXED[r])]; ys = [s[0] for s in st]; cs = np.array([hx(s[1]) for s in st])
         for k in range(3): w[:, r, k] = np.interp(np.arange(HGT), ys, cs[:, k])
     return w
 def front_lines():
     """One change a line: whichever colour is furthest from where it should be. Gives (colour number, colour) for each line, and what is on screen."""
-    w = wanted(); now = np.array([hx(CANOPY[r]) if r else hx('000') for r in range(8)]); out, seen = [], []
+    w = wanted(); now = np.array([hx(FIXED.get(r) or STOPS[r][0][1]) if r else hx('000') for r in range(8)]); out, seen = [], []
     for y in range(HGT):
         goal = np.floor(w[y]+(.75 if y % 2 else .25)); err = ((goal-now)**2*[3, 4, 2]).sum(1); r = int(err[1:].argmax())+1
         now[r] = goal[r].clip(0, 15); out.append((r, ''.join('%x' % int(v) for v in now[r]))); seen.append(now.copy())
@@ -40,6 +35,13 @@ def front_lines():
 
 # ---- helpers -------------------------------------------------------------------------------------------------
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])/16+1/32
+def scatter(n=64, wide=.45):
+    """Thresholds between 0 and 1 that are spread evenly, but in no pattern. wide: below 1.1, pixels go in short dashes."""
+    a = np.random.RandomState(77).rand(n, n)
+    for _ in range(12):
+        b = sum(np.roll(a, (i, j), (0, 1))*math.exp(-(i*i*1.1+j*j*wide)/2.2) for i in range(-3, 4) for j in range(-4, 5)); a = a-.35*b/b.std(); a = a.argsort(axis=None).argsort().reshape(n, n)/(n*n)
+    return a
+SCATTER, GRIT = scatter(), scatter(64, 1.1)                                   # for fog, and for stone
 def noise(w, h, sx, sy, seed):
     """Smooth noise between 0 and 1 that repeats every w across and h down."""
     r = np.random.RandomState(seed); nx, ny = max(1, w//sx), max(1, h//sy); g = r.rand(ny, nx)
@@ -64,11 +66,11 @@ POSE, POSES = 0, 4
 def blown(): return (0, 1.8, 1.8, 0)[POSE]
 # ---- leaves overhead -------------------------------------------------------------------------------------------
 LEAVES = [((0, 0), (1, 0), (2, 1), (1, 1)), ((0, 1), (1, 0), (1, 1), (2, 0)), ((0, 0), (0, 1), (1, 1), (1, 2)), ((1, 0), (0, 1), (1, 1), (0, 2)), ((0, 0), (1, 0), (2, 0), (1, 1))]
-LOW_RAMP = [INK, DARK, DARK, LEAF, LEAF, LIT]                                # the same below line 47, where wood takes over two of the greens
+TONES = ((INK, INK), (DARK, INK), (LEAF, DARK), (LEAF, FREE), (FREE, FREE), (LIT, LIT))   # dark to light. Each is a pair, in a checked mix
 def leaf(a, x, y, t):
     for dx, dy in LEAVES[int(x*3+y*5) % 5]:
         X, Y = int(x+dx), int(y+dy)
-        if 0 <= Y < a.shape[0] and 0 <= X < a.shape[1]: a[Y, X] = (TOP_RAMP if Y < 47 else LOW_RAMP)[t] if Y < 104 else (INK if t < 2 else LEAF)
+        if 0 <= Y < a.shape[0] and 0 <= X < a.shape[1]: a[Y, X] = TONES[t][(X+Y) % 2] if Y < 104 else (INK if t < 2 else LEAF)
 def crown(clumps, seed):
     """Leaves. Each clump of (x, y, half width, half height) is a heap of small puffs of all sizes, laid roughly from the dark side to the light, so that no two parts match."""
     a = np.zeros((HGT, SEC), int); x0, x1 = min(c[0]-c[2] for c in clumps), max(c[0]+c[2] for c in clumps); y0, y1 = min(c[1]-c[3] for c in clumps), max(c[1]+c[3] for c in clumps)
@@ -89,20 +91,6 @@ def crown(clumps, seed):
     return a
 
 # ---- trees -------------------------------------------------------------------------------------------------------
-BARK = [INK, DARK, DARK, MID]
-def bark(w, seed, h=64, mid=0.0, thin=False):
-    """A length of trunk that repeats every 64 lines, w wide, with 4 clear pixels either side."""
-    W = w+8; a = np.zeros((h, W), int); L = 4+noise(8, h, 8, 16, seed)[:, 0]*3-1.5; R = W-4+noise(8, h, 8, 13, seed+1)[:, 0]*3-1.5
-    y, x = np.mgrid[0:h, 0:W]; u = np.clip((x-L[:, None])/(R-L)[:, None], 0, 1); around = np.arcsin(np.clip(u*2-1, -1, 1))/math.pi+.5   # the pattern closes up towards both sides, as on something round
-    q = (around*w*1.5+noise(W, h, W, 21, seed+2)*7+noise(W, h, 12, 9, seed+5)*3).astype(int) % 64; g = noise(64, h, 5, 32, seed+3); plate = g[y, q]; step = np.abs(plate-g[y, (q+1) % 64])
-    n = max(2, round(w/7)); wave = around*n+noise(64, h, 16, 16, seed+6)[y, q]*1.3+noise(64, h, 64, 32, seed+7)[y, q]*1.2; part = wave % 1; gap = noise(64, h, 6, 16, seed+8)[y, q]   # upright cracks that wander, and break off here and there
-    v = .34+.10*u+.20*(plate-.5)+mid; crack = (part < .16+.10*(plate > .6)) & (gap > .30); v[crack] = .02; edge = np.roll(crack, 1, 1) & ~crack & (gap > .52); v[edge] = .80
-    v[(u < .30) & (v > .1) & (BAYER[y % 4, x % 4] > u*3.0+.1)] = .04; v[(u > .72) & (v > .1) & (plate > .6) & ((x+y) % 2 == 0)] = .80
-    t = tones(v, BARK, .35); inside = (x >= np.round(L)[:, None]) & (x < np.round(R)[:, None]); a[inside] = t[inside]
-    for j in range(h):
-        r = int(round(R[j])); a[j, r-1] = LIT
-        if plate[j, r-2] > .36: a[j, r-2] = LIT if plate[j, r-3] > .55 else MID
-    return a
 GRAIN = [noise(64, 128, 5, 26, 301), noise(64, 128, 16, 32, 302), noise(64, 128, 9, 9, 303)]
 def curve(pts, step=.5):
     """A smooth line through (x, y, thickness) points."""
@@ -138,11 +126,10 @@ def grown(shape, parts):
     v += pick('tex')-.16*(1-w.max(0))
     for i, f in enumerate(F):
         if f['lift'] > 0: sh = np.roll(f['d'], (5, -3), (0, 1)) < 0; v[sh & (top != i)] -= .17          # its shadow on the trunk, below and to the left
-    v = np.where(pick('crack'), np.minimum(v, .10), v); Y, X = y, x; B = BAYER[Y % 4, X % 4]-.5; few = v+B*.38; t = v+B*.24      # more stippling up among the leaves, where there are fewer colours
-    ramp = lambda t, cuts, cols: np.array(cols)[np.digitize(t, cuts)]
-    # Two of the wood's colours are greens above line 104. Below it they come in a stipple at a time, over 60 lines, so that no line on the trunk shows where it starts
-    mix = np.clip((Y-104)/60, 0, 1); high = ramp(few, [.25, .49], [INK, WOOD, MID]); low = ramp(t, [.15, .33, .47, .70], [INK, DARK, WOOD, MID, LIT])
-    a[Y0:Y1, X0:X1] = np.where(inside, np.where(Y < 47, ramp(few, [.42], [INK, DARK]), np.where(mix > BAYER[(Y+X//4) % 4, (X+Y//4) % 4]*.96, low, high)), 0)
+    v = np.where(pick('crack'), np.minimum(v, .10), v)-.20*np.clip((74-y)/40, 0, 1)-.07*np.clip((y-140)/40, 0, 1); t = v+(GRIT[y % 64, x % 64]-.5)*.27      # darker up among the leaves, and low down where the figures pass
+    c = np.array([INK, DARK, WOOD, TAN])[np.digitize(t, [.19, .38, .73])]; sun = np.clip(np.minimum(y-108, 160-y)/16, 0, 1) > BAYER[y % 4, x % 4]      # tan is kept for the brightest edges
+    c[sun & (t > .60) & (t <= .72)] = FREE; c[sun & (t > .86)] = LIT                                                                                         # where the sun is low between the trees
+    a[Y0:Y1, X0:X1] = np.where(inside, c, 0)
     return a
 def twig(pic, x, y, ang, L, w, rng, leaves=.5):
     """A crooked bare twig that forks. ang: 0 is right, and positive is up."""
@@ -158,7 +145,7 @@ def hollow(pic, x, y, w=4.2, h=8):
     for j in range(int(-h-2), int(h+3)):
         for i in range(-7, 8):
             d = ((i-j*.18)/w)**2+(j/h)**2
-            if d < 1.5 and pic[y+j, x+i]: pic[y+j, x+i] = INK if d < .8 else (LIT if i > 0 else DARK) if d > 1.05 else MID if i > 0 else INK
+            if d < 1.5 and pic[y+j, x+i]: pic[y+j, x+i] = INK if d < .8 else (TAN if i > 0 else DARK) if d > 1.05 else WOOD if i > 0 else INK
 CROWNS = {                                                                    # for each tree, two heads of leaves: what is behind the branches, and what is in front
  0: [([(30, 66, 24, 13), (152, 60, 25, 14), (58, 40, 33, 18), (126, 30, 36, 18), (88, 20, 34, 15), (104, 52, 30, 14)], [(18, 82, 16, 9), (50, 70, 17, 9), (122, 62, 17, 8), (150, 78, 22, 11), (174, 66, 11, 7)]),
      ([(24, 58, 22, 12), (48, 34, 28, 16), (90, 26, 38, 19), (134, 44, 32, 17), (166, 66, 20, 11), (78, 52, 22, 10)], [(12, 72, 13, 8), (40, 62, 20, 9), (108, 58, 15, 7), (138, 70, 16, 9), (168, 82, 17, 8)])],
@@ -205,7 +192,7 @@ def dress(pic, x0, x1, y, side, front, seed=5):
     twig(pic, X(n*.62), y+4, base+side*.9, 13, 1.4, rng, .9); twig(pic, X(n*.5), y+9, base-side*.8, 12, 1.2, rng, 1); twig(pic, X(n-4), y+4, base-side*.5, 12, 1.2, rng, 1)
     for i in range(int(n*.22), n-2):
         ys = np.where(pic[y-2:y+5, int(X(i))] > 0)[0]
-        if len(ys) and (i > n*.4 or (i*7) % 5 < 3): pic[y-2+ys[0], int(X(i))] = LIT if (i*7) % 11 else MID
+        if len(ys) and (i > n*.4 or (i*7) % 5 < 3): pic[y-2+ys[0], int(X(i))] = TAN if (i*7) % 11 else WOOD
     for c in range(3):                                                        # leaves at the tip, below the line she stands on
         cx = X(n-1-c*8)
         for _ in range(20-c*5):
@@ -216,7 +203,7 @@ def snapped(pic, x, y, h, seed, hole=0.0):
     for j in range(h):
         for i in range(-8, 9):
             k = (j-h/2+.5)/(h/2-.5); d = math.hypot(i/8.5, k); jag = .10*math.sin(j*2.1+seed)+.06*math.sin(j*5.3)
-            if d <= 1+(jag if i > 0 else 0): pic[y+j, x+i] = INK if d < hole or (.90 < d and i < 0) else LIT if d > .84 and i > 0 else WOOD if (d*7+.5*BAYER[j % 4, i % 4]) % 2 > 1 else MID if d > .28 else INK
+            if d <= 1+(jag if i > 0 else 0): pic[y+j, x+i] = INK if d < hole or (.90 < d and i < 0) else TAN if d > .84 and i > 0 else WOOD if (d*7+.5*BAYER[j % 4, i % 4]) % 2 > .6 or i < -3 else TAN if d > .28 else INK
 def fallen(pic, x0, x1, y, h=32, seed=9):
     """A fallen trunk, snapped off at the right."""
     whole, pic = pic, np.zeros_like(pic); r = h/2; wood(pic, [(x0+8, y+r+1, r-2.5), (x0+26, y+r, r-.5), (x1-30, y+r, r), (x1-10, y+r, r)], seed, .02)
@@ -224,7 +211,7 @@ def fallen(pic, x0, x1, y, h=32, seed=9):
     rng = random.Random(seed); twig(pic, x0+22, y+4, 1.9, 14, 1.8, rng, .5); wood(pic, [(x1-34, y+6, 4), (x1-30, y-2, 3), (x1-31, y-7, 2)], 3)   # a stub where a branch was
     for i in range(x0+6, x1-9):
         ys = np.where(pic[y-1:y+6, i] > 0)[0]
-        if len(ys): pic[y-1+ys[0], i] = LIT if (i*5) % 9 else MID
+        if len(ys): pic[y-1+ys[0], i] = TAN if (i*5) % 9 else WOOD
     whole[pic > 0] = pic[pic > 0]
 def hollow_log(pic, x0, x1, seed=21):
     """A hollow log, 35 high, that has rotted to a shell. Its near side is gone, so we see her inside it, under a roof 30 up.
@@ -235,18 +222,18 @@ def hollow_log(pic, x0, x1, seed=21):
         for Y in range(int(top), GROUND):
             g = GRAIN[0][X % 128, (Y*2) % 64]; b = BAYER[Y % 4, X % 4]-.5
             if Y < lip:                                                       # the wall seen from outside: a thin strip of bark
-                t = (Y-top)/(lip-top); v = .74-.5*t+.45*(g-.5)+b*.22; a[Y, X] = LIT if Y < top+1 else DARK if v < .36 else MID if v < .66 else LIT
-            elif Y < lip+1: a[Y, X] = WOOD if X % 4 else LIT                # its broken edge
-            elif Y >= low: a[Y, X] = LIT if Y < low+1 and X % 3 else WOOD if (X+Y) % 3 else INK
+                t = (Y-top)/(lip-top); v = .74-.5*t+.45*(g-.5)+b*.22; a[Y, X] = TAN if Y < top+1 else DARK if v < .36 else WOOD if v < .74 else TAN
+            elif Y < lip+1: a[Y, X] = WOOD if X % 4 else TAN                # its broken edge
+            elif Y >= low: a[Y, X] = TAN if Y < low+1 and X % 3 else WOOD if (X+Y) % 3 else INK
             else:                                                             # the far wall, in long grooves, dark under the roof and lit from both ends
                 d = (Y-lip)/(low-lip); y2 = Y+2.0*math.sin(X/31+seed)+1.2*math.sin(X/13); groove = (y2/5.2) % 1; ends = max(0, 1-(x1-X)/30)+.6*max(0, 1-(X-x0-8)/22)
-                v = .02+.24*d+.20*min(1, ends)-.16*max(0, 1-(Y-lip)/7)+.22*(g-.5)+(.13 if groove > .74 else -.10 if groove < .2 else 0)+b*.16; a[Y, X] = INK if v < .13 else DARK if v < .31 else WOOD if v < .46 else MID
+                v = .02+.24*d+.20*min(1, ends)-.16*max(0, 1-(Y-lip)/7)+.22*(g-.5)+(.13 if groove > .74 else -.10 if groove < .2 else 0)+b*.16; a[Y, X] = INK if v < .13 else DARK if v < .36 else WOOD
     for Y in range(T, GROUND):                                                # the sawn-off end at the right: the rim of a thin ring, turned a little towards us
         k = (Y-T-17)/17.6; e = 6*math.sqrt(max(0, 1-k*k)); 
-        for i in range(int(e)+1): X = x1-3+i; a[Y, X] = LIT if i >= int(e) else WOOD if i >= int(e)-1 else INK if i == int(e)-2 else a[Y, X] or DARK
+        for i in range(int(e)+1): X = x1-3+i; a[Y, X] = TAN if i >= int(e) else WOOD if i >= int(e)-1 else INK if i == int(e)-2 else a[Y, X] or DARK
     for i, h in enumerate((3, 5, 6, 6, 5, 6, 4, 2)):                           # the stub of a branch
         X = x1-27+i
-        for j in range(h): a[T-j, X] = INK if i == 0 or (j < 2 and 2 < i < 5) else LIT if j == h-1 or i > 5 else MID if i > 3 else WOOD
+        for j in range(h): a[T-j, X] = INK if i == 0 or (j < 2 and 2 < i < 5) else TAN if j == h-1 or i > 5 else WOOD if i > 3 else WOOD
     X, Y = x0+8, T+4; r = []                                                  # the roots
     for pts, sd in (([(X+8, Y+3, 5), (X+15, Y-8, 3.6), (X+19, Y-18, 2.4), (X+25, Y-25, 1)], 5), ([(X+5, Y+2, 5), (X+9, Y-14, 3.6), (X+10, Y-25, 2.4), (X+14, Y-33, 1)], 9),
                     ([(X+12, Y+4, 4), (X+22, Y-4, 2.8), (X+30, Y-11, 1.7), (X+34, Y-17, .8)], 13), ([(X, Y+4, 7.5), (X-1, Y-14, 5.4), (X-5, Y-30, 3.6), (X-4, Y-42, 2), (X-7, Y-48, .8)], 2),
@@ -254,10 +241,10 @@ def hollow_log(pic, x0, x1, seed=21):
     for j in range(-6, 9):                                                    # where they meet, with earth still in them
         for i in range(-10, 17):
             d = math.hypot((i-3)/13, j/8.5); v = .42+.02*i-.02*j+(w2[(i*7+j*31) % 256]-.5)*.7
-            if d < 1 and BAYER[(Y+j) % 4, (X+i) % 4] > d*1.6-.9 and Y+j < T+8: a[Y+j, X+i] = INK if v < .2 else DARK if v < .3 else WOOD if v < .62 else MID
+            if d < 1 and BAYER[(Y+j) % 4, (X+i) % 4] > d*1.6-.9 and Y+j < T+8: a[Y+j, X+i] = INK if v < .2 else DARK if v < .34 else WOOD if v < .72 else TAN
     for Y in range(T+6, GROUND):                                               # and the thin rim of the left end below them
         k = (Y-T-17)/17.6; e = 4.5*math.sqrt(max(0, 1-k*k))
-        for i in range(3): a[Y, int(x0+4-e)+i] = INK if i == 0 else MID if Y % 5 else WOOD
+        for i in range(3): a[Y, int(x0+4-e)+i] = INK if i == 0 else WOOD if Y % 5 else WOOD
         a[Y, :int(x0+4-e)] = 0
     pic[a > 0] = a[a > 0]
 def tunnel(pic, x0, x1, h, seed):
@@ -271,23 +258,16 @@ def tunnel(pic, x0, x1, h, seed):
             t = (GROUND-Y)/31; gap = 5*t**1.6+2*math.sin(Y*.55+X//200)*t+w2[Y % 256]*3-1
             if near < 0 or near < gap: a[Y, X] = 0; continue                  # the way in: open air, wider at the top
             if near < gap+1.6: a[Y, X] = LIT if X > (x0+x1)/2 else INK; continue
-            if Y >= low: a[Y, X] = LIT if Y == int(math.ceil(low)) and X % 5 else MID if (X+Y) % 2 else DARK; continue
+            if Y >= low: a[Y, X] = LIT if Y == int(math.ceil(low)) and X % 5 else DARK; continue
             d = (Y-lip)/(low-lip); ends = max(0, 1-near/26); u = g2[Y % 64, X % 64]; crack = abs(u-.5) < .022 or abs(u-.32) < .015
-            v = .06+.16*d+.40*ends**1.5+.42*(g[Y % 64, X % 64]-.5)+(BAYER[Y % 4, X % 4]-.5)*.2; a[Y, X] = INK if v < .15 or crack else DARK if v < .42 else MID
-        if a[int(lip)-1, X] and near >= 3: a[int(lip)-1, X] = LIT if X % 3 else MID; a[int(lip)-2, X] = MID if X % 4 else DARK
+            v = .06+.16*d+.40*ends**1.5+.42*(g[Y % 64, X % 64]-.5)+(GRIT[Y % 64, X % 64]-.5)*.34; a[Y, X] = INK if v < .15 or crack else DARK if v < .50 else LIT
+        if a[int(lip)-1, X] and near >= 3: a[int(lip)-1, X] = LIT if X % 3 else TAN; a[int(lip)-2, X] = LIT if GRIT[7, X % 64] < .4 else DARK
     rng = random.Random(seed)
     for _ in range(6):                                                        # points of rock that hang from the roof
         X = rng.randrange(x0+16, x1-16); n = rng.randint(4, 7)
         for j in range(n):
-            for i in range(-(n-j)//3, (n-j)//3+1): Y = GROUND-33+j; a[Y, X+i] = LIT if i == (n-j)//3 else MID if i >= 0 else DARK
+            for i in range(-(n-j)//3, (n-j)//3+1): Y = GROUND-33+j; a[Y, X+i] = LIT if i == (n-j)//3 else DARK
     pic[a > 0] = a[a > 0]
-def stone(pic, x, y, r):
-    """A small stone in the earth."""
-    for j in range(-r, r+1):
-        for i in range(-r-1, r+2):
-            d = math.hypot(i/(r+1), j/r)
-            if d <= 1 and 0 <= y+j < HGT and 0 <= x+i < pic.shape[1] and pic[y+j, x+i]: v = .5+.4*i/r-.35*j/r; pic[y+j, x+i] = INK if v < .25 else DARK if v < .45 else MID if v < .75 else LIT
-
 # ---- ground and rock -----------------------------------------------------------------------------------------------
 DEEP = 48                                                                     # how much earth is drawn: the 28 lines below GROUND, and 20 above it for where the ground rises
 SHARED = {}
@@ -296,13 +276,13 @@ def strip(k):
     W = 128; rng = random.Random(40+k); a = np.zeros((DEEP, W), int); n1, n2, n3 = [noise(W, 64, *q, 300+k) for q in ((9, 6), (23, 13), (4, 3))]; e1, e2, e3 = [noise(W, 64, *q, 299) for q in ((9, 6), (23, 13), (4, 3))]
     y, x = np.mgrid[:DEEP, :W]; m = np.clip(np.minimum(x, W-1-x)/12, 0, 1); n = [(p*(1-m)+q*m) for p, q in ((e1[:DEEP], n1[:DEEP]), (e2[:DEEP], n2[:DEEP]), (e3[:DEEP], n3[:DEEP]))]
     seam = 31+3*np.sin(x*2*np.pi/W+1)+np.where(m >= 1, 3*np.sin(x/9+k), 0)*0                 # a darker layer below, with a stony line where it starts
-    v = .50+.55*(n[0]-.5)+.45*(n[1]-.5)+.18*(n[2]-.5)-.13*(y > seam+4*(n[1]-.5))+(BAYER[y % 4, x % 4]-.5)*.22; a = np.where(v < .23, INK, np.where(v < .33, DARK, np.where(v < .70, WOOD, MID)))
+    v = .50+.55*(n[0]-.5)+.45*(n[1]-.5)+.18*(n[2]-.5)-.010*np.maximum(0, y-24)-.10*(y > seam+4*(n[1]-.5))+(GRIT[y, x % 64]-.5)*.24; a = np.where(v < .23, INK, np.where(v < .36, DARK, np.where(v < .74, WOOD, LIT)))
     def blob(cx, cy, rx, ry, turn=0.0, tone=0.0):                             # a stone, lit from the upper right, in a dark socket
         for j in range(-int(max(rx, ry))-2, int(max(rx, ry))+3):
             for i in range(-int(max(rx, ry))-2, int(max(rx, ry))+3):
                 u, t = i*math.cos(turn)+j*math.sin(turn), j*math.cos(turn)-i*math.sin(turn); d = (abs(u/rx)**2.5+abs(t/ry)**2.5)**.4; X, Y = int(cx)+i, int(cy)+j
                 if not (0 <= Y < DEEP and 3 <= X < W-3): continue
-                if d <= 1: q = .50+tone+.34*i/rx-.36*j/ry+(BAYER[Y % 4, X % 4]-.5)*.3; a[Y, X] = INK if q < .16 else DARK if q < .32 else MID if q < .74 else LIT
+                if d <= 1: q = .50+tone+.34*i/rx-.36*j/ry+(GRIT[Y % 64, X % 64]-.5)*.3; a[Y, X] = INK if q < .16 else DARK if q < .36 else LIT if q < .86 else TAN
                 elif d < 1.35 and (i < 0 or j > 0): a[Y, X] = INK
     def root(cx, cy, L, R, down, seed):                                       # a root that wanders along or down, and splits
         z = random.Random(seed); X, Y, q = cx, cy, down
@@ -310,7 +290,7 @@ def strip(k):
             q += z.uniform(-.28, .28); q = max(down-.7, min(down+.7, q)); X += math.cos(q); Y += math.sin(q); w = R*(1-i/L)
             for j in range(-int(w+.5), int(w+1.5)+1):
                 yy, xx = int(Y+j), int(X)
-                if 0 <= yy < DEEP and 2 <= xx < W-2: a[yy, xx] = LIT if j == -int(w+.5) and i % 5 else INK if j > w else MID if j <= 0 else WOOD
+                if 0 <= yy < DEEP and 2 <= xx < W-2: a[yy, xx] = TAN if j == -int(w+.5) and i % 3 and yy < 36 else INK if j > w else LIT if j <= 0 else WOOD
             if z.random() < .06 and L-i > 6: root(X, Y, (L-i)*.6, w*.7, q+z.choice((-.8, .8)), z.randrange(999))
     base = random.Random(70+k % 2); hang = ((20, 1.8, 5), (44, 2.4, 6), (86, 1.6, 9)) if k % 2 == 0 else ((26, 1.5, 12), (70, 1.9, 15), (104, 1.4, 21))
     if k > 1: a[:32] = SHARED[k-2]                                            # the 12 lines below GROUND are the same in strips 0 and 2, and in 1 and 3. That halves the tiles for whatever stands on them
@@ -322,7 +302,7 @@ def strip(k):
         blob(38, 34, 9, 6, .2); blob(52, 38, 5, 4); blob(24, 40, 4, 3); blob(98, 38, 5, 3.4, -.3); blob(107, 42, 7, 4, .1)
     elif k == 1:                                                              # an old skull and some ribs, with a seam of small stones
         for i, (x0, y0) in enumerate(((84, 37), (88, 36), (92, 35.5), (96, 36))):
-            for j in range(8-i): X, Y = int(x0+math.sin(j*.35)*3), int(y0+j); a[Y, X] = LIT if j < 5 else MID; a[Y, X-1] = INK
+            for j in range(8-i): X, Y = int(x0+math.sin(j*.35)*3), int(y0+j); a[Y, X] = TAN if j < 5 else LIT; a[Y, X-1] = INK
         blob(73, 38, 6, 5, 0, .22)
         for i, j in ((71, 38), (72, 38), (71, 39), (72, 39), (75, 38), (76, 38), (75, 39), (76, 39), (74, 41), (72, 43), (74, 43), (76, 43)): a[j, i] = INK
         for X in range(14, 62, 1):
@@ -335,14 +315,14 @@ def strip(k):
         for j in range(-6, 7):
             for i in range(-15, 16):
                 d = math.hypot(i/14, j/6)
-                if d < 1.12: X, Y = 36+i, 40+j; a[Y, X] = INK if d < .86 or j < -3 else (MID if j > 3 else DARK) if d < 1 else a[Y, X]
-        a[39, 32] = a[39, 36] = FIRE                                          # something looks out
+                if d < 1.12: X, Y = 36+i, 40+j; a[Y, X] = INK if d < .86 or j < -3 else (LIT if j > 3 else DARK) if d < 1 else a[Y, X]
+        a[39, 32] = a[39, 36] = FREE                                          # something looks out
         for x0, y0, w in ((68, 35, 22), (84, 39, 26), (74, 44, 18), (102, 44, 18)): blob(x0+w/2, y0, w/2, 2.6, .05)
         
     for _ in range(5): X, Y = rng.randrange(8, W-8), rng.randrange(34, DEEP-3); blob(X, Y, rng.uniform(1, 2.2), rng.uniform(1, 1.6)) if a[Y, X] in (WOOD, DARK) else 0
     if k < 2: a[:32] = SHARED[k]
     elif k > 1: a[:32] = SHARED[k-2]
-    high = a[:22]; high[high == MID] = WOOD                                    # above the ground line this colour is purple
+    high = a[:26]; high[high == LIT] = WOOD                                    # up here this is still the colour of stone
     return a
 STRIPS = [strip(k) for k in range(4)]
 def surface(edges):
@@ -353,7 +333,7 @@ def ground(pic, which, high):
     for X in range(pic.shape[1]):
         top = GROUND-high[X]; foot = pic[top-1, X] > 0; pic[top:, X] = 0; q = STRIPS[which[X//128]][:, X % 128]
         for Y in range(top, HGT): pic[Y, X] = q[Y-HGT+DEEP]
-        c = [LIT if (X*7+X//5) % 5 < 2 else MID, MID if X % 2 else WOOD, WOOD]
+        c = [TAN if (X*7+X//5) % 5 < 3 else WOOD, TAN if (X*5+X//7) % 6 == 0 else WOOD, WOOD]
         if foot: c = [INK, INK if X % 2 else WOOD, WOOD]                      # whatever stands here darkens it
         for j in range(3):
             if j < 2 or pic[top+2, X] == INK and X % 3: pic[top+j, X] = c[j]
@@ -438,10 +418,10 @@ def bramble(blows):
             x, y, t = run[k]; dx, dy = run[k+2][0]-run[k-2][0], run[k+2][1]-run[k-2][1]; q = math.hypot(dx, dy) or 1; side = 1 if k//13 % 2 else -1; px, py = -dy/q*side-dx/q*.45, dx/q*side-dy/q*.45
             for m in range(5):
                 X, Y = x+px*(t+m*.9-.6), y+py*(t+m*.9-.6)
-                if m < 2: a[int(round(Y+dy/q*.8)), int(round(X+dx/q*.8))] = MID
-                a[int(round(Y)), int(round(X))] = LIT if m > 1 or px > 0 else MID
+                if m < 2: a[int(round(Y+dy/q*.8)), int(round(X+dx/q*.8))] = WOOD
+                a[int(round(Y)), int(round(X))] = TAN if m > 1 or px > 0 else WOOD
         for x, y, t in ends:                                                  # the cut end, pale
-            for i in range(-int(t+.5), int(t+.5)+1): a[int(y), int(x)+i] = LIT; a[int(y)+1, int(x)+i] = LIT if i > 0 else WOOD
+            for i in range(-int(t+.5), int(t+.5)+1): a[int(y), int(x)+i] = TAN; a[int(y)+1, int(x)+i] = TAN if i > 0 else WOOD
         lay(a)
         if n in (1, 3): leaves(24+(n-2)*10, 17+n*3, 13, 5)
     leaves(9, 5, 9, 4); leaves(38, 7, 9, 4); leaves(20, 15, 9, 5); leaves(30, 31, 7, 4)
@@ -468,8 +448,9 @@ def grass(kind, pose):
     GRASS_CACHE[kind, pose] = q; return q
 
 # ---- things in the way ----------------------------------------------------------------------------------------------------------
-def shade(v, x, y, soft=.26):
-    v += (BAYER[y % 4, x % 4]-.5)*soft; return INK if v < .17 else DARK if v < .40 else MID if v < .68 else LIT
+def shade(v, x, y, soft=.50):
+    """Stone: near-black, purple and the stage's own stone colour, with tan where the sun just catches it. Each runs into the next in scattered grains, never in a pattern."""
+    v += (GRIT[y % 64, x % 64]-.5)*soft; return INK if v < .17 else DARK if v < .53 else LIT if v < 1.04 else TAN
 def rock(pic, x0, w, h, seed, flat=0):
     """A boulder: a few great rounded faces with worn edges, cracked, and stippled where they turn from the light."""
     rng = random.Random(seed); y0 = GROUND-h; H = h; W = w; g = noise(64, 64, 6, 6, seed+4); g2 = noise(64, 64, 14, 11, seed+5)
@@ -483,10 +464,10 @@ def rock(pic, x0, w, h, seed, flat=0):
             face = .43+.20*(px/W-.5)*2-.26*(py/H-.45)+(planes[k % 7][2]-.78)*.35; v = face+.10*u-.10*t+(g[j % 64, i % 64]-.5)*.26
             if gap < 1.6: v = .08 if (i*3+j) % 7 else v
             elif gap < 3.4 and (i-px) > 0: v += .13                            # a worn edge that catches the light
-            if u > half-.05: v = .82
+            if u > half-.05: v = .92
             if u < -half+.06 or t > .95: v = min(v, .12)
             if j < 2: v += .22
-            pic[y0+j, x0+i] = shade(v, x0+i, y0+j)
+            pic[y0+j, x0+i] = shade(v, i, j)
 
 # ---- the distance: two bitplanes, so three colours, and the copper changes all three on every line -----------------------
 # It all scrolls at a quarter of the speed. The undergrowth starts at row LOW.
@@ -707,20 +688,6 @@ def heavens():
     SKY_CACHE.append((out, pic, stars)); return SKY_CACHE[0]
 
 # ---- woodcutters' things, for the end of the forest --------------------------------------------------------------------------
-def rings(pic, cx, cy, r, seed):
-    """The sawn end of a log. No two are quite alike: their hearts are off centre, and some have split."""
-    rng = random.Random(seed); ox, oy, split, size = rng.uniform(-1.6, 1.6), rng.uniform(-1.4, 1.4), rng.uniform(0, 3.1), r-rng.choice((0, 0, .6)); cracked = seed % 3 == 0
-    for j in range(-r, r):
-        for i in range(-r, r):
-            d = math.hypot(i+.5, j+.5)/size; e = math.hypot(i+.5-ox*(1-d), j+.5-oy*(1-d))/size; light = (i-j*.6)/r
-            if d > 1: continue
-            if d > .82: c = LIT if light > .55 else MID if light > .1 and (i+j) % 2 else INK if light < -.2 or (i*3+j) % 4 == 0 else WOOD
-            else:
-                q = (e*r*.62) % 1; c = WOOD if q < .5 else MID if light > -.4 or (i+j) % 2 else WOOD
-                if light > .45 and q >= .5 and (i+j) % 2: c = LIT
-                a = math.atan2(j+.5-oy, i+.5-ox)
-                if e < .14 or (cracked and abs(math.sin((a-split)/2)) < .09 and .1 < e < .75): c = INK
-            pic[cy+j, cx+i] = c
 def stump(pic, x0, w, h, seed):
     """A sawn stump, with its roots still in the ground. A low one she can walk past. A tall one is in her way."""
     c = x0+w/2; y0 = GROUND-h; a = np.zeros_like(pic); tall = h > 20; r = w/2-(8 if tall else 5.5); f = 3.2 if tall else 2.3; g = GROUND; R = r+.6
@@ -741,19 +708,19 @@ def stump(pic, x0, w, h, seed):
             u, v = (i+.5)/R, (j+.5-f)/f; d = math.hypot(u, v)
             if d > 1.04: continue
             e = math.hypot(u-.16*(1-d), v+.1*(1-d)); ring = (e*(6.2 if tall else 4.4)+.25*(n[(j*5) % 64, (i*2) % 64]-.5)) % 1; B = BAYER[(y0+j) % 4, (int(c)+i) % 4]; light = .56+.26*u-.16*v
-            k = LIT if light+(B-.5)*.4 > .62 else MID
-            if d > .86: k = (LIT if v < 0 or u > .45 else WOOD) if d < 1 else DARK                 # the bark around it
-            elif ring < .34: k = WOOD
+            k = TAN if light+(B-.5)*.4 > .50 else WOOD
+            if d > .86: k = (TAN if v < -.5 or u > .45 else WOOD) if d < 1 else DARK                 # the bark around it
+            elif ring < .34: k = WOOD if light > .5 else DARK
             if e < .13 or (tall and .1 < u < .75 and abs(v-.55*u) < .16) or (-.8 < u < -.25 and abs(v+.3*u) < (.14 if tall else .2)): k = INK if e < .13 or B < .7 else WOOD
             pic[y0+j, int(c)+i] = k
     if tall:
         for k, (X, Y) in enumerate(((int(c+r*.45), g-15), (int(c+r*.62), g-11))):   # two shelves of fungus
             for i in range(-3, 4):
-                pic[Y, X+i] = LIT if abs(i) < 3 else MID
-                if abs(i) < 3: pic[Y+1, X+i] = WOOD if i < 1 else MID; pic[Y+2, X+i] = INK if (i+k) % 3 else DARK
-        for i in range(17): X, Y = int(c-3-i*.8), int(y0-1-i*.75); pic[Y, X] = LIT if i % 4 else MID; pic[Y+1, X] = INK   # an axe, left in it
+                pic[Y, X+i] = LIT if abs(i) < 3 else DARK
+                if abs(i) < 3: pic[Y+1, X+i] = DARK if i < 1 else LIT; pic[Y+2, X+i] = INK if (i+k) % 3 else DARK
+        for i in range(17): X, Y = int(c-3-i*.8), int(y0-1-i*.75); pic[Y, X] = TAN if i % 4 else WOOD; pic[Y+1, X] = INK   # an axe, left in it
         for j in range(-4, 4):
-            for i in range(-3, 3): pic[y0+j-1, int(c)-1+i-(j < 0)] = LIT if i == 2 else MID if i > -1 else INK
+            for i in range(-3, 3): pic[y0+j-1, int(c)-1+i-(j < 0)] = LIT if i == 2 else DARK if i > -1 else INK
 def wall(pic, x0, x1, h):
     """An old field wall without mortar: great stones at the foot, smaller ones above, and flat slabs along the top. Moss has got into it."""
     y0 = GROUND-h; n1, n2 = noise(128, 64, 9, 7, 61), noise(128, 64, 4, 4, 62); S = []
@@ -770,7 +737,7 @@ def wall(pic, x0, x1, h):
             if Y == 0 and n1[5, X] > .62 and not slab or (edge < .55 and D[1][0]-d < .5 and (edge > -.35 or (X+Y) % 2)) or (X in (0, x1-x0-1) and Y in (0, 1, h-1)): pic[y0+Y, x0+X] = 0 if Y == 0 and edge < .3 else INK; continue
             q = .47+S[k][4]+.17*u*abs(u)-.24*v*abs(v)-.10*Y/h+(n2[Y, X]-.5)*.40+(n1[Y, X]-.5)*.18
             if edge < 1.7: q += .30 if u-v*1.4 > .7 else -.22 if u-v*1.4 < -.7 else 0        # an edge towards the light, or away from it
-            c = shade(q, x0+X, y0+Y, .30)
+            c = shade(q, X, Y)
             if edge <= .55: c = DARK
             if v < -.35 and Y > 5 and n1[(Y//2+17) % 64, (X+40) % 128] > .66 and edge > .55: c = LEAF if v < -.62 or (X+Y) % 2 else c
             pic[y0+Y, x0+X] = c
@@ -782,14 +749,14 @@ def fence(pic, x0, x1):
         b = np.zeros_like(pic); wood(b, [(X-lean*.1, g+3, 4.1), (X+lean*.4, g-top*.5, 3.7), (X+lean, g-top-2, 3.4)], seed, .03)
         for i in range(-6, 7):                                                # its top is split off at a slant
             P = int(X+lean)+i; e = g-top+int((3-i)*.6); b[:e, P] = 0
-            if b[e, P]: b[e, P] = LIT; b[e+1, P] = LIT if i > -1 else MID
+            if b[e, P]: b[e, P] = TAN; b[e+1, P] = TAN if i > -1 else WOOD
         m = b > 0; sh = np.roll(m, 2, 1) & ~m & (a > 0); a[sh & ((np.indices(a.shape).sum(0) % 2) == 0)] = INK   # its shadow on the rails
         a[m] = b[m]
     rail([(2, 24, 2.6), (14, 23.4, 3), (28, 22.4, 2.8), (42, 23, 2.5)], 31, .05); rail([(37, 22, 2.5), (48, 23.6, 2.9), (62, 26, 2.6)], 37, .05)
     rail([(1, 12, 2.6), (13, 12.6, 3), (27, 11, 2.8), (41, 11.6, 2.5)], 42, .02); rail([(38, 11, 2.7), (48, 6.5, 2.7), (60, 0, 2.1)], 45, .02)
     for X, top, lean, seed in ((x0+10, 33, 1.5, 51), (x0+37, 30, -2.5, 53), (x1-7, 34, 1.5, 56)): post(X, top, lean, seed)
     for x, y in ((2, 24), (1, 12)):                                            # sawn ends
-        for j in range(-2, 2): a[g-y+j, x0+x-1] = LIT if j < 1 else MID
+        for j in range(-2, 2): a[g-y+j, x0+x-1] = TAN if j < 1 else WOOD
     a[:, :x0-2] = 0; a[:, x1:] = 0; pic[a > 0] = a[a > 0]
 def shrine(pic, x0):
     """A wayside shrine: a box on a post, no taller than she is, with a candle in it, and the first sign of people. x0: a multiple of 16. The candle is all in the middle column, so only that has to be drawn again when it flickers."""
@@ -807,16 +774,16 @@ def shrine(pic, x0):
         for x in range(C-W2-2, C+W2+2):
             u = (x+.5-C)/W2; far = math.hypot(x+.5-fx, (y+.5-fy)*.9)
             if y >= B-1:                                                      # the sill, with light on it from above
-                if y < B or abs(u) < 1: a[y, x] = FIRE if abs(x+.5-fx) < 4 and y < B and (x+y) % 2 else LIT if y < B and u > -.6 else MID if y < B else INK
+                if y < B or abs(u) < 1: a[y, x] = FREE if abs(x+.5-fx) < 4 and y < B and (x+y) % 2 else TAN if y < B and u > -.6 else WOOD if y < B else INK
             elif abs(u) >= 1: continue
             elif arch(x, y):                                                  # inside: the light falls away from the flame
-                v = 1.12-far/6.6+.05*flick+(BAYER[y % 4, x % 4]-.5)*.5; a[y, x] = FIRE if v > .74 else WOOD if v > .34 else DARK if v > .16 else INK
-            elif any(arch(x+i, y+j) for i, j in ((1, 0), (-1, 0), (0, 1))): a[y, x] = FIRE if (x+y) % 2 and y > T+5 else LIT if u > 0 else MID        # its carved edge glows
-            else: a[y, x] = INK if u < -.88 else LIT if u > .88 and y % 5 else MID if u > .5 or (u > 0 and (x+y) % 2) else WOOD if (x+y) % 2 or u < -.6 else DARK
-    a[B-5:B-2, C-1:C+1] = [MID, LIT]                                          # the candle, and its flame
+                v = 1.12-far/6.6+.05*flick+(BAYER[y % 4, x % 4]-.5)*.5; a[y, x] = FREE if v > .74 else WOOD if v > .34 else DARK if v > .16 else INK
+            elif any(arch(x+i, y+j) for i, j in ((1, 0), (-1, 0), (0, 1))): a[y, x] = FREE if (x+y) % 2 and y > T+5 else TAN if u > 0 else WOOD        # its carved edge glows
+            else: a[y, x] = INK if u < -.88 else TAN if u > .88 and y % 5 else WOOD if u > .1 or GRIT[y % 64, x % 64] < .45 else DARK
+    a[B-5:B-2, C-1:C+1] = [WOOD, TAN]                                          # the candle, and its flame
     for j, (l, w) in enumerate({0: ((-1, 2), (-1, 2), (0, 1)), 1: ((-1, 2), (0, 2), (1, 1)), 2: ((-1, 2), (-2, 2), (-2, 1)), 3: ((-1, 2), (-1, 1))}[POSE]):
-        for i in range(-1, w+1): a[B-6-j, C+l+i] = FIRE
-        for i in range(w): a[B-6-j, C+l+i] = LIT if j < 2 else FIRE
+        for i in range(-1, w+1): a[B-6-j, C+l+i] = FREE
+        for i in range(w): a[B-6-j, C+l+i] = TAN if j < 1 else FREE
     for y in range(T-11, T+4):                                                # the roof: two slopes of split shingles that hang over the sides, light on the right
         for x in range(C-15, C+15):
             u = x+.5-C; d = y-(T-10+abs(u)*.78)
@@ -824,7 +791,7 @@ def shrine(pic, x0):
             part = (abs(u)+int(d/2.5)*1.9+(u > 0)*1.3) % 4; v = (.62 if u > 0 else .38)+(n[y % 64, (x*2) % 64]-.5)*.4-(.32 if part < .9 else 0)
             a[y, x] = LIT if d < 1 and u > -9 else INK if d >= 4 else shade(v, x, y)
             if d < 2 and u < -3 and n[(y+20) % 64, (x+11) % 64] > .6: a[y, x] = LEAF                                                       # moss
-    for k in range(3): a[T-11-k, C+k//2] = LIT; a[T-11-k, C-1-k//2] = MID       # the ends of the gable boards cross at the top
+    for k in range(3): a[T-11-k, C+k//2] = TAN; a[T-11-k, C-1-k//2] = WOOD       # the ends of the gable boards cross at the top
     pic[a > 0] = a[a > 0]
 # ---- the sections -----------------------------------------------------------------------------------------------------------------
 # Each is 256 wide, and starts and ends on open ground at the same height, so any can follow any. SOLID blocks her from every side, and LEDGE only holds her from above.
@@ -924,13 +891,6 @@ def fog():
                 row.append(a)
         out.append(row)
     return out
-def scatter(n=64):
-    """Thresholds between 0 and 1 that are spread evenly, but in no pattern. Pixels go in short dashes."""
-    a = np.random.RandomState(77).rand(n, n)
-    for _ in range(12):
-        b = sum(np.roll(a, (i, j), (0, 1))*math.exp(-(i*i*1.1+j*j*.45)/2.2) for i in range(-3, 4) for j in range(-4, 5)); a = a-.35*b/b.std(); a = a.argsort(axis=None).argsort().reshape(n, n)/(n*n)
-    return a
-SCATTER = scatter()
 NOISE = [noise(64, 64, 10, 3, 540+i) for i in range(6)]
 def fog_picture(f, x0=(0, 150, 290, 80, 215, 20), period=(384, 368, 400, 376, 392, 408)):
     a = np.zeros((FOG_LINES, 420), int); i = 0

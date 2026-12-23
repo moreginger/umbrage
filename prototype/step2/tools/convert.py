@@ -25,9 +25,8 @@ d.flame = lambda f, p, *a, **k: tip.append(p)               # the flame is a spr
 ids = [I[n] for n in ('ink', 'fire1', 'hide2', 'hide3', 'hide1', 'wood1', 'leaf1')]                # fire1 is kept for the torch
 code = np.zeros(len(d.NAMES)+1, int); code[ids] = np.arange(1, 8)           # -1 lands on the last entry: transparent
 lines, seen = W.front_lines(); hexes = lambda t: [int(v, 16) for v in t]
-FIX = {1: '101', 3: 'b85', 5: '325', 6: '642'}                              # the same in every stage: near-black, tan, purple and brown. The other three are the stage's own
-hdr.append('// colours 1 to 7 at the top of the picture, then one change for each line of the front layer: which colour register, and the new colour'); table('pal_front', hexes(FIX.get(i, W.CANOPY[i]) for i in range(1, 8)))
-table('front_table', [v for r, c in lines for v in ((0x1fe, 0) if r in FIX else (0x180+r*2, int(c, 16)))])
+hdr.append('// colours 1 to 7 at the top of the picture, then one change for each line of the front layer: which colour register, and the new colour'); table('pal_front', hexes(W.FIXED.get(i) or W.STOPS[i][0][1] for i in range(1, 8)))
+table('front_table', [v for r, c in lines for v in ((0x1fe, 0) if r in W.FIXED else (0x180+r*2, int(c, 16)))])
 
 # The beast and brother: what the blitter draws, and what each one's sprite draws over it, for either way they face. A line of the sprite is three words: high, the register for low, low
 sys.path[:0] = [os.path.join(ROOT, 'art/beast'), os.path.dirname(os.path.abspath(__file__))]
