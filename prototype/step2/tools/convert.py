@@ -61,7 +61,7 @@ bro = [RB.run(i) for i in range(8)]+[RB.lad(**RB.POSES[k]) for k in ('idle', 'id
 figure2('brother', [f for f, _ in bro])
 hdr.append(f'static const BYTE torch_tip[][2] = {{{",".join("{%d,%d}" % (round(t[0]), round(t[1])) for _, t in bro)}}};')
 
-# ---- the heroine: 48 pixels wide, three pairs of sprites, 15 colours ------
+# ---- the heroine: 48 pixels wide, or 32 where that is enough: two or three pairs of sprites, 15 colours ------
 # her last three, colours 13 to 15, are also the beast's and brother's sprites: orange, gold and cream. Gold takes the place of her dullest linen, which is drawn as tan
 PH = [rgb4(c) for c in H.PALETTE]; PH[10], PH[13] = PH[13], 0xeb6; HMAP = np.array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 2, 11, 12, 10, 14, 13, -1]); table('pal_hero', PH)
 CLOTH = [H.NAMES.index(q) for q in ('blue0', 'blue1', 'blue2', 'blue3', 'linen0', 'linen1', 'white')]
@@ -69,15 +69,15 @@ def lit(a, left=False): t = H.sunlit(a, left); return np.where((t == H.NAMES.ind
 recs = []; blob = b''; left = b''
 def sprites(a):
     out = b''
-    for s in range(6):                                                       # sprites 0 to 5: two bitplanes each, line by line
+    for s in range(a.shape[1]//8):                                           # sprites 0 to 3 or 5: two bitplanes each, line by line
         c = a[:, s//2*16:s//2*16+16] >> (2*(s & 1))
         out += np.packbits(np.stack([c & 1, c >> 1 & 1], 1).astype(np.uint8), axis=2).tobytes()
     return out
 for _, f in H.FRAMES:
     x0, x1, y0, y1 = H.box(f); assert x1-x0 <= 48
     h = (y1-y0+3)//4*4; a = np.full((h, 48), -1); a[h-(y1-y0):, :x1-x0] = f[y0:y1, x0:x1]                 # padded at the top to a multiple of 4 lines
-    recs.append((len(blob), 3, h, x0-H.OX, y1-h-H.OY))
-    blob += sprites(HMAP[lit(a)]+1); left += sprites(HMAP[lit(a, True)]+1)      # facing left isn't just the mirror image: the sun stays on the right
+    w = 2 if x1-x0 <= 32 else 3; recs.append((len(blob), w, h, x0-H.OX, y1-h-H.OY))
+    blob += sprites(HMAP[lit(a)[:, :w*16]]+1); left += sprites(HMAP[lit(a, True)[:, 48-w*16:]]+1)      # facing left isn't just the mirror image: the sun stays on the right
 write('hero', blob); write('hero_left', left)
 hdr.append(f'static const struct Frame hero_frames[] = {{{",".join("{%d,%d,%d,%d,%d}" % r for r in recs)}}};')
 hdr.append(f'static const BYTE hero_point[][2] = {{{",".join("{%d,%d}" % p for p in H.POINT)}}};   // where an arrow or the edge of the sickle is, from her feet')

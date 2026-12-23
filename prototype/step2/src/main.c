@@ -430,12 +430,12 @@ static void later_figure(struct Layer *l, const struct Big *b, const struct Patc
 
 // ---- the heroine: sprites ---------------------------------------------------------------------------
 enum { SPR_BYTES = 6 * (HERO_MAXH * 4 + 8) + 72 };
-static UBYTE *nothing, *hero_buf[2]; static UWORD hero_use, hero_h; static ULONG hero_key = ~0UL;
+static UBYTE *nothing, *hero_buf[2]; static UWORD hero_use, hero_h, hero_n; static ULONG hero_key = ~0UL;
 static void hero_pose(UWORD frame, UWORD left) {
     const struct Frame *f = hero_frames + frame; ULONG key = (ULONG)frame << 1 | left; if (key == hero_key) return; hero_key = key;
     UWORD n = hero_use ^ 1, h = f->h, size = h * 4; UBYTE *d = hero_buf[n]; const UBYTE *s = (left ? hero_left_bin : hero_bin) + f->ofs;
-    for (UWORD i = 0; i < 6; i++, s += size, d += size + 8) { *(ULONG *)d = 0; *(ULONG *)(d + 4 + size) = 0; copy(d + 4, s, size); }
-    hero_use = n; hero_h = h;
+    for (UWORD i = f->words * 2; i; i--, s += size, d += size + 8) { *(ULONG *)d = 0; *(ULONG *)(d + 4 + size) = 0; copy(d + 4, s, size); }
+    hero_use = n; hero_h = h; hero_n = f->words * 2;                 // most frames are narrow enough for two pairs of sprites
 }
 
 // ---- the copper list: sprites, picture addresses, then the same five instructions for each line -----
@@ -500,11 +500,11 @@ static void build_list(struct CopList *l) {
     { fog_build(l); if (((ULONG)l->mem ^ (chip_next - 1)) >> 16) stats.fault |= 4; }   // it leaves the top half of COP2LC alone, so all of this has to be in the same 64 KB
 }
 static void patch_hero(struct CopList *l, WORD hx, WORD hy) {   // she is all sprites, so placing her takes only a few words of the list
-    ULONG a = (ULONG)hero_buf[hero_use]; for (UWORD i = 0; i < 6; i++, a += hero_h * 4 + 8) put_ptr(l->sprptr + i * 4, a);
+    ULONG a = (ULONG)hero_buf[hero_use]; for (UWORD i = 0; i < 6; i++, a += hero_h * 4 + 8) put_ptr(l->sprptr + i * 4, i < hero_n ? a : (ULONG)nothing);
     UWORD *c = l->sprpos;
     for (UWORD i = 0; i < 6; i++, c += 4) {
         WORD x = hx + (i >> 1) * 16 + 128, y = hy + TOP, e = y + hero_h;
-        if (x < 0 || x > 460 || y < TOP) x = y = e = 0;
+        if (x < 0 || x > 460 || y < TOP || i >= hero_n) x = y = e = 0;
         c[1] = y << 8 | (x >> 1 & 255); c[3] = e << 8 | 0x80 | (y >> 8 & 1) << 2 | (e >> 8 & 1) << 1 | (x & 1);
     }
 }
@@ -720,7 +720,7 @@ static void hero_step(struct CopList *l, const struct View *v, UWORD t, UWORD la
     UWORD was = job_now; job(J_HERO); ULONG at = beam_now(); UWORD f = (UWORD)(at >> 16) - last_flip, lines = f < 2 ? (2 - f) * 263 - (UWORD)at : 0;
     { lag.sum += lines; lag.n++; if (lines < lag.least) lag.least = lines; if (lines > lag.most) lag.most = lines; }
     control((cfg.demo ? demo_stick(t) : joystick()) | blow); blow = 0; hero_pose(her.frame, her.left != 0);
-    const struct Frame *hf = hero_frames + her.frame; patch_hero(l, (WORD)(her.x >> 4) + (her.left ? 1 - hf->dx - 48 : hf->dx) - v->x, unseen() ? -99 : GROUND + 1 - (her.h >> 4) + hf->dy - v->y);
+    const struct Frame *hf = hero_frames + her.frame; patch_hero(l, (WORD)(her.x >> 4) + (her.left ? 1 - hf->dx - (hf->words << 4) : hf->dx) - v->x, unseen() ? -99 : GROUND + 1 - (her.h >> 4) + hf->dy - v->y);
     hw.color[31] = flash ? 0xfff : pal_hero[14];   // a full charge glints
     if ((UWORD)(fields - last_flip) > 1) lag.missed++;
     job(was);

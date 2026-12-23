@@ -7,8 +7,8 @@ Where the time, memory, disk space, sprites and colours go in [prototype step 2]
 | Time, average | 90% of an update | 100% | 10%, which the leaves partly fill |
 | Time, worst update | 110 to 113% | Must still be shown on time | Nothing was late |
 | Chip RAM | 321 KB, or 455 KB with room set aside for the full game | 512 KB | 57 KB |
-| Expansion | 363 KB | 512 KB | 149 KB |
-| Art and music on disk, one stage | 184 KB packed | 191 KB, to load the way it does now | **7 KB** |
+| Expansion | 310 KB | 512 KB | 202 KB |
+| Art and music on disk, one stage | 183 KB packed | 191 KB, to load the way it does now | **8 KB** |
 | Sprites | All 8 | 8 | None on the same lines |
 | Front layer's colours | 7 | 7 | 3 of them are the stage's own |
 
@@ -23,7 +23,7 @@ One update is 1/30 of a second. The demo, once through (1,792 updates, none late
 | AI stand-in: a guess at what the beast's thinking will need | 22.5% | 26.7% |
 | Copper list: scrolling, colours, sky, fog, and the sprites of the beast and brother | 13.0% | 20.9% |
 | Erasing the beast, brother and small things | 12.4% | 21.0% |
-| Heroine's pose, copied from the expansion | 9.8% | 16.4% |
+| Heroine: reading the stick, moving her (5.7%), copying her pose (1.9%, at worst 6.7%) and placing her | 9.7% | 16.3% |
 | New scenery, and moving leaves in the time left | 9.5% | 20.9% |
 | Drawing the beast, brother and small things | 9.2% | 15.7% |
 | Beast's pose | 6.0% | 10.1% |
@@ -67,23 +67,23 @@ What switching one thing off saves:
 
 | Contents | KB |
 |---|---|
-| Heroine, facing both ways | 233 |
+| Heroine, facing both ways. 77 of her 118 frames are stored 32 pixels wide, the rest 48 | 179 |
 | Program, with its tables | 95 |
 | Working data | 17 |
 | Brother, music score and map | 19 |
-| **Total** | **363** |
+| **Total** | **310** |
 
 ## Disk, for one stage
 
 | Contents | KB packed |
 |---|---|
 | Music samples | 68 |
-| Heroine, facing both ways | 66 |
+| Heroine, facing both ways | 65 |
 | Scenery tiles | 30 |
 | Back layer | 9 |
 | Beast and brother | 7 |
 | Music score and map | 5 |
-| **Total** | **184** |
+| **Total** | **183** |
 
 The program takes another 95 KB, of the 120 KB set aside for it. A disk holds 880 KB.
 

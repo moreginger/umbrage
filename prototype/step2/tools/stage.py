@@ -14,9 +14,9 @@ def picture(b, w, planes): return b''.join(b[p*w+x::planes*w] for x in range(w) 
 def figures(n): b = rd(n); return b''.join(picture(b[o:o+h*w*6], w*2, 3) for o, w, h, _, _ in frames(n))
 def heroine(n):
     b = rd(n); out = b''
-    for o, _, h, _, _ in frames('hero'):
-        f = b[o:o+h*24]
-        for c in range(6):
+    for o, w, h, _, _ in frames('hero'):
+        f = b[o:o+h*w*8]
+        for c in range(w*2):
             for p in range(4): at = ((c & 6)+(p >> 1))*h*4; out += f[at+(p & 1)*2+(c & 1):at+h*4:4]
     return out
 def tiles(b): return b''.join(b[p*2+x::6] for p in range(3) for x in range(2))
@@ -37,6 +37,6 @@ for n in parts:
     h += f'#define AT_{n.upper()} {len(blob)}\n'; blob += packed[n]+b'\0'*(len(packed[n]) & 1); print(f'{n:8} {len(parts[n]):7} {len(packed[n]):6}')
 arr = lambda n, v: f'static const UBYTE {n}[] = {{{",".join(map(str, v))}}};\n'
 hero = [f[2] for f in frames('hero')]
-h += f'#define PACKED {len(blob)}\n#define FRAMES {len(hero)}\n#define TALLEST {max(hero)}\n'+arr('heights', hero)
+h += f'#define PACKED {len(blob)}\n#define FRAMES {len(hero)}\n#define TALLEST {max(hero)}\n'+arr('heights', hero)+arr('pairs', [f[1] for f in frames('hero')])+'#define PAIRS(f) pairs[f]\n'
 for n in ('beast', 'brother'): h += arr(n+'_size', [v for f in frames(n) for v in f[1:3]])
 open(f'{B}/stage.h', 'w').write(h); open(f'{B}/stage.bin', 'wb').write(blob); print('stage file', len(blob), 'bytes, from', sum(map(len, parts.values())))
