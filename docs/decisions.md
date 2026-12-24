@@ -151,6 +151,8 @@
 | 2026-12-24 | A lit torch stops both at no cost. Neither can get into the cave | The flame is what keeps her brother safe |
 | 2026-12-24 | The beast has a high lunge to duck and a low one to get away from, each with its own warning. The leap is kept for reaching her up high | She couldn't tell how to dodge the leap |
 | 2026-12-24 | The cave is open at both ends during the fight. Her brother stays in it until the beast is driven off | It is drawn as a way through |
+| 2026-12-24 | The disk switches a PAL Amiga to NTSC if it can. If not, or if memory is missing, it stops with one short message | On PAL the heroine can't be seen |
+| 2026-12-24 | The switch assumes that the screen can show 60 Hz, with no question first | Most modern setups can |
 
 ## Open
 
@@ -162,4 +164,5 @@ In the order worth answering. Proposed answers are in the linked documents.
 | Is the village burning, smouldering or deserted? (Needs a prototype) | Stage 2 art | [World](4-world.md#the-state-of-the-village) |
 | What are the characters called? | Story | [World](4-world.md#characters) |
 | What do sprites 6 and 7 draw above the figures in the other stages? In the forest it is the stars and moon | Front layer's colours | [Technical](8-technical.md#figures) |
-| Should it run on PAL machines? | Release | [Technical](8-technical.md#still-open) |
+| Work with 1 MB of chip RAM and no expansion, such as a later A500 or an A1200. Agreed, for later | Nothing | [Technical](8-technical.md#the-wrong-kind-of-amiga) |
+| Should it run on PAL machines that can't be switched to NTSC? | Release | [Technical](8-technical.md#still-open) |

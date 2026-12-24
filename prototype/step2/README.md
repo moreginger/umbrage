@@ -70,7 +70,7 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 | `src/impact.h` | Splinters, the star of a parry, and the flash of whoever is hurt |
 | `src/load.h` | Loads and unpacks the art and music, with the [loader](../loader/README.md) |
 | `src/fast.s`, `src/support` | The same as in step 1, plus the switch to our own stack |
-| `src/boot.s`, `src/link.ld` | The boot block, and where the program goes in memory |
+| `src/boot.s`, `src/link.ld` | The boot block, which first [checks that the game can run](../../docs/8-technical.md#the-wrong-kind-of-amiga), and where the program goes in memory |
 | `tools/convert.py` | Turns the art into Amiga data |
 | `tools/accents.py` | Splits the beast and brother between the blitter and their sprites |
 | `tools/stage.py` | Packs the art and music |

@@ -326,6 +326,23 @@ Reorder the art so it packs well, pack it in a ZX0-style format, and rebuild it 
 - **Hard drives aren't supported.** The loading code is separate, so that could be added later.
 - **Not tested:** a real Amiga, starting the motor from a standstill, and swapping disks.
 
+### The wrong kind of Amiga
+
+Built on 2026-12-24, in [`boot.s`](../prototype/step2/src/boot.s). The boot block checks the machine before it loads anything, and shows a message in the system's own alert box if the game can't run. There is one message for everything. It adds nothing to the program. A start from VS Code skips it, as that has no boot block.
+
+| Machine | What happens |
+|---|---|
+| Not 512 KB of chip RAM and 512 KB of slow RAM at `$C00000` | It stops, and says what is needed. Before, it ended in a Guru Meditation. Other extra memory doesn't help yet, as the program is built to run at that address |
+| PAL, with a newer Agnus chip (ECS or AGA) | It switches the machine to NTSC, and plays |
+| PAL, with the first Agnus chip (OCS) | It stops, with the same message. The heroine would be invisible: the sprites load their headers at line 25 there, not 20, which undoes the copper's placing of them. The game would also run a sixth slower |
+| Fast RAM as well, more chip or slow RAM, or an A1200 with slow RAM | It plays. Nothing was late in about 1,900 updates of the demo with fast RAM, or 1,500 on an A1200 |
+
+- **PAL is found by counting the lines of a picture.** The switch is `BEAMCON0`. The lines are counted again after it, as the oldest chips ignore it. The screen has to accept 60 Hz. The game can't check that, and assumes it does.
+- **Kickstart 2 can put the boot block in the expansion,** where it overwrote itself while moving the program there. It now does that from chip RAM.
+- **Tested in the emulator only,** with Kickstart 1.2, 1.3, 2 (37.132) and 3.1.
+- **A standard NTSC A1200 could run the game, but this disk can't yet.** It has 2 MB of chip RAM and no memory at `$C00000`, so it gets the message. As a test on 2026-12-24, the program was built to run at `$100000` in chip RAM instead. The demo then ran on an emulated A1200 with nothing late in 2,792 updates (45% on average, 71% at worst), and four pictures looked right. The sound wasn't checked. One disk for both machines would need the program to be moved to either address as it loads. [On the list for later](decisions.md#open), with 1 MB of chip RAM.
+- **It can't tell when an emulator is too slow for the game.** The game's clocks slow down with it.
+
 ## Sound
 
 - **Up to two effects play at once.** The first is [added to the drums](#sound-effects). The second takes the channel of the tune's echo. The tune is never interrupted, and the bass only by the beast's shriek.
@@ -609,5 +626,5 @@ The heroine's movement and weapons, on step 1's single screen: [program and inst
 
 ## Still open
 
-- Should the game also run on PAL machines?
+- Should the game also run on PAL machines that can't be switched to NTSC?
 - How often do the beast and brother change pose? *(Proposed: 10 to 15 times a second.)*
