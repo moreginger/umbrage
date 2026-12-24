@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Lean, upright designs for the beast, drawn with the tools in beast.py. Each has a walk and a ranged attack."""
 from beast import *
+from thrown import shards
 BARK = [INK, INK, DARK, WOOD, WOOD, MID]; FARBARK = [INK, INK, DARK, WOOD]; CLOTH = [INK, INK, INK, DARK, DARK, MID]; SKIN = [INK, INK, DARK, DARK, MID, LIT]
 def dark_face(s, o, ang, jaw, D, far=False):
     """No face: only a long shadow with two eyes."""
@@ -71,7 +72,7 @@ def stand(D, walk=None, pose=None):
     n = len(s.dots); z = s.k/D.get('headsize', s.k); size(D.get('headsize', s.k)); D['face'](s, hd*z, D['ha'], D['jaw'], D); size(s.k); s.dots[n:] = [(p/z, c) for p, c in s.dots[n:]]      # the head can have a size of its own
     hand = arm(s, sh+P(-1.5, 2), nh, D, False, na)
     if 'stick' in D:                                                                     # what it is about to throw
-        q = hand+pol(D['na'], 4); u = pol(D['stick']); s.body([([q-u*11, q+u*2, q+u*14], [1.5, 1.9, 1.3])], [WOOD, MID, MID, LIT], .3, .2, shadow=0); s.body([([q+u*5, q+u*9+P(5, 0)], [1.1, .7])], [WOOD, MID, LIT], .3, .2, shadow=0)
+        shards(s, hand+pol(D['na'], 3)+P(-3, -5), D['stick'], spread=.8)
     if D.get('sap'):                                                                     # splits in the bark, with its own colour inside
         ax = lambda x, y: hip+(sh-hip)*x+P(y, 0)
         for q in (((.18, 1), (.34, 3), (.46, 1.4), (.62, 3.6)), ((.46, 1.4), (.56, -1.6), (.72, -2)), ((.70, 1.8), (.82, 3.6), (.95, 2.4)), ((-.10, -1), (.04, 1.2), (.12, -.6))):
@@ -187,8 +188,8 @@ LOW = [dict(hip=(-13, -28), sh=(4, -33), hd=(16, -30), ha=26, nh=(14, -3), na=5,
        dict(hip=(-12, -15), sh=(7, -17), hd=(18, -15), ha=2, jaw=22, nh=(30, -12), na=-8, fh=(12, -4), fa=10, hf=(-24, -1), ff=(-19, 0), rolls=(1.2, 1.1)),
        dict(hip=(-12, -14), sh=(8, -16), hd=(19, -13), ha=6, jaw=24, nh=(29, -4), na=4, fh=(8, -4), fa=10, hf=(-24, -1), ff=(-18, 0), rolls=(1.2, 1.1)),
        dict(hip=(-13, -18), sh=(4, -28), hd=(15, -29), ha=14, jaw=10, nh=(24, -3), na=5, fh=(17, -4), fa=8, hf=(-7, 0), ff=(3, 0))]
-# Throwing a stick: the arm goes back and low, unlike the claws, and then over. The whirl: both arms go back, and sweep round
-HURL = [dict(hip=(-9, -30), sh=(0, -47), hd=(11, -52), ha=8, jaw=6, nh=(-23, -31), na=170, fh=(18, -45), fa=-20, hf=(-12, 0), ff=(5, 0), stick=-118),
+# Throwing the shards: the arm goes back and low, unlike the claws, with the points up behind it, and then over. The whirl: both arms go back, and sweep round
+HURL = [dict(hip=(-9, -30), sh=(0, -47), hd=(11, -52), ha=8, jaw=6, nh=(-23, -31), na=170, fh=(18, -45), fa=-20, hf=(-12, 0), ff=(5, 0), stick=125),
         dict(hip=(-3, -30), sh=(10, -46), hd=(20, -49), ha=8, jaw=18, nh=(34, -48), na=-15, fh=(-3, -31), fa=120, hf=(-13, 0), ff=(11, 0))]
 STIR = [dict(hip=(-9, -26), sh=(1, -40), hd=(12, -43), ha=6, jaw=10, nh=(-23, -20), na=150, fh=(-16, -33), fa=170, hf=(-12, 0), ff=(7, 0)),
         dict(hip=(-5, -28), sh=(9, -43), hd=(19, -45), ha=4, jaw=22, nh=(33, -26), na=10, fh=(33, -38), fa=-10, hf=(-13, 0), ff=(10, 0))]

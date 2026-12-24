@@ -84,7 +84,7 @@ What switching one thing off saves, measured before her brother was redrawn:
 
 ## Program
 
-**139,884 bytes, of 176,128 at most.** The boot block loads it in one piece at `0x54000`, below its own stack, so this is the limit on new code. Its tables count too. The lines of the beast's, her brother's and the flame's sprites used to be part of it, and are now loaded from the disk with the stage. It has only been tried in the emulator, with Kickstart 1.2, 1.3, 2 and 3.1. The boot block itself is 458 bytes, of 1,024 at most, with the [check for the wrong kind of Amiga](8-technical.md#the-wrong-kind-of-amiga).
+**140,256 bytes, of 176,128 at most.** The boot block loads it in one piece at `0x54000`, below its own stack, so this is the limit on new code. Its tables count too. The lines of the beast's, her brother's and the flame's sprites used to be part of it, and are now loaded from the disk with the stage. It has only been tried in the emulator, with Kickstart 1.2, 1.3, 2 and 3.1. The boot block itself is 458 bytes, of 1,024 at most, with the [check for the wrong kind of Amiga](8-technical.md#the-wrong-kind-of-amiga).
 
 The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB further along the disk too, to make room (`STAGE_SECTOR` in `load.h`, and `tools/disk.py`).
 
@@ -100,8 +100,8 @@ The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB fu
 | Copper lists | 24 |
 | Poses in use, and the scenery behind the figures | 19 |
 | Grass | 20 |
-| Beast, 56 pictures, and what it throws: 8 of a stick and 4 of the whirl. The roar and standing over her take 8 | 71 |
-| Arrow, masks for the sticks and the whirl, and the scenery behind small things | 15 |
+| Beast, 56 pictures, and what it throws: 6 of the shards and 4 of the whirl. The roar and standing over her take 8 | 71 |
+| Arrow, masks for the shards and the whirl, and the scenery behind small things | 15 |
 | Splinters, sparks and the star of a parry | 12 |
 | Colour tables, beast's and brother's sprites, start of memory | 4 |
 | The torch flame: 24 pictures, each upright and leaning both ways | 7 |

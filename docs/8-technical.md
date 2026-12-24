@@ -50,7 +50,7 @@ The chosen look is the lower picture, E. See it [scrolling](../art/placeholder/d
 | Torch flame, brother's shirt | Sprite 6, fed by the copper | Lower down the screen than the sky (see below) |
 | Beast's skull and horns, light on the arm and leg | Sprite 7, fed by the copper | The same |
 | The rest of the beast and brother | Blitter, front layer | |
-| Arrow, the beast's sticks | Blitter, front layer | Small |
+| Arrow, the beast's shards | Blitter, front layer | Small |
 | The beast's whirl | Blitter, front layer | 48 x 46 |
 
 - **Sprites 6 and 7 need help from the copper.** While the picture scrolls sideways, the chipset can't load sprite 7, or half of sprite 6 ([a fault in the original chipset](https://eab.abime.net/showthread.php?t=89276)). The sprites still work, so the copper can write their picture data on every line instead.
@@ -555,7 +555,7 @@ The heroine's movement and weapons, on step 1's single screen: [program and inst
 
 | Test player | Stages won | Won the fight at the cave, of those who reached it | Stages won with the slash and the wave, before the lunges |
 |---|---|---|---|
-| Good: parries most blows and sticks, ducks the high lunge, jumps or runs from the low one, climbs away from the whirl | 5 | 11 of 22 | 5 |
+| Good: parries most blows and shards, ducks the high lunge, jumps or runs from the low one, climbs away from the whirl | 5 | 11 of 22 | 5 |
 | Average: misses about half its parries | 0 | 0 of 10 | 0 |
 
 - **The fight takes** 53 seconds, in the middle case. The good player was hit by 33 of 163 lunges and leaps, and 10 of 28 whirls.

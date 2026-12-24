@@ -23,10 +23,10 @@ Items marked *(Proposed)* are suggestions, not yet agreed.
 The beast goes for whichever of the two is nearer. If she stands out of its reach, it goes for him.
 
 - **The beast is solid.** Neither of them can walk through it, and it can't walk through them: it strikes at whoever is in its way. A well-timed jump from higher up gets over it. It only runs through them when it is driven off.
-- **It also throws sticks.** From 70 to 240 pixels away it pulls an arm back with a stick in its hand, then throws it, spinning, at the height of her head and chest. Sticks are fast, but she can parry them, duck, or jump over. Later in the stage it throws two in a row.
-- **Sometimes it throws a whirl instead:** a spinning tangle of green leaves and orange thorns, as tall as she is, rolling slowly along the ground. She can't parry it. She has to get up on something, or go round behind her brother. In the chase, every third throw is a whirl, but only while his torch is lit.
-- **A lit torch stops sticks and whirls, at no cost.** Once it is out, either of them takes her brother if it gets to him.
-- **Orange means it can't be parried.** That goes for the whirl, both lunges and the leap: the beast flashes orange before each. Its close swipes and the sticks can be parried, and have no flash.
+- **It also throws shards of wood.** From 70 to 240 pixels away it pulls an arm back with three of them in its hand, then throws them together, points first, at the height of her head and chest. They are fast, but she can parry them, duck, or jump over. Later in the stage it throws twice in a row.
+- **Sometimes it throws a whirl instead:** a spinning wind with green leaves and orange thorns in it, as tall as she is, moving slowly along the ground. She can't parry it. She has to get up on something, or go round behind her brother. In the chase, every third throw is a whirl, but only while his torch is lit.
+- **A lit torch stops shards and whirls, at no cost.** Once it is out, either of them takes her brother if it gets to him.
+- **Orange means it can't be parried.** That goes for the whirl, both lunges and the leap: the beast flashes orange before each. Its close swipes and the shards can be parried, and have no flash.
 
 - **It always answers a blow.** A blow makes it reel, and then nothing else hurts it until it has swiped back. That swipe can't be interrupted, and it steps in as it swings. She has to parry it, duck it or get away. Blows that land too soon glance off with sparks.
 - **A parry does no harm, but buys time.** It throws the beast off balance: it doesn't attack again for 2 seconds, and she can land one blow in that time without an answer.
@@ -45,8 +45,8 @@ The beast goes for whichever of the two is nearer. If she stands out of its reac
 - **She can't get away just by running.** The arena is the cave and the trees on both sides of it. The view scrolls with her, but only as far as keeps her brother in the picture.
 - **The cave is open at both ends,** so she can run through it and come out behind the beast. If she stays in there, the beast waits outside the nearer end.
 - **It takes 14 blows to drive the beast off.** Each counts as one, whichever weapon it is.
-- **It never stands still for long.** After two blows it springs away, over her if there is no room behind it. Nothing hurts it until it lands. Then it throws sticks, sends a whirl, or goes for her with a lunge or a leap, in turn. It throws two sticks in a row, and three once it has taken half its blows.
-- **The whirl drives her up into the trees.** The beast draws both arms back for about 1.3 seconds and flashes orange twice. Then the whirl rolls along the ground towards her.
+- **It never stands still for long.** After two blows it springs away, over her if there is no room behind it. Nothing hurts it until it lands. Then it throws shards, sends a whirl, or goes for her with a lunge or a leap, in turn. It throws twice in a row, and three times once it has taken half its blows.
+- **The whirl drives her up into the trees.** The beast draws both arms back for about 1.3 seconds and flashes orange twice. Then the whirl moves along the ground towards her.
     - She has to be up on a branch or the roof of the cave, or inside the cave. It is too tall to jump.
     - A blow while the beast is drawing its arms back stops it.
     - It breaks on the rocks of the cave. It only gets to her brother if he has left the cave to help her, and then a lit torch stops it.

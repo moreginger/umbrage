@@ -141,8 +141,8 @@ static UWORD shot_angle(const struct Shot *s) {                           // 0 t
     if (s->vx < 0) a = 8 - a; return s->vy < 0 ? (16 - a) & 15 : a;
 }
 
-// ---- what the beast throws. Sticks are fast, and she can duck, jump or parry them. A whirl of leaves and thorns is big and slow, and can't be parried: she has to get up on something, or put rocks or her brother's torch in its way
-enum { STICK_FAST = 7, STICK_HIGH = 41, STICK_LIFE = 44, STICK_NEAR = 12, STICKS = 2 };   // in pixels: its speed, how high it aims above her feet, so ducking or a slide goes under it. How long it lasts, and how near it hits
+// ---- what the beast throws. Sticks (three shards of wood, drawn as one) are fast, and she can duck, jump or parry them. A whirl of leaves and thorns is big and slow, and can't be parried: she has to get up on something, or put rocks or her brother's torch in its way
+enum { STICK_FAST = 7, STICK_HIGH = 41, STICK_LIFE = 44, STICK_NEAR = 12, STICKS = 2, STICK_SLANT = 27 };   // in pixels: its speed, how high it aims above her feet, so ducking or a slide goes under it. How long it lasts, and how near it hits. STICK_SLANT: how fast it has to rise or fall to be drawn at a slant, in 16ths
 enum { WHIRL_FAST = 3, WHIRL_HIGH = 46, WHIRL_LIFE = 130, WHIRL_NEAR = 17, WHIRL_FRONT = 14 };   // taller than she can jump. WHIRL_FRONT: how far ahead of its middle it breaks on something
 static struct Stick { WORD x, y, vx, vy, fy; UWORD life; } sticks[STICKS]; static struct { WORD x, y, vx; UWORD life; } gale;
 #ifdef BOT

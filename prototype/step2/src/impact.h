@@ -16,10 +16,10 @@ static __attribute__((noinline, optimize("Os"))) void burst_dot(UWORD *p, WORD x
     if (x < 0 || x > 31 || y < 0 || y > 31) return; UWORD bit = 0x8000 >> (x & 15), *q = p + y * 6 + (x >> 4), *m = q + BURST_BYTES / 2;
     for (UWORD i = 0; i < 3; i++, q += 2, m += 2) { *m |= bit; if (colour >> i & 1) *q |= bit; else *q &= ~bit; }
 }
-static struct Pose thrown_pose[STICK_SPINS + WHIRL_TURNS];                 // what the beast throws. The pictures were loaded with its own, and each needs a mask
+static struct Pose thrown_pose[STICK_WAYS + WHIRL_TURNS];                 // what the beast throws. The pictures were loaded with its own, and each needs a mask
 static __attribute__((noinline, optimize("Os"))) void thrown_setup(void) {
-    for (UWORD k = 0; k < STICK_SPINS + WHIRL_TURNS; k++) {
-        const struct Frame *f = beast_frames + BF_STICK + k; UWORD w = f->words, n = w * f->h; UWORD *p = (UWORD *)(chip_beast + f->ofs), *m = chip(n * 6); thrown_pose[k] = (struct Pose){ (UBYTE *)p, 0, f->dx, f->dy + (k < STICK_SPINS ? STICK_MIDDLE : 0), w, f->h, 0, (UBYTE *)m };
+    for (UWORD k = 0; k < STICK_WAYS + WHIRL_TURNS; k++) {
+        const struct Frame *f = beast_frames + BF_STICK + k; UWORD w = f->words, n = w * f->h; UWORD *p = (UWORD *)(chip_beast + f->ofs), *m = chip(n * 6); thrown_pose[k] = (struct Pose){ (UBYTE *)p, 0, f->dx, f->dy + (k < STICK_WAYS ? STICK_MIDDLE : 0), w, f->h, 0, (UBYTE *)m };
         for (UWORD y = f->h; y; y--, p += w * 3, m += w * 3) for (UWORD x = 0; x < w; x++) m[x] = m[x + w] = m[x + w * 2] = p[x] | p[x + w] | p[x + w * 2];
     }
 }

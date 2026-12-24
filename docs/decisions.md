@@ -153,6 +153,7 @@
 | 2026-12-24 | The cave is open at both ends during the fight. Her brother stays in it until the beast is driven off | It is drawn as a way through |
 | 2026-12-24 | The disk switches a PAL Amiga to NTSC if it can. If not, or if memory is missing, it stops with one short message | On PAL the heroine can't be seen |
 | 2026-12-24 | The switch assumes that the screen can show 60 Hz, with no question first | Most modern setups can |
+| 2026-12-24 | The stick is now three shards of wood that don't spin, and the whirl is a wind with leaves in it. Both are shaded, with no outlines | The stick looked like a grey bone, and outlines didn't match the rest of the game |
 
 ## Open
 
