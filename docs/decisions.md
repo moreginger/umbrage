@@ -147,6 +147,10 @@
 | 2026-12-24 | A parry does no damage, but the beast can't attack again straight away | Parrying is for staying alive, not for winning |
 | 2026-12-24 | The slash and the wave are slower | More time to dodge |
 | 2026-12-24 | Brambles slow the heroine and her brother down, and one swipe clears them. The beast swipes them away. Replaces blocking the way | They were already drawn as cut down after one swipe, but still blocked the way |
+| 2026-12-24 | The beast throws sticks, which can be parried, and a slow green whirl, which can't. Replaces the slash and the wave | They stand out better, and are more fun to play |
+| 2026-12-24 | A lit torch stops both at no cost. Neither can get into the cave | The flame is what keeps her brother safe |
+| 2026-12-24 | The beast has a high lunge to duck and a low one to get away from, each with its own warning. The leap is kept for reaching her up high | She couldn't tell how to dodge the leap |
+| 2026-12-24 | The cave is open at both ends during the fight. Her brother stays in it until the beast is driven off | It is drawn as a way through |
 
 ## Open
 

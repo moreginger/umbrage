@@ -1,5 +1,7 @@
 // A test player, to find out whether a stage can be won and how hard it is. Only in builds made with -DBOT. cfg.bot is how good it is: 1 hardly fights, 2 makes many mistakes, 3 plays well.
 volatile WORD scare_log[8][6];                                  // for each time he was reached: when, where he was, what he and the beast were doing, how far off she was, and what she was doing
+volatile WORD whirl_log[8];                                      // whirls that got to her brother: how many, and for the last one the torch, when, and the state of the game
+volatile WORD late_log[16][8];                                  // for each late update: when, how long it took, the beast's picture, which small things were about, and what else was going on
 static UWORD bot_seed, bot_keys, bot_for, bot_next, bot_nap;
 static UWORD chance(UWORD of256) { bot_seed = bot_seed * 25173 + 13849; return (bot_seed >> 8) < of256; }
 static UWORD bot_does(UWORD keys, UWORD n, UWORD then) { bot_keys = keys; bot_for = n; bot_next = then; return keys; }   // hold these for n updates, then these for one
@@ -10,6 +12,7 @@ static UWORD bot_stick(void) {
         if (cfg.bot & 0x4000 && rules.fought == 90) { rules.life = 0; rules.torch = cfg.bot >> 12 & 3; }   // knocked out there, with this much of the torch left
         return cfg.seed == 60 && room(TALL) ? STICK_DOWN | STICK_RIGHT : cfg.seed == 60 && her.x < PX(1) * (CAVE * 256L + 155) ? STICK_DOWN | STICK_RIGHT : cfg.seed == 60 ? STICK_DOWN : 0;
     }
+    if (cfg.bot & 0x8000) { if (rules.updates < 3) rules.torch = cfg.bot >> 12 & 3; if (cfg.bot & 1024) rules.throws = WHIRL_EVERY; if (cfg.bot & 1024 && (gale.life || sticks[0].life || sticks[1].life)) her.safe = 2; return rules.updates < (cfg.bot & 1024 ? 100 + (cfg.seed & 15) * 12 : 130) ? STICK_RIGHT : STICK_DOWN; }   // only ducks, so what the beast throws goes on to her brother
     if (cfg.bot & 2048 && !rules.gone && her.mode <= M_CROUCH && !her.air && mind.state < B_FEAR) {   // swings once, ducks what comes back, and swings again
         WORD d = (WORD)(foe.x >> 4) - (WORD)(her.x >> 4); if (d > -80 && d < 80 && (mind.state == B_CLAW || mind.state == B_HURT || foe.tough)) return mind.state == B_CLAW && mind.at > 9 && her.mode == M_CROUCH ? 0 : STICK_DOWN;
     }
@@ -22,20 +25,26 @@ static UWORD bot_stick(void) {
     WORD me = her.x >> 4, h = her.h >> 4, he = lad.x >> 4, d = (WORD)(foe.x >> 4) - me, far = d < 0 ? -d : d; UWORD to = d < 0 ? STICK_LEFT : STICK_RIGHT, good = cfg.bot & 3, there = !rules.gone && far < 235 && mind.state < B_FEAR;
     if (her.air && her.mode <= M_CROUCH && lad.waits && h > lad.top - 8) { WORD off = (me - lad.edge) * lad.dir; if (off > -8 && off < 60) return off > 16 ? (lad.dir > 0 ? STICK_LEFT : STICK_RIGHT) : off < 0 ? (lad.dir > 0 ? STICK_RIGHT : STICK_LEFT) : 0; }   // comes down by the edge he needs help with
     if (her.mode == M_HELP) return 0; if (her.mode == M_LEDGE) return STICK_UP; if (her.mode > M_CROUCH || her.air) return her.air ? (her.left ? STICK_LEFT : STICK_RIGHT) : 0;
-    if (rules.fight == FIGHTING && ((mind.state == B_CLAW && mind.flings == 2) || (slash.life && slash.low))) {   // the wave: up onto the nearest thing
-        static UWORD sleeps, was; if (was != rules.waves + (mind.state == B_CLAW && mind.flings == 2)) { was = rules.waves + (mind.state == B_CLAW && mind.flings == 2); sleeps = chance(good == 3 ? 20 : good == 2 ? 90 : 200); }
+    if (rules.fight == FIGHTING && ((mind.state == B_THROW && mind.flings == 2) || gale.life)) {   // the whirl: up onto the nearest thing
+        static UWORD sleeps, was; UWORD n = rules.waves + (mind.state == B_THROW && mind.flings == 2 && mind.at <= STIR_FOR + 1); if (was != n) { was = n; sleeps = chance(good == 3 ? 20 : good == 2 ? 90 : 200); }
         if (!sleeps && her.mode == M_MOVE) {
-            static const WORD from[2][2] = { { 4, -1 }, { 86, 1 } }; WORD at = me - CAVE * 256, best = 999, way = 1; if (h > 44) return 0;
-            for (UWORD i = 0; i < 2; i++) { WORD o = from[i][0] - at; if ((o < 0 ? -o : o) < (best < 0 ? -best : best)) { best = o; way = from[i][1]; } }
+            static const WORD from[3][2] = { { 4, -1 }, { 86, 1 }, { 236, -1 } }; WORD at = me - CAVE * 256, best = 999, way = 1; if (h > 44) return 0;
+            for (UWORD i = 0; i < 3; i++) { WORD o = from[i][0] - at; if ((o < 0 ? -o : o) < (best < 0 ? -best : best)) { best = o; way = from[i][1]; } }
             return best > 5 ? STICK_RIGHT : best < -5 ? STICK_LEFT : bot_does(STICK_UP | (way > 0 ? STICK_RIGHT : STICK_LEFT), 16, STICK_UP);
         }
     }
-    if (slash.life && !slash.low && (her.mode == M_MOVE || her.mode == M_CROUCH)) {   // the slash: duck it, or be hit
-        static UWORD nap; if (slash.life > SLASH_LIFE - 3) nap = chance(good == 3 ? 50 : good == 2 ? 130 : 220);
-        WORD a = (slash.x - me) * (slash.vx < 0 ? 1 : -1); if (!nap && a > -20 && a < 70) return STICK_DOWN;
+    if (rules.fight != FIGHTING && gale.life && rules.torch && her.mode <= M_CROUCH) {   // the whirl in the chase: round behind him, as his torch stops it
+        static UWORD sleeps, was; if (was != rules.waves) { was = rules.waves; sleeps = chance(good == 3 ? 20 : good == 2 ? 90 : 200); } WORD to_him = he - me; if (!sleeps && (gale.vx > 0 ? gale.x < me && to_him > -24 : gale.x > me && to_him < 24)) { if (h == ground_at(me) && room(TALL) && !in_its_way(me, h, gale.vx, 40)) return gale.vx > 0 ? STICK_RIGHT : STICK_LEFT; }
     }
-    if (there && mind.state == B_CLAW && mind.flings == 1 && far < 90 && (her.mode == M_MOVE || her.mode == M_CROUCH)) {   // it is about to throw one from close by: down in time
-        static UWORD nod; if (mind.at < 2) nod = chance(good == 3 ? 40 : good == 2 ? 130 : 230); if (!nod && mind.at > 3) return STICK_DOWN; if (nod) return 0;
+    for (const struct Stick *q = sticks; q != sticks + STICKS; q++) if (q->life && (her.mode == M_MOVE || her.mode == M_CROUCH)) {   // a stick: parry it, or duck
+        static UWORD nap; if (q->life > STICK_LIFE - 3) nap = chance(good == 3 ? 40 : good == 2 ? 130 : 220) ? 2 : chance(120);
+        WORD a = (q->x - me) * (q->vx < 0 ? 1 : -1); if (a < -14 || a > 80 || nap == 2) continue;
+        if (nap) return STICK_DOWN; if (a < 40 && her.guard <= TOO_SOON) return bot_does(STICK_FIRE, 2, 0); return 0;
+    }
+    if (there && ((mind.state == B_COIL && mind.how) || mind.state == B_LUNGE)) {   // a lunge: down for the high one. Away from the low one, and over it if it gets near
+        static UWORD miss; if (mind.state == B_COIL && mind.at < 2) miss = chance(good == 3 ? 30 : good == 2 ? 110 : 210); if (miss || (mind.state == B_COIL && mind.at < 7)) return 0;
+        if (mind.how == HIGH) return STICK_DOWN; if (her.mode == M_CROUCH) return 0;
+        UWORD away = d < 0 ? STICK_RIGHT : STICK_LEFT; if (mind.state == B_LUNGE && far < 84 && far > 20) return bot_does(STICK_UP | away, 12, away); return away;
     }
     if (there && (mind.state == B_COIL || mind.state == B_LEAP) && her.mode == M_MOVE) {   // it is going to leap, which can't be parried: run as it sets off, away from it, or under it at the end of the way
         static UWORD late, way; if (mind.state == B_COIL && mind.at < 3) late = chance(good == 3 ? 30 : good == 2 ? 100 : 200) ? 99 : 7 + (chance(128) ? 2 : 0), way = 0;

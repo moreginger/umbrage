@@ -3,7 +3,9 @@
 enum { MAP_WORDS = SECTIONS * SECTION_COLS * MAP_ROWS, STAGE_SECTOR = 32 * 11, TILE_BYTES = TILES * 96, BACK_ROW = 92, BACK_BYTES = BACK_H * BACK_ROW * 2 };   // the back layer is widened to 92 bytes a row, so it can wrap
 #define EVEN __attribute__((aligned(4)))
 enum { SOUND_BYTES = SAMPLE_BYTES + EFFECT_BYTES };                // the music, then the effects
-static UBYTE hero_bin[HERO_BYTES] EVEN, hero_left_bin[HERO_BYTES] EVEN, brother_mem[BROTHER_BYTES] EVEN, music_bin[MUSIC_BYTES] EVEN; static UWORD map_bin[MAP_WORDS];
+static UBYTE hero_bin[HERO_BYTES] EVEN, hero_left_bin[HERO_BYTES] EVEN, brother_mem[BROTHER_BYTES] EVEN, music_bin[MUSIC_BYTES] EVEN; static UWORD map_bin[MAP_WORDS], beast_accents[ALL_LINES * 3];   // the lines of sprites 6 and 7: the beast's, her brother's, then the flame's
+#define brother_accents (beast_accents + BEAST_LINES * 3)
+#define flame_lines (brother_accents + BROTHER_LINES * 3)
 static UBYTE soft_drums[DRUM_BYTES] EVEN;                                  // the drums at half the loudness, for the processor only. Made while loading
 static UBYTE *const chip_samples = (UBYTE *)(0x80000 - ((SOUND_BYTES + 7) & ~7));
 #define chip_beast (chip_samples - ((BEAST_BYTES + 7) & ~7))
@@ -32,12 +34,12 @@ __attribute__((used)) void blank_done(void) {                  // the vertical b
     if (disk.trouble != asked) { asked = disk.trouble; put(4, asked ? "Is the Umbrage disk in the drive?" : "                                 "); }
 }
 static UWORD half_flip(UWORD x) { x = x >> 8 | x << 8; return (x >> 4 & 0x0f0f) | (x << 4 & 0xf0f0); }   // the beast and her brother are kept half flipped: see "Flipping" in Technical
-static void half_flip_all(UBYTE *d, UWORD bytes) { UWORD *p = (UWORD *)d; for (UWORD n = bytes >> 1; n; n--, p++) *p = half_flip(*p); }
+static void half_flip_all(UBYTE *d, ULONG bytes) { UWORD *p = (UWORD *)d; for (UWORD n = bytes >> 1; n; n--, p++) *p = half_flip(*p); }
 static void load_stage(void) {
     UBYTE *packed = (UBYTE *)0x8000, *work = packed + ((PACKED_2 + 1023) & ~511); disk_raw = (UBYTE *)0x4000;                  // chip memory that setup() will use later
-    _Static_assert(BEAST_BYTES <= TILE_BYTES && BACK_H * (BACK_W / 4) <= TILE_BYTES, "the tiles should be what needs the most room to unpack");
+    enum { MOST = TILE_BYTES > BEAST_BYTES + 0 ? TILE_BYTES + 0 : BEAST_BYTES + 0 }; _Static_assert(BACK_H * (BACK_W / 4) <= MOST, "the tiles or the beast should be what needs the most room to unpack");
     enum { FREE_TO = 0x80000 - SOUND_BYTES - BEAST_BYTES - TILE_BYTES - BACK_BYTES - 64 };
-    _Static_assert(0x8000 + PACKED_1 + 512 <= 0x80000 - SOUND_BYTES - 8 && 0x8000 + PACKED_2 + 1024 + TILE_BYTES <= FREE_TO, "no room to unpack");
+    _Static_assert(0x8000 + PACKED_1 + 512 <= 0x80000 - SOUND_BYTES - 8 && 0x8000 + PACKED_2 + 1024 + MOST <= FREE_TO, "no room to unpack");
     clear_page(); page_at = 100; put(10, "UMBRAGE OF THE BEAST"); page_at = 116; put(15, "LOADING..."); page_at = 140; show_page();
     *(volatile APTR *)0x64 = (APTR)disk_int; *(volatile APTR *)0x6c = (APTR)blank_int; fields = 0;
     hw.intreq = 0x7fff; hw.intena = INTF_SETCLR | INTF_INTEN | INTF_VERTB | INTF_DSKBLK;
@@ -46,11 +48,12 @@ static void load_stage(void) {
     unpack(packed + AT_RIGHT, hero_bin); heroine(hero_bin); unpack(packed + AT_LEFT, hero_left_bin);
     while (disk.busy) {} disk_start(STAGE_SECTOR + SECOND_SECTOR, PACKED_2, packed); heroine(hero_left_bin);
     unpack(packed + AT_TILES, work); { const UBYTE *s = work; for (UWORD p = 0; p < 3; p++) for (UWORD x = 0; x < 2; x++) s = down(s, chip_tiles + p * 2 + x, 6, TILES * 16); }
-    unpack(packed + AT_BEAST, work); figures(work, chip_beast, beast_size, BEAST_FRAMES); half_flip_all(chip_beast, BEAST_BYTES);
+    unpack(packed + AT_BEAST, work); figures(work, chip_beast, beast_size, BEAST_FRAMES); half_flip_all(chip_beast, BEAST_BYTES); half_flip_all(chip_beast + beast_frames[BF_STICK].ofs, beast_frames[BF_WHIRL + WHIRL_TURNS - 1].ofs + beast_frames[BF_WHIRL + WHIRL_TURNS - 1].words * beast_frames[BF_WHIRL + WHIRL_TURNS - 1].h * 6 - beast_frames[BF_STICK].ofs);   // but not what it throws: that is drawn as it is
     unpack(packed + AT_BROTHER, work); figures(work, brother_mem, brother_size, BROTHER_FRAMES); half_flip_all(brother_mem, BROTHER_BYTES);
     unpack(packed + AT_BACK, work); const UBYTE *s = work; for (UWORD x = 0; x < BACK_W / 8; x++) for (UWORD p = 0; p < 2; p++, s += BACK_H) for (UWORD at = x; at < BACK_ROW; at += BACK_W / 8) down(s, chip_back + 2 + p * BACK_ROW + at, BACK_ROW * 2, BACK_H);
     unpack(packed + AT_MUSIC, music_bin);
     unpack(packed + AT_MAP, work); for (UWORD i = 0; i < MAP_WORDS; i++) map_bin[i] = work[i] << 8 | work[i + MAP_WORDS];
+    unpack(packed + AT_LINES, work); { const UBYTE *s = work; UWORD *d = beast_accents; for (UWORD i = 0; i < ALL_LINES; i++, s++) { *d++ = *s << 8 | s[ALL_LINES]; *d++ = i < BEAST_LINES ? 0x17c : 0x174; *d++ = s[ALL_LINES * 2UL] << 8 | s[ALL_LINES * 3UL]; } }
     while (disk.busy) {}
     disk_off(); loading.ms = (ULONG)fields * 1000 / 60; loading.errors = disk.errors; hw.intena = 0x7fff; hw.intreq = 0x7fff;
 }

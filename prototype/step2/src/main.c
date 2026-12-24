@@ -142,7 +142,8 @@ struct Figure {
     const struct Frame *frames; const UBYTE *art; UWORD in_chip;      // artwork, stored half mirrored
     UBYTE *buf[2], *mask[2]; UWORD use; struct Pose pose[2];
 };
-static struct Figure beast, brother; static struct Pose arrow[SMALLS]; static UBYTE *small_save[4];
+enum { SMALL_ONES = 5 };                                       // small things: two arrows, two sticks or a whirl, and a burst
+static struct Figure beast, brother; static struct Pose arrow[SMALLS]; static UBYTE *small_save[SMALL_ONES];
 static UBYTE mirror[256];
 
 // Mirroring with the blitter. Each pass swaps neighbouring groups of bits: 8 at a time, then 4, 2 and 1. One pass does
@@ -335,7 +336,7 @@ static void clean(struct Layer *l, WORD x, WORD y, WORD w, WORD h, const struct 
 static void gate(WORD bottom, UWORD slots, WORD view_y) {     // at most 128 slots a line are free, so the blitter can start this early without overtaking the beam
     WORD low = bottom - view_y; if (low > 235) low = 235; gate_now = low - (WORD)(slots >> 7);
 }
-static struct Back { const UBYTE *from; UBYTE *to; UWORD mod, size; WORD bottom; } backs[8]; static UWORD back_n;
+static struct Back { const UBYTE *from; UBYTE *to; UWORD mod, size; WORD bottom; } backs[12]; static UWORD back_n;
 static struct Op *fast_undo(struct Op *o, const struct Back *end, UWORD n, WORD view_y);
 static void later_erase_small(struct Layer *l, WORD view_y, UWORD still) {   // still: everything is where it was, so turn round the blits that did the saving
     if (still) { if (back_n) op_end = fast_undo(op_end, backs + back_n, back_n, view_y); return; }
@@ -653,7 +654,7 @@ static void take_over(void) {
 }
 static SMALL void setup(void) {
     hw.dmacon = 0x7fff; chip_next = 0x400; chip_end = CHIP_END; hw.intena = 0x7fff; pending = 0; key_down = 0;
-    memset((void *)&stats, 0, sizeof stats); stats.fast_data = sizeof brother_mem + sizeof hero_bin + sizeof hero_left_bin + sizeof music_bin + sizeof map_bin;
+    memset((void *)&stats, 0, sizeof stats); stats.fast_data = sizeof brother_mem + sizeof hero_bin + sizeof hero_left_bin + sizeof music_bin + sizeof map_bin + sizeof beast_accents;
     for (UWORD i = 0; i < 256; i++) { UBYTE m = 0; for (UWORD b = 0; b < 8; b++) if (i >> b & 1) m |= 128 >> b; mirror[i] = m; }
     back_n = 0; op_end = op_next = ops; stale_x = stale_y = 32767;   // nothing left over from the last run
     LINES = 272; TOTAL = (LONG)LINES * LINE; pending_row = 0;
@@ -679,20 +680,20 @@ static SMALL void setup(void) {
         brother.buf[i] = (UBYTE *)chip(rb * 2 + 256) + 16; beast.mask[i] = chip(bb / 3); brother.mask[i] = chip(rb / 3); hero_buf[i] = (UBYTE *)chip(SPR_BYTES + 8) + 8;
     }
     { patch_setup(&behind[0], BEAST_MAXW + 2, ((BEAST_MAXH + 30) & ~15) + PATCH_MORE); patch_setup(&behind[1], BROTHER_MAXW + 2, ((BROTHER_MAXH + 30) & ~15) + PATCH_MORE); }
-    for (UWORD i = 0; i < 4; i++) small_save[i] = chip(900);
+    for (UWORD i = 0; i < SMALL_ONES; i++) small_save[i] = chip((WHIRL_WORDS + 1) * 6 * WHIRL_ROWS);
     UBYTE *ar = chip(ARROW_BYTES), *am = chip(SMALLS * 32); copy(ar, arrows_bin, ARROW_BYTES);
     for (UWORD i = 0; i < SMALLS; i++, ar += 96, am += 32) { make_mask(am, ar, 1, 16); arrow[i] = (struct Pose){ ar, am, -8, -8, 1, 16 }; }
     for (UWORD i = 0; i < SMALLS; i++) {         // masks with all three planes in them, so small things take one blit
         struct Pose *q = &arrow[i]; UWORD *to = chip(q->w * q->h * 6); const UWORD *from = (const UWORD *)q->mask; q->mask3 = (UBYTE *)to; wait_blit();
         for (UWORD y = 0; y < q->h; y++, from += q->w) for (UWORD k = 0; k < 3; k++) for (UWORD x = 0; x < q->w; x++) *to++ = from[x];
     }
-    for (UWORD i = 0; i < 2; i++) { acc_chip[i] = chip(ACCENT_LINES * 6); acc_key[i] = ~0UL; } impact_setup(); for (UWORD i = 0; i < 2; i++) mix.buf[i] = chip(MIX_BYTES); flame_chip = chip(sizeof flame_lines); copy(flame_chip, flame_lines, sizeof flame_lines);
+    for (UWORD i = 0; i < 2; i++) { acc_chip[i] = chip(ACCENT_LINES * 6); acc_key[i] = ~0UL; } impact_setup(); for (UWORD i = 0; i < 2; i++) mix.buf[i] = chip(MIX_BYTES); flame_chip = chip(FLAME_LINES * 6); copy(flame_chip, flame_lines, FLAME_LINES * 6);
     nothing = chip(1200); memset(nothing, 0, 1200); hw.spr[6].dataa = hw.spr[6].datab = hw.spr[7].dataa = hw.spr[7].datab = 0;   // scrolling breaks sprites 6 and 7: keep them blank
     hero_key = ~0UL; hero_use = 0;
     music_start_up(chip_samples, cfg.music ? cfg.music - 1 : 0);
     // set aside what the full game would need, on top of the smaller amounts loaded here
     stats.chip_used = chip_next + 0x80000 - chip_end;
-    { ULONG full = 65 * 1024L - BEAST_BYTES; full += 160 * 1024L - SOUND_BYTES + 10 * 1024L; chip(full); }
+    { ULONG full = 80 * 1024L - BEAST_BYTES; full += 160 * 1024L - SOUND_BYTES + 10 * 1024L; chip(full); }
     stats.chip_reserved = chip_next + 0x80000 - chip_end;
     // display
     hw.bplcon0 = 0x5600; hw.bplcon2 = 0x1b; hw.diwstrt = TOP << 8 | (0x81 - !!EDGES); hw.diwstop = ((TOP + 240) & 255) << 8 | (EDGES ? 0xbc : 0xc1); hw.ddfstrt = 0x30; hw.ddfstop = 0xd0;   // with black borders the picture is 316 pixels wide, to end where the copper can change the sky
@@ -700,7 +701,7 @@ static SMALL void setup(void) {
     for (UWORD i = 0; i < 32; i++) hw.color[i] = 0;
     for (UWORD i = 0; i < 7; i++) hw.color[i + 1] = pal_front[i];
     for (UWORD i = 0; i < 15; i++) hw.color[i + 17] = pal_hero[i];
-    memset(&her, 0, sizeof her); memset(shots, 0, sizeof shots); slash.life = 0; memset(&foe, 0, sizeof foe); memset(&bro, 0, sizeof bro); flash = 0; look = AHEAD;
+    memset(&her, 0, sizeof her); memset(shots, 0, sizeof shots); memset(sticks, 0, sizeof sticks); gale.life = 0; memset(&foe, 0, sizeof foe); memset(&bro, 0, sizeof bro); flash = 0; look = AHEAD;
     rules_start(); her.x = PX(1) * (START * 256L + 80);
 #ifdef BOT
     if (cfg.bot & 8) { her.x += PX(1) * (LENGTH - 2) * 256L; rules.fight = WON; }      // near the end, to look at it
@@ -799,10 +800,11 @@ static UWORD run(void) {                                       // returns 1 to s
             else for (const struct Rect *q = s->rect, *e = q + s->rects; q != e; q++) if (!q->who && (q->x < wx || (q->x < drawn_x && wx < drawn_x) || q->x + q->w > end_x || q->y < wy || q->y + q->h > end_y)) { still = 0; break; }
             job(J_COPPER); patch_list(l, s, &v);
             job(J_ERASE); op_end = op_next = ops; gate_passed = -999; play_from = last_flip; if (t == t0) old_y = v.y;
-            static struct Big small[4]; UWORD n = 3; static struct Rect was[8]; UWORD olds = 0;
+            static struct Big small[SMALL_ONES]; UWORD n = 2; static struct Rect was[8]; UWORD olds = 0;
             for (UWORD i = 0; i < 2; i++) { const struct Shot *q = &shots[i]; small[i].p = &arrow[shot_angle(q)]; small[i].y = GROUND + 1 - q->y; small[i].x = q->life && small[i].y - 16 >= v.y ? q->x : -2000; }   // the top 8 lines are for scenery only, and the beam is back there too soon
-            small[2].p = &arrow[SLASH + (slash.vx < 0)]; small[2].y = GROUND + 1 - slash.y; small[2].x = slash.life && small[2].y - 16 >= v.y ? slash.x : -2000; if (slash.low) small[2].p = &wave_pose[t >> 1 & 1];
-            if (burst.left) { small[3].p = burst_now(); small[3].y = GROUND + 1 - burst.h; small[3].x = small[3].y - 24 >= v.y ? burst.x : -2000; n = 4; }
+            if (gale.life) { small[n].p = &thrown_pose[STICK_SPINS + (gale.vx < 0 ? 3 - (t >> 1 & 3) : t >> 1 & 3)]; small[n].y = GROUND + 1 - gale.y; small[n++].x = gale.x; }
+            else for (const struct Stick *q = sticks; q != sticks + STICKS; q++) if (q->life) { UWORD k = q->life >> 1 & 7; small[n].p = &thrown_pose[q->vx < 0 ? k : 7 - k]; small[n].y = GROUND + 1 - q->y; small[n].x = small[n].y - 22 >= v.y ? q->x : -2000; n++; }
+            if (burst.left && !gale.life) { small[n].p = burst_now(); small[n].y = GROUND + 1 - burst.h; small[n].x = small[n].y - 24 >= v.y ? burst.x : -2000; n++; }
             for (UWORD i = 1; i < n; i++) for (UWORD j = i; j && small[j].y < small[j - 1].y; j--) { struct Big q = small[j]; small[j] = small[j - 1]; small[j - 1] = q; }   // highest first: the beam comes back to it soonest
             find_layer(s); later_erase_small(s, old_y, still); back_n = 0;
             static struct Zone zone[12]; before_n = s->rects; for (UWORD i = 0; i < before_n; i++) before[i] = s->rect[i];   // for breeze.h
@@ -816,7 +818,7 @@ static UWORD run(void) {                                       // returns 1 to s
             if (!usual) { olds = 0; for (UWORD m = 0; m < s->rects; m++) if (s->rect[m].who || s->rect[m].x < drawn_x) was[olds++] = s->rect[m]; }
             UWORD first = !big_over && big[1].now.y < big[0].now.y; s->rects = 0;
             things.hits = 0;
-            for (UWORD pass = 0, todo = 15; ; pass++) {             // small things that touch a big one, now or as it was, go after it: straight after the first if they are clear of the second, as the beam may be close behind
+            for (UWORD pass = 0, todo = 31; ; pass++) {             // small things that touch a big one, now or as it was, go after it: straight after the first if they are clear of the second, as the beam may be close behind
                 if (!todo) {}
                 else if (usual) {
                     struct Big *b = small; UBYTE **save = small_save; things.zone = zone; things.zones = pass ? 0 : zones; things.view_y = v.y; things.n = n; things.todo = todo;
@@ -880,7 +882,11 @@ static UWORD run(void) {                                       // returns 1 to s
         while ((WORD)(fields - goal) < 0) {}
         job(J_WAIT);
         if ((UWORD)(t - t0) > 2) {                                             // the first updates include start-up work
-            stats.updates++; stats.late += late; stats.work_sum += work; if (work > stats.work_max) { stats.work_max = work; stats.worst_at = t; }
+            stats.updates++; stats.late += late;
+#ifdef BOT
+            if (late) { extern volatile WORD late_log[16][8]; static UWORD ln; volatile WORD *q = late_log[ln++ & 15]; q[0] = t; q[1] = work >> 8; q[2] = shown_b.frame; q[3] = (gale.life != 0) + (sticks[0].life != 0) * 2 + (sticks[1].life != 0) * 4 + (shots[0].life != 0) * 8 + (shots[1].life != 0) * 16 + (burst.left != 0) * 32; q[4] = big_over; q[5] = mind.state; q[6] = her.mode; q[7] = foe_flash; }
+#endif
+ stats.work_sum += work; if (work > stats.work_max) { stats.work_max = work; stats.worst_at = t; }
             if ((UWORD)(fields - last_flip) > stats.longest) stats.longest = fields - last_flip;
             UWORD bk = work / 1493; stats.bucket[bk > 15 ? 15 : bk]++;
             for (UWORD j = 0; j < JOBS; j++) { stats.last[j] = acc[j]; stats.sum[j] += acc[j]; if (acc[j] > stats.max[j]) stats.max[j] = acc[j]; }

@@ -66,6 +66,8 @@ def stand(D, walk=None, pose=None):
     if D['ragged']: s.locks([(sh+P(-5+i*2.8, -2+abs(i-1)), 112-i*7, 11) for i in range(4)], C, .36, 51, base=2.5)
     n = len(s.dots); z = s.k/D.get('headsize', s.k); size(D.get('headsize', s.k)); D['face'](s, hd*z, D['ha'], D['jaw'], D); size(s.k); s.dots[n:] = [(p/z, c) for p, c in s.dots[n:]]      # the head can have a size of its own
     hand = arm(s, sh+P(-1.5, 2), nh, D, False, na)
+    if 'stick' in D:                                                                     # what it is about to throw
+        q = hand+pol(D['na'], 4); u = pol(D['stick']); s.body([([q-u*11, q+u*2, q+u*14], [1.5, 1.9, 1.3])], [WOOD, MID, MID, LIT], .3, .2, shadow=0); s.body([([q+u*5, q+u*9+P(5, 0)], [1.1, .7])], [WOOD, MID, LIT], .3, .2, shadow=0)
     if D.get('sap'):                                                                     # splits in the bark, with its own colour inside
         ax = lambda x, y: hip+(sh-hip)*x+P(y, 0)
         for q in (((.18, 1), (.34, 3), (.46, 1.4), (.62, 3.6)), ((.46, 1.4), (.56, -1.6), (.72, -2)), ((.70, 1.8), (.82, 3.6), (.95, 2.4)), ((-.10, -1), (.04, 1.2), (.12, -.6))):
@@ -169,3 +171,21 @@ LEAP = [(7, dict(hip=(-12, -19), sh=(4, -32), hd=(16, -32), ha=10, jaw=4, nh=(-8
         (3, dict(hip=(-4, -35), sh=(12, -49), hd=(23, -53), ha=0, jaw=16, nh=(24, -29), na=10, fh=(29, -38), fa=0, hf=(-20, -2), ff=(-14, 0), rolls=(1., .9))),
         (0, dict(hip=(-7, -35), sh=(10, -48), hd=(21, -50), ha=4, jaw=22, nh=(25, -26), na=20, fh=(29, -35), fa=5, hf=(-24, -15), ff=(-16, -8), rolls=(1.2, .9)))]
 def leap(D, i): return stand(D, pose=LEAP[i][1])
+# The two lunges, each with its own warning. The outlines have to tell them apart: one is tall, the other is flat on the ground.
+# High: it rears up with its arms spread, then flies flat at head height. There is a gap of at least 32 pixels below it
+HIGH = [dict(hip=(-6, -33), sh=(-3, -52), hd=(5, -59), ha=-18, jaw=12, nh=(17, -59), na=-60, fh=(-19, -56), fa=-130, hf=(-8, 0), ff=(6, 0)),
+        dict(hip=(-5, -35), sh=(-6, -54), hd=(-1, -64), ha=-46, jaw=22, nh=(17, -72), na=-65, fh=(-25, -69), fa=-125, hf=(-6, 0), ff=(9, -9)),
+        dict(hip=(-9, -40), sh=(8, -48), hd=(19, -49), ha=4, jaw=14, nh=(28, -44), na=0, fh=(27, -52), fa=-10, hf=(-24, -18), ff=(-21, -34), rolls=(1.2, 1.1)),
+        dict(hip=(-9, -45), sh=(10, -47), hd=(21, -47), ha=0, jaw=24, nh=(30, -42), na=8, fh=(29, -50), fa=-5, hf=(-24, -42), ff=(-21, -47), rolls=(1.5, 1.4))]
+# Low: it drops onto its hands with its back end up, then skids along the ground, and digs its claws in to stop
+LOW = [dict(hip=(-13, -28), sh=(4, -33), hd=(16, -30), ha=26, nh=(14, -3), na=5, fh=(21, -5), fa=5, hf=(-17, 0), ff=(-8, 0)),
+       dict(hip=(-15, -32), sh=(5, -21), hd=(18, -15), ha=8, jaw=14, nh=(22, -3), na=5, fh=(14, -4), fa=8, hf=(-23, 0), ff=(-13, 0)),
+       dict(hip=(-12, -15), sh=(7, -17), hd=(18, -15), ha=2, jaw=22, nh=(30, -12), na=-8, fh=(12, -4), fa=10, hf=(-24, -1), ff=(-19, 0), rolls=(1.2, 1.1)),
+       dict(hip=(-12, -14), sh=(8, -16), hd=(19, -13), ha=6, jaw=24, nh=(29, -4), na=4, fh=(8, -4), fa=10, hf=(-24, -1), ff=(-18, 0), rolls=(1.2, 1.1)),
+       dict(hip=(-13, -18), sh=(4, -28), hd=(15, -29), ha=14, jaw=10, nh=(24, -3), na=5, fh=(17, -4), fa=8, hf=(-7, 0), ff=(3, 0))]
+# Throwing a stick: the arm goes back and low, unlike the claws, and then over. The whirl: both arms go back, and sweep round
+HURL = [dict(hip=(-9, -30), sh=(0, -47), hd=(11, -52), ha=8, jaw=6, nh=(-23, -31), na=170, fh=(18, -45), fa=-20, hf=(-12, 0), ff=(5, 0), stick=-118),
+        dict(hip=(-3, -30), sh=(10, -46), hd=(20, -49), ha=8, jaw=18, nh=(34, -48), na=-15, fh=(-3, -31), fa=120, hf=(-13, 0), ff=(11, 0))]
+STIR = [dict(hip=(-9, -26), sh=(1, -40), hd=(12, -43), ha=6, jaw=10, nh=(-23, -20), na=150, fh=(-16, -33), fa=170, hf=(-12, 0), ff=(7, 0)),
+        dict(hip=(-5, -28), sh=(9, -43), hd=(19, -45), ha=4, jaw=22, nh=(33, -26), na=10, fh=(33, -38), fa=-10, hf=(-13, 0), ff=(10, 0))]
+def held(D, pose): return stand(D, pose=pose)

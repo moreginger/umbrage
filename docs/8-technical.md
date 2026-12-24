@@ -12,7 +12,7 @@ A **memory slot** is one turn at the memory. The display, blitter and processor 
 |---|---|
 | Target | NTSC, 30 updates a second, 320×240, two disks |
 | Display | Dual playfield: 7-colour front layer, 3-colour back layer, sky and back colours changed by the copper |
-| Figures | Heroine and torch flame are sprites. Beast, brother, arrows and the beast's slash are blitted, with one more sprite each for the beast and brother |
+| Figures | Heroine and torch flame are sprites. Beast, brother, arrows and what the beast throws are blitted, with one more sprite each for the beast and brother |
 | Scrolling | Mostly one direction per stage, with a small drift the other way |
 | Tried in step 1 | Flipping figures while playing (fits for the beast and brother, not the heroine as well), and drawing on a single screen (not needed so far) |
 | Sound | Four channels of music, one of them an echo. Effects are mixed into the drums, and a second one takes the echo's channel |
@@ -50,7 +50,8 @@ The chosen look is the lower picture, E. See it [scrolling](../art/placeholder/d
 | Torch flame, brother's shirt | Sprite 6, fed by the copper | Lower down the screen than the sky (see below) |
 | Beast's skull and horns, light on the arm and leg | Sprite 7, fed by the copper | The same |
 | The rest of the beast and brother | Blitter, front layer | |
-| Arrow, the beast's slash | Blitter, front layer | Small |
+| Arrow, the beast's sticks | Blitter, front layer | Small |
+| The beast's whirl | Blitter, front layer | 48 x 46 |
 
 - **Sprites 6 and 7 need help from the copper.** While the picture scrolls sideways, the chipset can't load sprite 7, or half of sprite 6 ([a fault in the original chipset](https://eab.abime.net/showthread.php?t=89276)). The sprites still work, so the copper can write their picture data on every line instead.
 - **Measured in the emulator:** both show correctly while scrolling, in the forest and the tower. The one flaw is sprite 7 in the leftmost 5 pixels of the screen, where a single line can be wrong. It is probably the line where the picture wraps round in memory.
@@ -343,7 +344,7 @@ Built into prototype step 2 on 2026-12-23, in [`voices.h`](../prototype/step2/sr
 - **Mixing is a plain add,** 4 bytes at a time, in an interrupt for every 140 bytes. It takes 2.6% of an update while an effect plays, and 0.7% on average in a hard-fought stage.
 - **The sum always fits,** because of how loud things are stored. The drums peak at 48 of 127. While an effect plays they drop to half, from a copy in the expansion (21 KB), which leaves 102 for the effect. Halving or limiting while mixing cost up to twice as much.
 - **The music is at 40% of its first volume,** so that the effects stand out.
-- **The drums never change pitch,** at 8,363 Hz, so everything mixed into them plays at that speed. The same recordings at another speed always take the echo's channel: the thrown slash, the yelp as the beast flees, and its growl before it returns.
+- **The drums never change pitch,** at 8,363 Hz, so everything mixed into them plays at that speed. The same recordings at another speed always take the echo's channel: the throw, the yelp as the beast flees, and its growl before it returns.
 - **When there are too many,** the more important one wins: falls, warding off and the attack roar, then hits and parries, then weapons, then jumps. Letting an arrow go cuts off the creak of the bow.
 - **Checked in the emulator:** in the log of the sound chip, the mixed sound matched the sum of the two samples. No update was late in 39,270, over 8 stages played by the test player.
 - **To hear them without the game,** make a page with [`page.py`](../music/effects/page.py).
@@ -530,16 +531,16 @@ Attacks, hits, real AI, linked sections, disk loading, music and final art.
 
 The heroine's movement and weapons, on step 1's single screen: [program and instructions](../prototype/step2/README.md). The settings that decide the feel are together at the top of [`control.h`](../prototype/step2/src/control.h).
 
-**The whole first stage, played by a scripted test player in the emulator on 2026-12-24,** 24 games at each skill. The fight at the cave takes 14 blows, a parry does no damage, and she stays down once the torch is out. None of 205,795 updates was late.
+**The whole first stage, played by a scripted test player in the emulator on 2026-12-24,** 24 games at each skill. The fight at the cave takes 14 blows, a parry does no damage, and she stays down once the torch is out. 21 of 210,864 updates were late, by up to 28% of an update. Each shows the picture before it for 1/30 of a second longer.
 
-| Test player | Stages won | Won the fight at the cave, of those who reached it | Stages won with 20 blows, when a parry still did damage |
+| Test player | Stages won | Won the fight at the cave, of those who reached it | Stages won with the slash and the wave, before the lunges |
 |---|---|---|---|
-| Good: parries most blows, dodges most leaps, ducks the slash, climbs away from the wave | 5 | 7 of 23 | 1 |
-| Average: misses about half its parries | 0 | 0 of 5 | 0 |
+| Good: parries most blows and sticks, ducks the high lunge, jumps or runs from the low one, climbs away from the whirl | 5 | 11 of 22 | 5 |
+| Average: misses about half its parries | 0 | 0 of 10 | 0 |
 
-- **The fight takes** 46 seconds, in the middle case.
+- **The fight takes** 53 seconds, in the middle case. The good player was hit by 33 of 163 lunges and leaps, and 10 of 28 whirls.
 - **The torch decides it.** Nearly every lost stage ended with her fourth fall, or her third if the beast had got to him as well.
-- **Her falls were tested in 10 places** in and around the cave, on each branch, on the roof and on the ground, with the torch out, low and full. With it out, the stage was lost within 9 seconds. Otherwise he got her up within 6.
+- **Her falls were tested in 13 places** in and around the cave and on both sides of it, on each branch, on the roof and on the ground, with the torch out and low. With it out, the stage was lost within 9 seconds. Otherwise he got her up within 6.
 - **Someone who only swings** loses 1 to 3 hearts on the beast's first visit, and has used up the torch by the third or fourth.
 - **It shows that the stage can be won, not that it is fun.** The test player reacts faster than a person, but handles jumps and rocks badly.
 

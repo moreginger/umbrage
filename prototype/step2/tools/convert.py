@@ -30,15 +30,16 @@ table('front_table', [v for r, c in lines for v in ((0x1fe, 0) if r in W.FIXED e
 
 # The beast and brother: what the blitter draws, and what each one's sprite draws over it, for either way they face. A line of the sprite is three words: high, the register for low, low
 sys.path[:0] = [os.path.join(ROOT, 'art/beast'), os.path.join(ROOT, 'art/brother'), os.path.join(ROOT, 'art/heroine'), os.path.dirname(os.path.abspath(__file__))]
-import accents as M, spirit as S, brother as RB
+import accents as M, spirit as S, thrown as T, brother as RB
 hdr.append('struct Accent { WORD dy; UWORD n, odd, at; struct { WORD line, x; } move[12]; };   // where it starts, from the feet, how many lines, whether at an odd place, its words, and where it moves to')
-ACCENT_LINES = 70; hdr.append(f'enum {{ ACCENT_LINES={ACCENT_LINES} }};')
+LINES = {}; ACCENT_LINES = 70; hdr.append(f'enum {{ ACCENT_LINES={ACCENT_LINES} }};')
 def figure2(name, arts, OX=S.OX, OY=S.OY, sides=None):
     """arts: for each picture, what the blitter draws and what the sprite draws. sides: which ways it can face, if not both."""
     recs = []; blob = b''; spr = []; low = 0x17c if name == 'beast' else 0x174
     for k, (b, sp) in enumerate(arts):
         ys, xs = np.where(b > 0); x0, x1, y0, y1 = xs.min(), xs.max()+1, ys.min(), ys.max()+1; a = b[y0:y1, x0:x1]; w = (x1-x0+15)//16
         a = np.pad(a, ((0, 0), (0, w*16-(x1-x0)))); recs.append((len(blob), w, y1-y0, x0-OX, y0-OY)); blob += planes(a, 3)
+        if not (sp > 0).any(): spr += [None, None]; continue                  # nothing for a sprite to do
         xsr = M.path((sp > 0)*1.); rows = np.where(sp.any(1))[0]; r0, r1 = rows[0], rows[-1]+1
         for left in (0, 1):
             if sides and sides[k] != left: spr.append(None); continue
@@ -58,13 +59,17 @@ def figure2(name, arts, OX=S.OX, OY=S.OY, sides=None):
     for q in spr:
         if q is None: rec.append((0, 0, 0, 0, '{{999,0}}')); continue
         dy, n, p, out, mv = q; rec.append((dy, n, p, at, '{'+','.join('{%d,%d}' % q for q in mv+[(999, 0)])+'}')); words += [v & 0xffff for v in out]; at += len(out)
-    table(name+'_accents', words); hdr.append(f'static const struct Accent {name}_accent[] = {{{",".join("{%d,%d,%d,%d,%s}" % r for r in rec)}}};'); print(name, 'accents', at*2, 'bytes', max(r[1] for r in recs), 'words wide')
+    LINES[name] = words; hdr.append(f'static const struct Accent {name}_accent[] = {{{",".join("{%d,%d,%d,%d,%s}" % r for r in rec)}}};'); print(name, 'accents', at*2, 'bytes', max(r[1] for r in recs), 'words wide')
 FI = S.FINAL
 # its pictures: the walk, standing, the strike, being hit, the climb, the leap and the torch. Times are in pictures, which last two updates each
 CL = list(S.CLIMB); half = lambda poses: [int(v) for v in np.cumsum([max(1, round(n/2)) for n, _ in poses])]
-figure2('beast', [M.split(q) for q in [S.walk(FI, i) for i in range(S.STEPS)]+[S.stand(FI)]+[S.claw(FI, i) for i in range(len(S.CLAW))]+[S.act(FI, S.HURT, i) for i in range(len(S.HURT))]+[S.climb(FI, k) for k in CL]+[S.leap(FI, i) for i in range(len(S.LEAP))]+[S.act(FI, S.FEAR, i) for i in range(len(S.FEAR))]])
-at = {'WALK': 0, 'STAND': S.STEPS}; at['CLAW'] = S.STEPS+1; at['HURT'] = at['CLAW']+len(S.CLAW); c0 = at['HURT']+len(S.HURT); at.update({k.upper(): c0+i for i, k in enumerate(CL)}); at['LEAP'] = c0+len(CL); at['FEAR'] = at['LEAP']+len(S.LEAP)
-hdr.append(f'enum {{ BEAST_STEPS={S.STEPS}, '+', '.join(f'BF_{k}={v}' for k, v in at.items())+' };'); table('beast_stride', [round(16*S.CYCLE*p/sum(S.PACE)) for p in S.PACE]); table('claw_ends', half(S.CLAW)); table('hurt_ends', half(S.HURT)); table('fear_ends', half(S.FEAR))
+def on_canvas(a):
+    """What it throws is packed with it, standing on the ground line."""
+    q = np.zeros((S.H, S.W), int); y = S.OY-a.shape[0]+1; x = S.OX-a.shape[1]//2; q[y:y+a.shape[0], x:x+a.shape[1]] = a; return q, q*0
+THROWN = [on_canvas(q) for q in [T.stick(i) for i in range(T.SPINS)]+[T.whirl(i) for i in range(T.TURNS)]]
+figure2('beast', [M.split(q) for q in [S.walk(FI, i) for i in range(S.STEPS)]+[S.stand(FI)]+[S.claw(FI, i) for i in range(len(S.CLAW))]+[S.act(FI, S.HURT, i) for i in range(len(S.HURT))]+[S.climb(FI, k) for k in CL]+[S.leap(FI, i) for i in range(len(S.LEAP))]+[S.act(FI, S.FEAR, i) for i in range(len(S.FEAR))]+[S.held(FI, q) for q in S.HIGH+S.LOW+S.HURL+S.STIR]]+THROWN)
+at = {'WALK': 0, 'STAND': S.STEPS}; at['CLAW'] = S.STEPS+1; at['HURT'] = at['CLAW']+len(S.CLAW); c0 = at['HURT']+len(S.HURT); at.update({k.upper(): c0+i for i, k in enumerate(CL)}); at['LEAP'] = c0+len(CL); at['FEAR'] = at['LEAP']+len(S.LEAP); at['FLY'] = at['FEAR']+len(S.FEAR); at['SKID'] = at['FLY']+len(S.HIGH); at['HURL'] = at['SKID']+len(S.LOW); at['STIR'] = at['HURL']+len(S.HURL); at['STICK'] = at['STIR']+len(S.STIR); at['WHIRL'] = at['STICK']+T.SPINS
+hdr.append(f'enum {{ STICK_SPINS={T.SPINS}, STICK_MIDDLE={T.STICK_H//2}, WHIRL_TURNS={T.TURNS}, WHIRL_WORDS={T.WHIRL_W//16}, WHIRL_ROWS={T.WHIRL_H} }};'); hdr.append(f'enum {{ BEAST_STEPS={S.STEPS}, '+', '.join(f'BF_{k}={v}' for k, v in at.items())+' };'); table('beast_stride', [round(16*S.CYCLE*p/sum(S.PACE)) for p in S.PACE]); table('claw_ends', half(S.CLAW)); table('hurt_ends', half(S.HURT)); table('fear_ends', half(S.FEAR))
 UPS = ['high', 'heave', 'low', 'knee', 'push', 'rise']; NEXT = {'high': 1, 'heave': 3, 'low': 3, 'knee': 4, 'push': 5, 'rise': 6}      # the order of a climb: from high up, from lower down, or only a step
 hdr.append('enum { CLIMB_HIGH=0, CLIMB_LOW=2, CLIMB_STEP=3, CLIMB_END=6 }; static const UBYTE beast_climb[][4] = {'+','.join('{%d,%d,%d,%d}' % (at[k.upper()], round(S.UNDER[k]*FI['size']), max(1, round(S.CLIMB[k][0]/2)), NEXT[k]) for k in UPS)+'};   // the picture, how far the corner is above the bottom of it, how long, and what comes next')
 # her brother: every picture facing right, then every one facing left, as the light stays on the right of the screen
@@ -99,7 +104,7 @@ hdr.append(f'enum {{ HAULS={H.HAULS}, HAUL_HOLD={H.HOLD} }}; static const BYTE h
 hdr.append(f'enum {{ HERO_FRAMES={len(recs)}, HERO_BYTES={len(blob)}, HERO_MAXH={max(r[2] for r in recs)} }};')
 hdr.append('// the first frame of each action\nenum { '+', '.join(f'F_{n.upper().replace(" ", "_")}={i}' for n, (i, _) in H.INDEX.items())+' };')
 
-# ---- flame, arrow and the beast's slash ----------------------------------
+# ---- flame and arrow ------------------------------------------------------
 light, dark = max((i for i in range(7) if ids[i] != I['fire1']), key=lambda i: d.RGB[ids[i]].sum())+1, code[I['ink']]
 def flame(lean, size, k):
     """0 is clear, 1 orange, 2 gold. It is nearly all orange, with a little gold low down, and every other pixel of its edge is left out."""
@@ -116,7 +121,10 @@ FL = []                                                                       # 
 for burn in (1, .74, .5):                                                     # three sizes, for how much of the torch is left
     for k, (lean, size) in enumerate(((-26, 1.0), (-10, 1.08), (-32, 1.04), (-16, .92))):
         for row in flame(lean, size*burn, k): hi, lo = (int(sum(0x8000 >> i for i in range(16) if row[i] == c)) for c in (2, 1)); FL += [hi, 0x174, lo]
-table('flame_lines', FL); hdr.append('enum { FLAME_FRAMES=12 };')
+LINES['flame'] = FL; hdr.append(f'enum {{ FLAME_FRAMES={len(FL)//48} }};')
+# all the lines of those sprites go on the disk, without the register, which load.h puts back
+ALL = np.array(sum(LINES.values(), []), int).reshape(-1, 3); write('lines', (ALL[:, ::2] & 0xffff).astype('>u2').tobytes())
+hdr.append('// how many lines of sprites 6 and 7 are loaded from the disk, one after another\nenum { '+', '.join(f'{k.upper()}_LINES={len(v)//3}' for k, v in LINES.items())+f', ALL_LINES={len(ALL)} }};')
 light2, light = light, code[I['fire1']]
 arrows = b''; recs = []                                                       # an arrow at 16 angles, starting ahead and turning upwards
 for k in range(16):
@@ -124,37 +132,7 @@ for k in range(16):
     for t in np.arange(-7, 7.1, .5): a[at(t)] = light
     for u in (-1, 1): a[at(5, u)] = light; a[at(-6, u)] = light2; a[at(-5, u)] = light2
     recs.append((len(arrows), 1, 16, -8, -8)); arrows += planes(a, 3)
-def slash(left):
-    """What the beast's swipe sends flying: three blades, one behind the other. Orange, as she can't parry it, then tan, brown and near-black towards the back."""
-    a = np.zeros((16, 16), int)
-    for n in (2, 1, 0):
-        for y in range(16):
-            v = (y-7.5)/(8, 6.8, 5)[n]
-            if abs(v) > 1: continue
-            f = round(15-n*5-5.5*v*v); w = max(1, 3.9*(1-v*v)**.7)
-            for i in range(round(w)):
-                u = (i+.5)/w
-                if f >= i: a[y, f-i] = 2 if u < .42 or not i else 3 if u < .68 else 6 if u < .9 else 1
-    return a[:, ::-1] if left else a
-for left in (0, 1): arrows += planes(slash(left), 3)
-write('arrows', arrows); hdr.append(f'enum {{ ARROW_BYTES={len(arrows)}, SMALLS={len(arrows)//96}, SLASH=16 }};   // 16 angles of the arrow, then the slash: to the right, and to the left')
-def wave(k):
-    """The wave at the cave: three tall claws, one behind the other, with ragged streaks torn off behind them. It only goes to the right. k: 0 or 1, two pictures that alternate, so the streaks flicker."""
-    N = np.random.RandomState(4).rand(4, 64, 64); a = np.zeros((48, 32), int)
-    for n in (2, 1, 0):
-        y0 = (0, 8, 17)[n]+(k and n != 1); back = (17, 14, 11)[n]; r = (5, 4.6, 4)[n]
-        for y in range(y0, 48):
-            t = (y-y0)/(47-y0); f = round(31-n*9.5-(back*((.62-t)/.62)**2 if t < .62 else 5*((t-.62)/.38)**2))      # furthest forward a bit above the ground
-            w = .9+r*(math.sin(math.pi/2*t/.55) if t < .55 else math.cos(math.pi/2*(t-.55)/.45*.8))**1.1
-            far = w+(7*N[k, (y+k*2+n)//2 & 63, n+30]**1.6+2*((y+k) & 1))*min(1, w/3)
-            for i in range(round(far)):
-                x = f-i
-                if not 0 <= x < 32: continue
-                if i <= w: a[y, x] = 2 if i/w < .55+.15*((x+y) & 1) else 3
-                elif a[y, x] not in (2, 3): a[y, x] = 3 if i < w+2 and (x+y) & 1 else 6 if i < far-1.5 else 5      # never over the claw behind
-            if 0 <= f < 32: a[y, f] = 2
-    return a
-write('wave', b''.join(planes(wave(k), 3) for k in (0, 1))); hdr.append('enum { WAVE_ROWS=48, WAVE_BYTES=576 };')
+write('arrows', arrows); hdr.append(f'enum {{ ARROW_BYTES={len(arrows)}, SMALLS={len(arrows)//96} }};   // 16 angles of the arrow')
 
 # ---- forest: 16x16 tiles, and sections of 16 columns by 16 rows that can follow each other in any order --------------
 secs = W.sections(); uniq = {}; m = []; boxes = []; first = []
@@ -219,6 +197,6 @@ font = ImageFont.load_default_imagefont(); blob = b''
 for c in range(32, 128):
     im = Image.new('1', (8, 8)); ImageDraw.Draw(im).text((1, -2), chr(c), fill=1, font=font); blob += np.packbits(np.asarray(im).astype(np.uint8), axis=1).tobytes()
 write('font', blob)
-for nm in ('arrows', 'wave', 'font', 'grass'):                                # the rest is loaded from the disk: see stage.py
+for nm in ('arrows', 'font', 'grass'):                                # the rest is loaded from the disk: see stage.py
     hdr.append(f'EMBED {nm}_bin[] = {{\n#embed "{os.path.abspath(OUT)}/{nm}.bin"\n}};')
 open(os.path.join(OUT, 'assets.h'), 'w').write('\n'.join(hdr)+'\n')

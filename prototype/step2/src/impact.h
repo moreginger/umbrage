@@ -5,7 +5,7 @@ enum { BITS_RIGHT, BITS_LEFT, SPARKS, BURSTS };                            // sp
 enum { BURST_FRAMES = 5, BURST_FOR = 12, BIT_COUNT = 6, SHARDS = 9, BURST_BYTES = 32 * 4 * 3, STAR_HIGH = 31, STARRY = 3, STAR_BYTES = 2 * (STAR_HIGH * 4 + 8), HURT_FLASH = 3, FIGURE_FLASH = 2 };
 static struct { WORD x, h, along, up; UWORD kind, left; } burst;                      // where it is, and for how many more updates
 static struct { WORD x, h; UWORD left; } star;
-static UWORD foe_warns;                                                    // it is about to leap: its flash is orange
+static UWORD foe_warns;                                                    // it is about to do something that can't be parried: its flash is orange
 static UWORD her_flash, foe_flash, lad_flash;                              // for how many more updates each of them flashes
 static struct Pose burst_pose[BURSTS * BURST_FRAMES]; static UBYTE *star_chip; static UWORD *flat_chip;
 
@@ -16,11 +16,11 @@ static __attribute__((noinline, optimize("Os"))) void burst_dot(UWORD *p, WORD x
     if (x < 0 || x > 31 || y < 0 || y > 31) return; UWORD bit = 0x8000 >> (x & 15), *q = p + y * 6 + (x >> 4), *m = q + BURST_BYTES / 2;
     for (UWORD i = 0; i < 3; i++, q += 2, m += 2) { *m |= bit; if (colour >> i & 1) *q |= bit; else *q &= ~bit; }
 }
-static struct Pose wave_pose[2];
-static __attribute__((noinline, optimize("Os"))) void wave_setup(void) {   // the two pictures of the wave, each with its mask after it
-    for (UWORD k = 0; k < 2; k++) {
-        UBYTE *p = chip(WAVE_BYTES * 2), *m = p + WAVE_BYTES; copy(p, wave_bin + k * WAVE_BYTES, WAVE_BYTES); wave_pose[k] = (struct Pose){ p, 0, -16, 1 - WAVE_ROWS, 2, WAVE_ROWS, 0, m };
-        for (UWORD y = 0; y < WAVE_ROWS; y++, p += 12, m += 12) for (UWORD x = 0; x < 4; x++) m[x] = m[x + 4] = m[x + 8] = p[x] | p[x + 4] | p[x + 8];
+static struct Pose thrown_pose[STICK_SPINS + WHIRL_TURNS];                 // what the beast throws. The pictures were loaded with its own, and each needs a mask
+static __attribute__((noinline, optimize("Os"))) void thrown_setup(void) {
+    for (UWORD k = 0; k < STICK_SPINS + WHIRL_TURNS; k++) {
+        const struct Frame *f = beast_frames + BF_STICK + k; UWORD w = f->words, n = w * f->h; UWORD *p = (UWORD *)(chip_beast + f->ofs), *m = chip(n * 6); thrown_pose[k] = (struct Pose){ (UBYTE *)p, 0, f->dx, f->dy + (k < STICK_SPINS ? STICK_MIDDLE : 0), w, f->h, 0, (UBYTE *)m };
+        for (UWORD y = f->h; y; y--, p += w * 3, m += w * 3) for (UWORD x = 0; x < w; x++) m[x] = m[x + w] = m[x + w * 2] = p[x] | p[x + w] | p[x + w * 2];
     }
 }
 static WORD part(WORD a) { static const BYTE up[9] = { 0, 3, 6, 9, 11, 13, 15, 16, 16 }; a &= 31; WORD v = a & 15; v = up[v > 8 ? 16 - v : v]; return a > 15 ? -v : v; }   // sine, in 16ths. 32 to a turn
@@ -28,7 +28,7 @@ static __attribute__((optimize("Os"))) void impact_setup(void) {
     static const BYTE shard[SHARDS][5] = {                                 // the way it points and flies (0 along, 8 up), speed, length, thickness in quarters of a pixel, and how it tumbles
         { 1, 17, 12, 11, 0 }, { 6, 20, 10, 10, -1 }, { 28, 18, 9, 9, -1 }, { 11, 19, 9, 9, 1 }, { 3, 25, 6, 5, -2 }, { 16, 16, 7, 7, -1 }, { 8, 26, 5, 4, 2 }, { 22, 15, 6, 5, 1 }, { 31, 28, 3, 4, 2 } };
     static const BYTE way[BIT_COUNT][2] = { { 28, 9 }, { -28, 11 }, { 18, 24 }, { -17, 26 }, { 24, -10 }, { -25, -8 } };   // how each spark sets off, in eighths of a pixel: along, and up
-    wave_setup();
+    thrown_setup();
     struct Pose *q = burst_pose; burst.left = star.left = her_flash = foe_flash = lad_flash = 0;
     for (UWORD k = 0; k < BURSTS; k++) for (UWORD f = 0; f < BURST_FRAMES; f++, q++) {
         UWORD *p = chip(BURST_BYTES * 2); memset(p, 0, BURST_BYTES * 2); WORD t = f + 1;

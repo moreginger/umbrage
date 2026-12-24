@@ -21,26 +21,33 @@ Items marked *(Proposed)* are suggestions, not yet agreed.
 The beast goes for whichever of the two is nearer. If she stands out of its reach, it goes for him.
 
 - **The beast is solid.** Neither of them can walk through it, and it can't walk through them: it strikes at whoever is in its way. A well-timed jump from higher up gets over it. It only runs through them when it is driven off.
-- **It also strikes from a distance.** From 70 to 240 pixels away, a swipe sends an orange slash of its claws flying at her. The beast flashes orange first. She can't parry it, so she has to duck, slide or jump out of its way. It is only for her: it passes her brother by, and the beast doesn't use it when he is in between.
-- **Orange means it can't be parried.** That goes for the slash, the leap and the wave at the cave. Only its close swipes, in green, can be parried.
+- **It also throws sticks.** From 70 to 240 pixels away it pulls an arm back with a stick in its hand, then throws it, spinning, at the height of her head and chest. Sticks are fast, but she can parry them, duck, or jump over. Later in the stage it throws two in a row.
+- **Sometimes it throws a whirl instead:** a spinning tangle of green leaves and orange thorns, as tall as she is, rolling slowly along the ground. She can't parry it. She has to get up on something, or go round behind her brother. In the chase, every third throw is a whirl, but only while his torch is lit.
+- **A lit torch stops sticks and whirls, at no cost.** Once it is out, either of them takes her brother if it gets to him.
+- **Orange means it can't be parried.** That goes for the whirl, both lunges and the leap: the beast flashes orange before each. Its close swipes and the sticks can be parried, and have no flash.
 
 - **It always answers a blow.** A blow makes it reel, and then nothing else hurts it until it has swiped back. That swipe can't be interrupted, and it steps in as it swings. She has to parry it, duck it or get away. Blows that land too soon glance off with sparks.
 - **A parry does no harm, but buys time.** It throws the beast off balance: it doesn't attack again for 2 seconds, and she can land one blow in that time without an answer.
 - **Its claws pass over her if she ducks or slides.** The second time in a row that she ducks them, it springs away and leaps, so staying down isn't safe.
-- **Its leap can't be parried.** It crouches for about two thirds of a second first, and flashes orange twice. It comes down where she was as it took off, so moving is enough to get clear. It jumps long and low, to keep its skull and horns in the picture. Then it needs about half a second to recover, which is the time to strike.
+- **From further off it lunges, high or low.** Neither can be parried. It flashes orange, and its outline says which one is coming:
+    - **High:** it rears up with its arms spread, then flies at her flat out, at the height of her head. Duck or slide under it.
+    - **Low:** it drops onto its hands, then slides along the ground. Get up on something, jump it, or back away.
+- **It leaps when she is up out of its reach,** or when something is in the way. That can't be parried either. It crouches for about two thirds of a second first, and flashes orange twice. It comes down where she was as it took off, so moving is enough to get clear.
+- **After a lunge or a leap it needs about half a second to recover,** which is the time to strike.
 
 ### The long fight at the cave
 
-**About 60% of the way through, always in the same place, the chase stops for a longer fight.** Her brother crawls into a cave and stays there, and she can't go on without him. The beast is too big for the cave, so nothing can hurt him in it.
+**About 60% of the way through, always in the same place, the chase stops for a longer fight.** Her brother crawls into a cave and stays there, and she can't go on without him. The beast is too big for the cave, and what it throws breaks on the rocks, so nothing can hurt him in it. He doesn't leave until the beast is driven off.
 
 - **She gets her breath back first,** so she starts it with at least 3 hearts.
-- **She can't get away just by running.** The arena is about a screen and a quarter wide. The view scrolls back to the left with her, but only as far as keeps her brother in the picture.
+- **She can't get away just by running.** The arena is the cave and the trees on both sides of it. The view scrolls with her, but only as far as keeps her brother in the picture.
+- **The cave is open at both ends,** so she can run through it and come out behind the beast. If she stays in there, the beast waits outside the nearer end.
 - **It takes 14 blows to drive the beast off.** Each counts as one, whichever weapon it is.
-- **It never stands still for long.** After two blows it springs away, over her if there is no room behind it. Nothing hurts it until it lands. Then it throws a slash, sends a wave along the ground, or leaps at her, in turn.
-- **The wave drives her up into the trees.** The beast goes to the left edge, holds its claws up, and flashes orange twice. Then three tall orange claws, with ragged streaks behind them, run along the ground as far as the cave.
-    - It can't be parried, and it is taller than she can jump. She has to be up on a branch or the roof of the cave.
-    - A blow while the beast is winding up stops it.
-    - Her brother puts the wave out with his torch, which costs nothing. If the torch is out, the wave breaks on the rocks. It only gets him if he has left the cave to help her.
+- **It never stands still for long.** After two blows it springs away, over her if there is no room behind it. Nothing hurts it until it lands. Then it throws sticks, sends a whirl, or goes for her with a lunge or a leap, in turn. It throws two sticks in a row, and three once it has taken half its blows.
+- **The whirl drives her up into the trees.** The beast draws both arms back for about 1.3 seconds and flashes orange twice. Then the whirl rolls along the ground towards her.
+    - She has to be up on a branch or the roof of the cave, or inside the cave. It is too tall to jump.
+    - A blow while the beast is drawing its arms back stops it.
+    - It breaks on the rocks of the cave. It only gets to her brother if he has left the cave to help her, and then a lit torch stops it.
 - **There is plenty to jump across:** four branches at two heights, the roof of the cave, and the ground below. It can leap up to any of them.
 - **The torch still saves her** if she falls. He comes out of the cave to her, or stands below the branch she is on. It only drives the beast off for a few seconds. The blows she has landed still count.
 - **No branch is safe to stand still on.** The beast can't reach her deep inside the cave, but she can't hurt it from there either.

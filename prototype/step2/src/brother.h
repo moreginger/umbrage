@@ -9,7 +9,7 @@ enum {
     HIDE_FROM = 170,                                                      // how far from where he hides he sets off for it
     KNOCKED = 130                                                         // after a blow, how long the beast leaves him alone
 };
-static UWORD lad_hidden(void) { WORD x = lad.x >> 4; return rules.on && x > CAVE_LEFT - 2 && x < CAVE_LEFT + CAVE_LONG + 2 && lad.h < 40; }   // in the cave: the beast is too big for it
+static UWORD lad_hidden(void) { WORD x = lad.x >> 4, in = doomed() ? 14 : -2; return rules.on && x > CAVE_LEFT + in && x < CAVE_LEFT + CAVE_LONG - in && lad.h < 40; }   // in the cave: the beast is too big for it. But it can reach into the mouth when he comes out to her without a light
 static UWORD lad_safe(void) { return lad.safe || lad_hidden(); }
 static UWORD lad_blocked(void) { return lad.blocked; }
 static void lad_starts(LONG x) { memset(&lad, 0, sizeof lad); lad.x = x; lad.h = floor_under(x >> 4, 127); for (UWORD i = 0; i < 4; i++) { lad.past_x[i] = x >> 4; lad.past_h[i] = lad.h; } bro.x = x; bro.h = lad.h; bro.frame = RF_IDLE; }
@@ -36,9 +36,9 @@ static void wave_note(UWORD how) {
     if (!how) wave_n++; volatile WORD *q = (volatile WORD *)wave_log[wave_n < 12 ? wave_n : 11]; WORD x = (WORD)(her.x >> 4) - CAVE * 256; if (!how) { q[0] = rules.fought; q[1] = x; q[2] = her.h >> 4; q[3] = her.mode; q[4] = rules.torch; q[5] = 0; } else { q[5] = how; q[6] = x; q[7] = her.h >> 4; }
 }
 #endif
-static UWORD lad_meets(WORD from) {                                       // the wave gets to him: the torch puts it out, at no cost. Without one it is the end, unless he is in the cave: it breaks on the rocks
-    WORD d = from - (WORD)(lad.x >> 4); if (d > 24 || d < -24 || lad.h >= slash.y + WAVE_HIGH) return 0;
-    if (!rules.torch) { lad_hit(from); return 1; } cue(C_WARDS); rules.flare = FLARE; bursts(SPARKS, from, lad.h + 24); if (!lad.shaken) lad.left = from < (WORD)(lad.x >> 4);
+static UWORD lad_meets(WORD from, WORD near, WORD low, WORD high) {        // something the beast threw gets to him: his torch stops it, at no cost. Without one it is the end, unless he is in the cave
+    WORD d = from - (WORD)(lad.x >> 4); if (d > near || d < -near || lad.h >= high || lad.h < low || lad_hidden()) return 0;
+    if (!rules.torch && rules.on) { lad_hit(from); return 1; } cue(C_WARDS); rules.flare = FLARE; bursts(SPARKS, from, lad.h + 28); if (!lad.shaken) lad.left = from < (WORD)(lad.x >> 4);
     return 1;
 }
 static const BYTE *pull_at(void) { return pull_path[lad.low && lad.n == 2 ? PULLS : lad.n]; }
@@ -57,11 +57,11 @@ static void lad_thinks(void) {                                            // eve
         }
         UWORD back = waits_for_him(), late = back && rules.lies > LIES_LONG; if (!back) lad.blocked = 0;
         if (back) {                                                       // she has fallen: he steps in between her and the beast, and wards it off with the torch, if it still burns. If not, it takes him
-            WORD d = (WORD)(foe.x >> 4) - x, rise = foe.h - lad.h, spot = me + (d + x > me ? STANDS : -STANDS), high = rules.fight == FIGHTING || late ? 115 : 30, near, past; if (spot > CAVE_LEFT - 12 && spot < CAVE_LEFT + CAVE_LONG + 12) spot = rules.fight != WON || spot < CAVE_LEFT + CAVE_LONG / 2 ? CAVE_LEFT - 12 : CAVE_LEFT + CAVE_LONG + 12; spot -= x; near = spot < 5 && spot > -5 && up < high && up > -30; past = d + x > me ? x - me : me - x;
+            WORD d = (WORD)(foe.x >> 4) - x, rise = foe.h - lad.h, spot = me + (d + x > me ? STANDS : -STANDS), high = rules.fight == FIGHTING || late ? 115 : 30, near, past; if (spot > CAVE_LEFT - 12 && spot < CAVE_LEFT + CAVE_LONG + 12) spot = me < CAVE_LEFT + CAVE_LONG / 2 ? CAVE_LEFT - 12 : CAVE_LEFT + CAVE_LONG + 12; spot -= x; near = spot < 5 && spot > -5 && up < high && up > -30; past = d + x > me ? x - me : me - x;
             if (late || (!rules.torch && !lad_hidden() && (near || (d < BODY + 14 && d > -BODY - 14 && rise < 40 && rise > -40)))) { lad.blocked = 1; if (!rules.torch) lad.safe = 0; }   // now it comes for him
             if (lad.blocked && !rules.torch && !lad_hidden()) near = 1;
             to = near ? 0 : spot; dir = to ? (to < 0 ? -1 : 1) : d < 0 ? -1 : 1; if (near) lad.left = d < 0;
-            if (rules.torch && (near ? d < WARDS && d > -WARDS : (past > STANDS - 12 || (past > -8 && d < BODY + 8 && d > -BODY - 8)) && d < TORCH_REACH && d > -TORCH_REACH) && rise < high + 20 && rise > -40) {   // past: how far he is on the beast's side of her
+            if (rules.torch && (near ? d < WARDS && d > -WARDS : (past > STANDS - 12 || ((past > -8 || (d + x - me < BODY && d + x - me > -BODY)) && d < BODY + 8 && d > -BODY - 8)) && d < TORCH_REACH && d > -TORCH_REACH) && rise < high + 20 && rise > -40) {   // past: how far he is on the beast's side of her. If it stands right by her, he can't get past it, so he strikes from where he is
                 mind.scared = 1; rules.scares++; rules.saves++; torch_strikes(foe.x >> 4); }
         }
         UWORD hides = !back && rules.on && rules.state == R_PLAY && rules.life && rules.fight != WON && x > HIDES - HIDE_FROM; if (hides) { to = HIDES - x; dir = to < 0 ? -1 : 1; }   // into the cave until the fight is over

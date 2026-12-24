@@ -141,37 +141,47 @@ static UWORD shot_angle(const struct Shot *s) {                           // 0 t
     if (s->vx < 0) a = 8 - a; return s->vy < 0 ? (16 - a) & 15 : a;
 }
 
-// ---- the slash: a swipe of the beast's that flies on by itself. It only hurts her, and she can't parry it: she ducks, slides or jumps
-enum { SLASH_FAST = 4, SLASH_HIGH = 41, SLASH_LIFE = 66, SLASH_NEAR = 12 };   // in pixels: its speed, how high it aims above her feet, so ducking or a slide goes under it. How long it lasts, and how near it hits
-static struct { WORD x, y, vx, vy, fy; UWORD life, low; } slash;                // low: the wave, which runs along the ground, taller than she can jump, and can't be parried. Her brother's torch puts it out
+// ---- what the beast throws. Sticks are fast, and she can duck, jump or parry them. A whirl of leaves and thorns is big and slow, and can't be parried: she has to get up on something, or put rocks or her brother's torch in its way
+enum { STICK_FAST = 7, STICK_HIGH = 41, STICK_LIFE = 44, STICK_NEAR = 12, STICKS = 2 };   // in pixels: its speed, how high it aims above her feet, so ducking or a slide goes under it. How long it lasts, and how near it hits
+enum { WHIRL_FAST = 3, WHIRL_HIGH = 46, WHIRL_LIFE = 130, WHIRL_NEAR = 17, WHIRL_FRONT = 14 };   // taller than she can jump. WHIRL_FRONT: how far ahead of its middle it breaks on something
+static struct Stick { WORD x, y, vx, vy, fy; UWORD life; } sticks[STICKS]; static struct { WORD x, y, vx; UWORD life; } gale;
 #ifdef BOT
 static void wave_note(UWORD how);
 #define WAVE_NOTE(how) wave_note(how)
 #else
 #define WAVE_NOTE(how)
 #endif
-enum { WAVE_FAST = 5, WAVE_HIGH = 48, WAVE_LIFE = 84, WAVE_NEAR = 16 };
-static UWORD lad_meets(WORD from);
-static void wave_starts(WORD x) { slash.x = x; slash.y = ground_at(x); slash.vx = WAVE_FAST; slash.life = WAVE_LIFE; slash.low = 1; rules.waves++; }
-static void slash_starts(WORD x, WORD h, UWORD left) {
-    WORD d = (WORD)(her.x >> 4) - x, up = (her.h >> 4) + SLASH_HIGH - h; if (d < 0) d = -d;
-    slash.x = x; slash.y = h; slash.vx = left ? -SLASH_FAST : SLASH_FAST; slash.vy = d > 16 ? (WORD)mulsw(up, SLASH_FAST * 16) / d : 0; slash.fy = 0; slash.life = SLASH_LIFE; slash.low = 0; rules.slashes++;
+static UWORD lad_meets(WORD from, WORD near, WORD low, WORD high);
+static UWORD parries(WORD from);
+static void whirl_starts(WORD x, UWORD left) { gale.x = x; gale.y = ground_at(x); gale.vx = left ? -WHIRL_FAST : WHIRL_FAST; gale.life = WHIRL_LIFE; rules.waves++; }
+static void stick_starts(WORD x, WORD h, UWORD left) {
+    struct Stick *s = sticks[0].life ? sticks + 1 : sticks; WORD d = (WORD)(her.x >> 4) - x, up = (her.h >> 4) + STICK_HIGH - h; if (d < 0) d = -d;
+    s->x = x; s->y = h; s->vx = left ? -STICK_FAST : STICK_FAST; s->vy = d > 16 ? (WORD)mulsw(up, STICK_FAST * 16) / d : 0; s->fy = 0; s->life = STICK_LIFE; rules.slashes++;
 }
-static void slash_flies(void) {
-    if (!slash.life) return; slash.life--; slash.x += slash.vx;
-    if (slash.low) {
-        slash.y = ground_at(slash.x); WORD d = slash.x - (WORD)(her.x >> 4); if (d < WAVE_NEAR && d > -WAVE_NEAR && (her.h >> 4) < slash.y + WAVE_HIGH - 4 && her.mode != M_DOWN && !her.safe) { slash.life = 0; WAVE_NOTE(1); rules.drenched++; hit(slash.x - slash.vx * 4); return; }
-        if (lad_meets(slash.x)) { slash.life = 0; WAVE_NOTE(2); return; }
-        for (const struct Box *q = boxes; q != boxes_end; q++) if (q->kind == SOLID && slash.x > q->x0 + 10 && slash.x < q->x1 && q->top > slash.y + 8) { slash.life = 0; return; }
-        return;
+static void breaks(WORD x, WORD h, WORD vx) { bursts(vx < 0 ? BITS_RIGHT : BITS_LEFT, x, h); }   // into splinters
+static void thrown_fly(void) {
+    WORD me = her.x >> 4, h = her.h >> 4, tall = her.mode == M_SLIDE ? FLAT : her.mode == M_CROUCH ? LOW : TALL; UWORD open = her.mode != M_DOWN && !her.safe;
+    if (gale.life) {
+        gale.life--; WORD x = gale.x += gale.vx, y = gale.y = ground_at(x), front = x + (gale.vx < 0 ? -WHIRL_FRONT : WHIRL_FRONT), d = x - me;
+        if (open && d < WHIRL_NEAR && d > -WHIRL_NEAR && h < y + WHIRL_HIGH - 4) { gale.life = 0; WAVE_NOTE(1); rules.drenched++; breaks(x, y + 26, gale.vx); hit(x - gale.vx * 6); }
+        else if (lad_meets(x, 24, y, y + WHIRL_HIGH)) { gale.life = 0; WAVE_NOTE(2);
+#ifdef BOT
+            { extern volatile WORD whirl_log[8]; whirl_log[0]++; whirl_log[1] = rules.torch; whirl_log[2] = rules.updates; whirl_log[3] = rules.state; }
+#endif
+        }
+        else for (const struct Box *q = boxes; q != boxes_end; q++) if (q->kind == SOLID && front > q->x0 && front < q->x1 && q->top > y + 8) { gale.life = 0; cue(C_BRAMBLES); breaks(front, y + 26, gale.vx); break; }   // it breaks on whatever is in its way, so it never gets into the cave
+        if (x < view_x - 60 || x > view_x + 376) gale.life = 0;
     }
-    { WORD y = slash.fy + slash.vy; slash.y += y >> 4; slash.fy = y & 15; }
-    if (slash.y <= ground_at(slash.x) + 4) { slash.life = 0; return; }
-    for (const struct Box *b = boxes; b != boxes_end; b++) if (b->kind == SOLID && slash.x > b->x0 && slash.x < b->x1 && slash.y < b->top && slash.y > b->bottom) { slash.life = 0; return; }
-    WORD d = slash.x - (WORD)(her.x >> 4), h = her.h >> 4, tall = her.mode == M_SLIDE ? FLAT : her.mode == M_CROUCH ? LOW : TALL; if (d >= SLASH_NEAR || d <= -SLASH_NEAR || slash.y < h || slash.y > h + tall || her.mode == M_DOWN || her.safe) return;
-    slash.life = 0; hit(slash.x - slash.vx * 4);
+    for (struct Stick *s = sticks; s != sticks + STICKS; s++) {
+        if (!s->life) continue; s->life--; WORD x = s->x += s->vx, y = s->fy + s->vy, d = x - me; s->y += y >> 4; s->fy = y & 15; y = s->y;
+        if (y <= ground_at(x) + 3) s->life = 0;
+        for (const struct Box *b = boxes; b != boxes_end; b++) if (b->kind == SOLID && x > b->x0 && x < b->x1 && y < b->top && (y > b->bottom || b->x0 == CAVE_LEFT)) s->life = 0;   // nor does this
+        if (!s->life) { cue(C_ARROW_WOOD); breaks(x, y, s->vx); continue; }
+        if (lad_meets(x, 12, y - TALL, y)) { s->life = 0; continue; }
+        if (!open || d >= STICK_NEAR || d <= -STICK_NEAR || y < h || y > h + tall) continue;
+        s->life = 0; if (parries(x - s->vx * 4)) breaks(x, y, s->vx); else hit(x - s->vx * 4);
+    }
 }
-
 static void hit(WORD from) {                                              // from: where the blow comes from. She turns to face it and is thrown back, and loses her shot, her swing or her grip
     WORD away = (WORD)(her.x >> 4) < from ? -1 : 1; if (her.safe || her.mode == M_DOWN) return;
     cue(C_STUNNED); her_flash = HURT_FLASH; star_at((WORD)(her.x >> 4) - away * 10, (her.h >> 4) + 28); her.safe = HURT + SAFE; if (rules.on && rules.life && rules.state == R_PLAY) rules.life--;
@@ -340,4 +350,4 @@ static UWORD demo_stick(UWORD t) {
 
 #include "beast.h"
 #include "brother.h"
-static void others(UWORD t) { slash_flies(); beast_moves(t, !cfg.demo || t % DEMO >= DEMO_NEAR); brother_moves(t); }   // in the demo the beast only watches at first
+static void others(UWORD t) { thrown_fly(); beast_moves(t, !cfg.demo || t % DEMO >= DEMO_NEAR); brother_moves(t); }   // in the demo the beast only watches at first
