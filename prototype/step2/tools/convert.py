@@ -32,7 +32,7 @@ table('front_table', [v for r, c in lines for v in ((0x1fe, 0) if r in W.FIXED e
 sys.path[:0] = [os.path.join(ROOT, 'art/beast'), os.path.join(ROOT, 'art/brother'), os.path.join(ROOT, 'art/heroine'), os.path.dirname(os.path.abspath(__file__))]
 import accents as M, spirit as S, thrown as T, brother as RB
 hdr.append('struct Accent { WORD dy; UWORD n, odd, at; struct { WORD line, x; } move[12]; };   // where it starts, from the feet, how many lines, whether at an odd place, its words, and where it moves to')
-LINES = {}; ACCENT_LINES = 70; hdr.append(f'enum {{ ACCENT_LINES={ACCENT_LINES} }};')
+LINES = {}; ACCENT_LINES = 74; hdr.append(f'enum {{ ACCENT_LINES={ACCENT_LINES} }};')
 def figure2(name, arts, OX=S.OX, OY=S.OY, sides=None):
     """arts: for each picture, what the blitter draws and what the sprite draws. sides: which ways it can face, if not both."""
     recs = []; blob = b''; spr = []; low = 0x17c if name == 'beast' else 0x174
@@ -58,17 +58,17 @@ def figure2(name, arts, OX=S.OX, OY=S.OY, sides=None):
     at = 0; rec = []; words = []
     for q in spr:
         if q is None: rec.append((0, 0, 0, 0, '{{999,0}}')); continue
-        dy, n, p, out, mv = q; rec.append((dy, n, p, at, '{'+','.join('{%d,%d}' % q for q in mv+[(999, 0)])+'}')); words += [v & 0xffff for v in out]; at += len(out)
+        dy, n, p, out, mv = q; rec.append((dy, n, p, at, '{'+','.join('{%d,%d}' % q for q in mv+[(999, 0)])+'}')); words += [v & 0xffff for v in out]; at += len(out)//3*2   # two words a line in memory: the register is put in between them later
     LINES[name] = words; hdr.append(f'static const struct Accent {name}_accent[] = {{{",".join("{%d,%d,%d,%d,%s}" % r for r in rec)}}};'); print(name, 'accents', at*2, 'bytes', max(r[1] for r in recs), 'words wide')
 FI = S.FINAL
-# its pictures: the walk, standing, the strike, being hit, the climb, the leap and the torch. Times are in pictures, which last two updates each
+# its pictures: the walk, standing, the strike, being hit, the climb, the leap, the torch, the roar and standing over her. Times are in pictures, which last two updates each
 CL = list(S.CLIMB); half = lambda poses: [int(v) for v in np.cumsum([max(1, round(n/2)) for n, _ in poses])]
 def on_canvas(a):
     """What it throws is packed with it, standing on the ground line."""
     q = np.zeros((S.H, S.W), int); y = S.OY-a.shape[0]+1; x = S.OX-a.shape[1]//2; q[y:y+a.shape[0], x:x+a.shape[1]] = a; return q, q*0
 THROWN = [on_canvas(q) for q in [T.stick(i) for i in range(T.SPINS)]+[T.whirl(i) for i in range(T.TURNS)]]
-figure2('beast', [M.split(q) for q in [S.walk(FI, i) for i in range(S.STEPS)]+[S.stand(FI)]+[S.claw(FI, i) for i in range(len(S.CLAW))]+[S.act(FI, S.HURT, i) for i in range(len(S.HURT))]+[S.climb(FI, k) for k in CL]+[S.leap(FI, i) for i in range(len(S.LEAP))]+[S.act(FI, S.FEAR, i) for i in range(len(S.FEAR))]+[S.held(FI, q) for q in S.HIGH+S.LOW+S.HURL+S.STIR]]+THROWN)
-at = {'WALK': 0, 'STAND': S.STEPS}; at['CLAW'] = S.STEPS+1; at['HURT'] = at['CLAW']+len(S.CLAW); c0 = at['HURT']+len(S.HURT); at.update({k.upper(): c0+i for i, k in enumerate(CL)}); at['LEAP'] = c0+len(CL); at['FEAR'] = at['LEAP']+len(S.LEAP); at['FLY'] = at['FEAR']+len(S.FEAR); at['SKID'] = at['FLY']+len(S.HIGH); at['HURL'] = at['SKID']+len(S.LOW); at['STIR'] = at['HURL']+len(S.HURL); at['STICK'] = at['STIR']+len(S.STIR); at['WHIRL'] = at['STICK']+T.SPINS
+figure2('beast', [M.split(q) for q in [S.walk(FI, i) for i in range(S.STEPS)]+[S.stand(FI)]+[S.claw(FI, i) for i in range(len(S.CLAW))]+[S.act(FI, S.HURT, i) for i in range(len(S.HURT))]+[S.climb(FI, k) for k in CL]+[S.leap(FI, i) for i in range(len(S.LEAP))]+[S.act(FI, S.FEAR, i) for i in range(len(S.FEAR))]+[S.held(FI, q) for q in S.HIGH+S.LOW+S.HURL+S.STIR]+[S.act(FI, S.ROAR, i) for i in range(len(S.ROAR))]+[S.act(FI, S.LOOM, i) for i in range(len(S.LOOM))]]+THROWN)
+at = {'WALK': 0, 'STAND': S.STEPS}; at['CLAW'] = S.STEPS+1; at['HURT'] = at['CLAW']+len(S.CLAW); c0 = at['HURT']+len(S.HURT); at.update({k.upper(): c0+i for i, k in enumerate(CL)}); at['LEAP'] = c0+len(CL); at['FEAR'] = at['LEAP']+len(S.LEAP); at['FLY'] = at['FEAR']+len(S.FEAR); at['SKID'] = at['FLY']+len(S.HIGH); at['HURL'] = at['SKID']+len(S.LOW); at['STIR'] = at['HURL']+len(S.HURL); at['ROAR'] = at['STIR']+len(S.STIR); at['LOOM'] = at['ROAR']+len(S.ROAR); at['STICK'] = at['LOOM']+len(S.LOOM); at['WHIRL'] = at['STICK']+T.SPINS
 hdr.append(f'enum {{ STICK_SPINS={T.SPINS}, STICK_MIDDLE={T.STICK_H//2}, WHIRL_TURNS={T.TURNS}, WHIRL_WORDS={T.WHIRL_W//16}, WHIRL_ROWS={T.WHIRL_H} }};'); hdr.append(f'enum {{ BEAST_STEPS={S.STEPS}, '+', '.join(f'BF_{k}={v}' for k, v in at.items())+' };'); table('beast_stride', [round(16*S.CYCLE*p/sum(S.PACE)) for p in S.PACE]); table('claw_ends', half(S.CLAW)); table('hurt_ends', half(S.HURT)); table('fear_ends', half(S.FEAR))
 UPS = ['high', 'heave', 'low', 'knee', 'push', 'rise']; NEXT = {'high': 1, 'heave': 3, 'low': 3, 'knee': 4, 'push': 5, 'rise': 6}      # the order of a climb: from high up, from lower down, or only a step
 hdr.append('enum { CLIMB_HIGH=0, CLIMB_LOW=2, CLIMB_STEP=3, CLIMB_END=6 }; static const UBYTE beast_climb[][4] = {'+','.join('{%d,%d,%d,%d}' % (at[k.upper()], round(S.UNDER[k]*FI['size']), max(1, round(S.CLIMB[k][0]/2)), NEXT[k]) for k in UPS)+'};   // the picture, how far the corner is above the bottom of it, how long, and what comes next')
@@ -104,25 +104,39 @@ hdr.append(f'enum {{ HAULS={H.HAULS}, HAUL_HOLD={H.HOLD} }}; static const BYTE h
 hdr.append(f'enum {{ HERO_FRAMES={len(recs)}, HERO_BYTES={len(blob)}, HERO_MAXH={max(r[2] for r in recs)} }};')
 hdr.append('// the first frame of each action\nenum { '+', '.join(f'F_{n.upper().replace(" ", "_")}={i}' for n, (i, _) in H.INDEX.items())+' };')
 
+# the three colours of her brother's sprite, wherever he has them, for her sprites to draw when he stands over her, down to just above her as she lies there: see "guard" in main.c
+lies = min(q[4] for q in recs[H.INDEX['fall'][0]+2:][:2]); recs = []; blob = b''
+for left in (False, True):
+    for _, how in RB.GUARDS:
+        q = RB.lit(how()[0], left)[:lies-1+RB.OY]; p = np.select([q == RB.CREAM, q == RB.GOLD, q == RB.ORANGE], [15, 14, 13], 0); ys, xs = np.where(p); x0, x1, y0, y1 = xs.min(), xs.max()+1, ys.min(), ys.max()+1; w = 2 if x1-x0 <= 32 else 3; assert x1-x0 <= 48
+        a = np.zeros((y1-y0, w*16), int); a[:, :x1-x0] = p[y0:y1, x0:x1]; recs.append((len(blob), w, y1-y0, x0-RB.OX, y0-RB.OY)); q = sprites(a[:, ::-1] if left else a); n = len(q)//w//2; blob += b''.join(q[2*i*n:(2*i+1)*n] for i in range(w))   # all three have both of the high bits, so the second sprite of each pair can be worked out from the first
+write('guards', blob); hdr.append(f'static const struct Frame guard_frames[] = {{{",".join("{%d,%d,%d,%d,%d}" % r for r in recs)}}};')
+hdr.append(f'enum {{ GUARD_PICS={len(RB.GUARDS)}, GUARD_BYTES={len(blob)}, GUARD_MAXH={max(r[2] for r in recs)}, '+', '.join(f'GF_{k}={i}' for i, (k, _) in enumerate(RB.GUARDS) if k not in [q for q, _ in RB.GUARDS[:i]])+' };'); print('guards', len(blob), 'bytes')
+
 # ---- flame and arrow ------------------------------------------------------
 light, dark = max((i for i in range(7) if ids[i] != I['fire1']), key=lambda i: d.RGB[ids[i]].sum())+1, code[I['ink']]
-def flame(lean, size, k):
-    """0 is clear, 1 orange, 2 gold. It is nearly all orange, with a little gold low down, and every other pixel of its edge is left out."""
-    a = np.zeros((16, 16), int)
+FLAMES = 8                                                                    # pictures in its loop
+def flame(size, k):
+    """0 is clear, 1 orange, 2 gold. The flame climbs: a bend and two licks travel up it, one on each side, and each lick breaks off at the tip. Its foot stays put. Nearly all orange, with gold low down, and every other pixel of its edge is left out."""
+    a = np.zeros((16, 16), int); turn = 2*math.pi; now = k/FLAMES; tall = 13.6*size*(1+.07*math.sin(turn*now))
     for y in range(16):
-        u = (14.5-y)/(13*size); up = 14.5-y                                  # u: 0 at the foot, 1 at the tip
-        if not 0 <= u <= 1: continue
-        mid = 7.5+math.tan(math.radians(lean))*up*u*.9+.7*math.sin(u*6+k*1.6)*u; w = size*4.5*min(1, u*4+.35)*(1-u)**.75+.35
+        up = 15-y; u = up/tall                                               # u: 0 at the foot, 1 at the tip
+        if u > 1.12: continue
+        mid = 7.5+1.9*size**.5*min(1, u*1.4)*math.sin(turn*(u*.85-now)); w = size*(.9+3.7*math.sin(math.pi*min(1, u*1.25+.08)))*(1-min(1, u)**2.4)+.2
         for x in range(16):
-            far = abs(x+.5-mid)/w
-            if far <= 1.12: a[y, x] = (x+y+k) & 1 if far > .68 or u > .8 else 2 if far < .36 and .12 < u < .42 and ((x+y+k) & 1 or far < .18) else 1
+            d = x-mid; far = abs(d)/w; even = (x+y) & 1; q = 0
+            if far <= 1.1: q = even if far > .74 or u > .86 else 2 if far < .42 and .1 < u < .4 and (even or far < .2) else 1
+            for side, late in ((-1, 0), (1, .5)):                             # the licks
+                v = (now+late) % 1; h = .28+.95*v; off = side*(2.4+1.8*math.sin(math.pi*v))*size; e = math.hypot((d-off)/(1.5*size**.5), (u-h)/.17)
+                if v < .85 and e < 1 and not q: q = even if e > .6 or v > .6 else 1
+            a[y, x] = max(a[y, x], q)
     return a
 FL = []                                                                       # the torch flame, laid out like the lines of the other sprites
-for burn in (1, .74, .5):                                                     # three sizes, for how much of the torch is left
-    for k, (lean, size) in enumerate(((-26, 1.0), (-10, 1.08), (-32, 1.04), (-16, .92))):
-        for row in flame(lean, size*burn, k): hi, lo = (int(sum(0x8000 >> i for i in range(16) if row[i] == c)) for c in (2, 1)); FL += [hi, 0x174, lo]
-LINES['flame'] = FL; hdr.append(f'enum {{ FLAME_FRAMES={len(FL)//48} }};')
-# all the lines of those sprites go on the disk, without the register, which load.h puts back
+for burn in (1.08, .8, .56):                                                  # three sizes, for how much of the torch is left
+    for k in range(FLAMES):
+        for row in flame(burn, k): hi, lo = (int(sum(0x8000 >> i for i in range(16) if row[i] == c)) for c in (2, 1)); FL += [hi, 0x174, lo]
+LINES['flame'] = FL; hdr.append(f'enum {{ FLAMES={FLAMES}, FLAME_FRAMES={len(FL)//48} }};')
+# all the lines of those sprites go on the disk, without the register, which main.c puts back
 ALL = np.array(sum(LINES.values(), []), int).reshape(-1, 3); write('lines', (ALL[:, ::2] & 0xffff).astype('>u2').tobytes())
 hdr.append('// how many lines of sprites 6 and 7 are loaded from the disk, one after another\nenum { '+', '.join(f'{k.upper()}_LINES={len(v)//3}' for k, v in LINES.items())+f', ALL_LINES={len(ALL)} }};')
 light2, light = light, code[I['fire1']]

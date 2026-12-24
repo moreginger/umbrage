@@ -56,6 +56,7 @@ static void copy(void *d, const void *s, ULONG bytes) {
 
 // ---- blitter -------------------------------------------------------------------------------------
 INLINE void wait_blit(void) { (void)hw.dmaconr; while (hw.dmaconr & DMAF_BLTDONE) {} }
+static void copy_longs(ULONG *d, const ULONG *s, UWORD n) { for (; n; n--) *d++ = *s++; }
 INLINE void blit_copy(void *d, const void *s, UWORD words, UWORD rows, WORD dmod, WORD smod) {
     wait_blit(); hw.bltcon0 = 0x09f0; hw.bltcon1 = 0; hw.bltafwm = hw.bltalwm = 0xffff;
     hw.bltapt = (APTR)s; hw.bltdpt = d; hw.bltamod = smod; hw.bltdmod = dmod; hw.bltsize = rows << 6 | words;
@@ -465,6 +466,7 @@ INLINE UWORD *line_at(const struct CopList *l, UWORD i) {
     return (UWORD *)((UBYTE *)l->lines + line_off[i]);
 }
 #define REG(r) (offsetof(struct Custom, r))
+static struct { UWORD frame, left; WORD x, y; } acc_b, acc_r;     // the poses on show, and where their feet are on the screen
 static WORD fl_x, fl_y; static UWORD fl_f;                      // the torch flame: where it is on the screen, and which picture
 static SMALL void build_list(struct CopList *l);
 static UWORD star_def[240][3];                                 // what sprite 6 would be given on each line for the stars: place, high, low
@@ -514,6 +516,28 @@ static void patch_hero(struct CopList *l, WORD hx, WORD hy) {   // she is all sp
         c[1] = y << 8 | (x >> 1 & 255); c[3] = e << 8 | 0x80 | (y >> 8 & 1) << 2 | (e >> 8 & 1) << 1 | (x & 1);
     }
 }
+// While she lies there, she needs her sprites only for the lowest lines. Above those, the same sprites draw the orange, gold and cream of her brother, over the picture of him that the blitter draws anyway. His own sprite only reaches 16 pixels of each line.
+// So nothing changes where he can't have them. Each sprite has his lines first, then the words that move it to her, then hers.
+enum { GUARD_COL = GUARD_MAXH + 40 + 3, GUARD_LEAST = 12 };    // the room for each sprite, in long words, and the fewest lines worth doing
+static ULONG *guard_buf[2]; static ULONG guard_key[2];
+static void patch_guard(struct CopList *l) {
+    UWORD n = acc_r.frame % BROS, k = l != list, w; if (n == RF_WARD) n = GF_WARD; else if (n == RF_SWING) n = GF_SWING; else if (n > RF_SWING + 2) n += GF_HIT - RF_SWING - 3; else return;
+    if (acc_r.left) n += GUARD_PICS; const struct Frame *f = guard_frames + n; UWORD *c = l->sprpos; WORD her_y = c[1] >> 8 | (c[3] & 4) << 6, x = acc_r.x + 128 + (acc_r.left ? 1 - f->dx - (f->words << 4) : f->dx), y = acc_r.y + f->dy + TOP, rows = her_y - 1 - y;
+    if (!her_y || y < TOP || rows < GUARD_LEAST || hero_h > 40) return; if (rows > (WORD)f->h) rows = f->h;
+    ULONG *d = guard_buf[k], key = hero_key << 16 | n << 8 | (UWORD)rows; w = f->words * 2;
+    if (guard_key[k] != key) {
+        guard_key[k] = key; const ULONG *s = (const ULONG *)((UBYTE *)guard_bin + f->ofs), *h = (const ULONG *)hero_buf[hero_use];
+        for (UWORD i = 0; i < w; i++, h += hero_h + 2, d += GUARD_COL) {
+            *d = 0; if (i & 1) { for (WORD j = 0; j < rows; j++) { ULONG v = s[j]; d[j + 1] = v | v << 16 | v >> 16; } s += f->h; } else copy_longs(d + 1, s, rows);   // the second sprite of a pair has the two high bits, which are both on in his three colours
+            ULONG *q = d + rows + 2; if (i < hero_n) { copy_longs(q, h + 1, hero_h); q += hero_h; } *q = 0;
+        }
+        d = guard_buf[k];
+    }
+    WORD e = y + rows; for (UWORD i = 0; i < w; i++, c += 4, d += GUARD_COL) {
+        WORD at = x + (i >> 1) * 16; if (at < 0 || at > 460) at = 0; ((UWORD *)(d + rows + 1))[0] = c[1]; ((UWORD *)(d + rows + 1))[1] = c[3]; put_ptr(l->sprptr + i * 4, (ULONG)d);
+        c[1] = y << 8 | (at >> 1 & 255); c[3] = e << 8 | (i & 1) << 7 | (y >> 8 & 1) << 2 | (e >> 8 & 1) << 1 | (at & 1);
+    }
+}
 static UWORD twinkling;
 INLINE void set_star(struct CopList *l, UWORD i, UWORD how) {    // how: 0 is out, 1 is dim, 2 is bright
     const UWORD *s = stars + (i * 11 % STARS) * 2; UWORD y = s[0]; UWORD hi = how ? s[1] : 0, lo = how > 1 ? s[1] : 0; UWORD *c = line_at(l, y);
@@ -523,12 +547,15 @@ INLINE void set_star(struct CopList *l, UWORD i, UWORD how) {    // how: 0 is ou
 // ---- the beast's sprite and the brother's: numbers 7 and 6 -----
 // Scrolling stops the chipset loading them, so the copper gives them their words on every line. Above the figures they draw the stars and moon.
 // The beast's draws the skull and horns, then slides over to the light on the arm and leg. The brother's draws the torch flame, then the shirt.
-static struct { UWORD frame, left; WORD x, y; } acc_b, acc_r;     // the poses on show, and where their feet are on the screen
 static UWORD *acc_chip[2], *flame_chip; static ULONG acc_key[2];   // the pose on show, where the blitter can read it: three words a line, high, the register for low, low
 static void acc_lines(struct CopList *l, UWORD who, WORD y, WORD n, const UWORD *s) {
     while (n > 0) { WORD k = seg_end(y) - y; if (k > n) k = n; blit_copy(slots(l, y) + (who ? 3 : 9), s, 3, k, stride(y) * 2 - 6, 0); s += k * 3; n -= k; y += k; }
 }
-INLINE const UWORD *acc_pose(UWORD who, const UWORD *from, UWORD lines, ULONG key) { if (acc_key[who] != key) { acc_key[who] = key; wait_blit(); copy(acc_chip[who], from, lines * 6); } return acc_chip[who]; }
+static const UWORD *acc_pose(UWORD who, const UWORD *from, UWORD lines, ULONG key) {
+    if (acc_key[who] == key) return acc_chip[who];
+    acc_key[who] = key; wait_blit(); UWORD *d = acc_chip[who], n = lines >> 2; for (UWORD k = lines & 3; k; k--) { *d = *from++; d += 2; *d++ = *from++; }   // the register in between is already there
+    for (; n; n--) { *d = *from++; d += 2; *d++ = *from++; *d = *from++; d += 2; *d++ = *from++; *d = *from++; d += 2; *d++ = *from++; *d = *from++; d += 2; *d++ = *from++; } return acc_chip[who];
+}
 static void acc_blank(struct CopList *l, UWORD who, WORD y, WORD e) { const UWORD *at = slot_at + y; UBYTE *base = (UBYTE *)l->lines + (who ? 6 : 18); for (WORD k = e - y; k > 0; k--) { UWORD *q = (UWORD *)(base + *at++); q[0] = 0; q[2] = 0; } }
 INLINE void acc_move(struct CopList *l, UBYTE *base, ULONG reg, WORD y, WORD x) { UWORD *q = (UWORD *)(base + slot_at[y]); if (x < 50 || x > 232) x = 0; *(ULONG *)q = reg | (UWORD)x; *l->last++ = q; }
 static void acc_draw(struct CopList *l, UWORD who, WORD y, WORD e, const UWORD *s, const struct Accent *a, WORD x) {   // e: where it has to stop
@@ -547,7 +574,7 @@ static void accents(struct CopList *l) {
     WORD yb = acc_b.y + ab->dy, eb = yb + ab->n, yr = acc_r.y + ar->dy, er = yr + ar->n, yf = fl_y;
     WORD xb = acc_b.x + 128 + ab->odd, xr = acc_r.x + 128 + ar->odd, on_b = xb > 60 && xb < 500, on_r = xr > 60 && xr < 500; if (!cfg.company) on_b = on_r = 0;
     if (eb > LOW_LINES - 1) eb = LOW_LINES - 1; if (er > LOW_LINES - 1) er = LOW_LINES - 1;   // the line after each one's last has to be there too, to turn its sprite off
-    static const struct Accent still = { .move = { { 0, 0 }, { 999, 0 } } }; UWORD lit = on_r && fl_f < FLAME_FRAMES; WORD ef = yf + 16, gap = yr > LOW_LINES - 1 ? LOW_LINES - 1 : yr; if (ef > gap) ef = gap;   // when he is down on the ground, the flame can reach the last line too
+    static const struct Accent still = { .move = { { 0, 0 }, { 999, 0 } } }; UWORD lit = on_r && fl_f != OUT; WORD ef = yf + 16, gap = yr > LOW_LINES - 1 ? LOW_LINES - 1 : yr; if (ef > gap) ef = gap;   // when he is down on the ground, the flame can reach the last line too
     WORD top = on_b ? yb : 240; if (on_r && (lit ? yf : yr) < top) top = lit ? yf : yr; if (top < B_AT + 2) top = B_AT + 2;
     WORD sw = top > LOW_LINES - 2 ? 240 : top - 1; l->sw = sw;
     if (old < 113 || sw < 113) for (WORD y = old < sw ? old : sw; y < 113; y++) star_line(l, y, y < sw);
@@ -652,9 +679,14 @@ static void take_over(void) {
     CIAA(15) = 0; CIAA(6) = 0xff; CIAA(7) = 0xff; CIAA(15) = 0x11;   // timer B of CIA A runs freely, for measuring. Its timer A would disturb the keyboard
     *(volatile APTR *)0x6c = (APTR)vblank;
 }
+static SMALL void guard_setup(void) { for (UWORD i = 0; i < 2; i++) { guard_buf[i] = (ULONG *)chip(GUARD_COL * 6 * 4); guard_key[i] = ~0UL; } }
+static SMALL void flame_setup(void) {                          // each picture of the flame three times: upright, and leaning to the left and to the right
+    UWORD *d = flame_chip = chip(FLAME_LINES * 18); for (UWORD k = 0; k < 3; k++) for (UWORD i = 0; i < FLAME_LINES; i++, d += 3) {
+        const UWORD *s = flame_lines + i * 2; UWORD up = 15 - (i & 15), by = up * up / 48; d[1] = 0x174; for (UWORD j = 0; j < 2; j++) d[j * 2] = !k ? s[j] : k == 1 ? s[j] << by : s[j] >> by; }
+}
 static SMALL void setup(void) {
     hw.dmacon = 0x7fff; chip_next = 0x400; chip_end = CHIP_END; hw.intena = 0x7fff; pending = 0; key_down = 0;
-    memset((void *)&stats, 0, sizeof stats); stats.fast_data = sizeof brother_mem + sizeof hero_bin + sizeof hero_left_bin + sizeof music_bin + sizeof map_bin + sizeof beast_accents;
+    memset((void *)&stats, 0, sizeof stats); stats.fast_data = sizeof brother_mem + sizeof hero_bin + sizeof hero_left_bin + sizeof music_bin + sizeof map_bin + sizeof beast_accents + sizeof guard_bin;
     for (UWORD i = 0; i < 256; i++) { UBYTE m = 0; for (UWORD b = 0; b < 8; b++) if (i >> b & 1) m |= 128 >> b; mirror[i] = m; }
     back_n = 0; op_end = op_next = ops; stale_x = stale_y = 32767;   // nothing left over from the last run
     LINES = 272; TOTAL = (LONG)LINES * LINE; pending_row = 0;
@@ -679,7 +711,7 @@ static SMALL void setup(void) {
         beast.buf[i] = (UBYTE *)chip(bb + 160) + 16;
         brother.buf[i] = (UBYTE *)chip(rb * 2 + 256) + 16; beast.mask[i] = chip(bb / 3); brother.mask[i] = chip(rb / 3); hero_buf[i] = (UBYTE *)chip(SPR_BYTES + 8) + 8;
     }
-    { patch_setup(&behind[0], BEAST_MAXW + 2, ((BEAST_MAXH + 30) & ~15) + PATCH_MORE); patch_setup(&behind[1], BROTHER_MAXW + 2, ((BROTHER_MAXH + 30) & ~15) + PATCH_MORE); }
+    { patch_setup(&behind[0], BEAST_MAXW + 2, ((BEAST_MAXH + 30) & ~15) + PATCH_MORE); patch_setup(&behind[1], BROTHER_MAXW + 2, (BROTHER_MAXH + 30) & ~15); }   // for him the swing of the torch is so much higher than the rest that they have the extra lines anyway
     for (UWORD i = 0; i < SMALL_ONES; i++) small_save[i] = chip((WHIRL_WORDS + 1) * 6 * WHIRL_ROWS);
     UBYTE *ar = chip(ARROW_BYTES), *am = chip(SMALLS * 32); copy(ar, arrows_bin, ARROW_BYTES);
     for (UWORD i = 0; i < SMALLS; i++, ar += 96, am += 32) { make_mask(am, ar, 1, 16); arrow[i] = (struct Pose){ ar, am, -8, -8, 1, 16 }; }
@@ -687,7 +719,7 @@ static SMALL void setup(void) {
         struct Pose *q = &arrow[i]; UWORD *to = chip(q->w * q->h * 6); const UWORD *from = (const UWORD *)q->mask; q->mask3 = (UBYTE *)to; wait_blit();
         for (UWORD y = 0; y < q->h; y++, from += q->w) for (UWORD k = 0; k < 3; k++) for (UWORD x = 0; x < q->w; x++) *to++ = from[x];
     }
-    for (UWORD i = 0; i < 2; i++) { acc_chip[i] = chip(ACCENT_LINES * 6); acc_key[i] = ~0UL; } impact_setup(); for (UWORD i = 0; i < 2; i++) mix.buf[i] = chip(MIX_BYTES); flame_chip = chip(FLAME_LINES * 6); copy(flame_chip, flame_lines, FLAME_LINES * 6);
+    for (UWORD i = 0; i < 2; i++) { acc_chip[i] = chip(ACCENT_LINES * 6); for (UWORD k = 0; k < ACCENT_LINES; k++) acc_chip[i][k * 3 + 1] = i ? 0x174 : 0x17c; acc_key[i] = ~0UL; } impact_setup(); for (UWORD i = 0; i < 2; i++) mix.buf[i] = chip(MIX_BYTES); flame_setup(); guard_setup();
     nothing = chip(1200); memset(nothing, 0, 1200); hw.spr[6].dataa = hw.spr[6].datab = hw.spr[7].dataa = hw.spr[7].datab = 0;   // scrolling breaks sprites 6 and 7: keep them blank
     hero_key = ~0UL; hero_use = 0;
     music_start_up(chip_samples, cfg.music ? cfg.music - 1 : 0);
@@ -710,7 +742,10 @@ static SMALL void setup(void) {
     if (cfg.bot & 128) rules.life = 1;                           // nearly down
     if (cfg.bot & 32) rules.torch = 0;                           // as if his torch were out
 #endif
-    foe.x = her.x + PX(1) * 130L; bro.x = her.x - PX(1) * 50L; order_n = 0; memset(thorn, 0, sizeof thorn); mend = 0; order_seed = cfg.demo ? cfg.demo : cfg.seed ? cfg.seed : (UWORD)(fields ^ beam() ^ timer()); boxes_at = -1; boxes_near(her.x >> 4); foe.here = cfg.company; mind_starts(foe.x); lad_starts(bro.x); foe.left = mind.left = 1; if (rules.on) { beast_goes(); rules.gone = FIRST; }
+    foe.x = her.x + PX(1) * 130L; bro.x = her.x - PX(1) * 50L; order_n = 0; memset(thorn, 0, sizeof thorn); mend = 0; order_seed = cfg.demo ? cfg.demo : cfg.seed ? cfg.seed : (UWORD)(fields ^ beam() ^ timer()); boxes_at = -1; boxes_near(her.x >> 4); foe.here = cfg.company; mind_starts(foe.x); lad_starts(bro.x); foe.left = mind.left = 1;
+    if (rules.on) {                                              // the beast is already there, behind them, roaring
+        her.x += PX(1) * 56L; her.h = floor_under(her.x >> 4, 127) << 4; mind_starts(her.x - PX(1) * 110L); mind.edge = ROARS; go_to(B_ROAR); foe.left = mind.left = 0; foe.frame = BF_ROAR; lad_starts(her.x + PX(1) * 48L); look = -SHARE;
+    }
 }
 
 // ---- results page ---------------------------------------------------------------------------------------
@@ -747,7 +782,7 @@ static void hero_step(struct CopList *l, const struct View *v, UWORD t, UWORD la
     UWORD was = job_now; job(J_HERO); ULONG at = beam_now(); UWORD f = (UWORD)(at >> 16) - last_flip, lines = f < 2 ? (2 - f) * 263 - (UWORD)at : 0;
     { lag.sum += lines; lag.n++; if (lines < lag.least) lag.least = lines; if (lines > lag.most) lag.most = lines; }
     control(rules.on && rules.state != R_PLAY ? last_stick() : (cfg.demo ? demo_stick(t) : BOT_OR(joystick())) | blow); blow = 0; hero_pose(her.frame, her.left != 0);
-    const struct Frame *hf = hero_frames + her.frame; patch_hero(l, (WORD)(her.x >> 4) + (her.left ? 1 - hf->dx - (hf->words << 4) : hf->dx) - v->x, unseen() ? -99 : GROUND + 1 - (her.h >> 4) + hf->dy - v->y); impact_hero(l, v);
+    const struct Frame *hf = hero_frames + her.frame; patch_hero(l, (WORD)(her.x >> 4) + (her.left ? 1 - hf->dx - (hf->words << 4) : hf->dx) - v->x, unseen() ? -99 : GROUND + 1 - (her.h >> 4) + hf->dy - v->y); if (her.mode == M_DOWN && her.frame > F_FALL + 1 && (!lad.shaken || lad.struck)) patch_guard(l); impact_hero(l, v);
     hw.color[31] = flash ? 0xfff : pal_hero[14];   // a full charge glints
     if ((UWORD)(fields - last_flip) > 1) lag.missed++;
     job(was);
@@ -786,7 +821,8 @@ static UWORD run(void) {                                       // returns 1 to s
         job(J_SCENERY);
         struct Actor b, r; actor(&b, 1); actor(&r, 2);
         WORD tx = torch_tip[shown_r.frame % BROS][0], ty = r.y + torch_tip[shown_r.frame % BROS][1]; if (shown_r.left) tx = -tx;   // the flame goes on the torch in the brother's hand, in the pose that is on show
-        fl_f = flame_now(t); fl_x = r.x + tx - 7 - v.x; fl_y = ty - 15 - v.y; acc_b.frame = shown_b.frame; acc_b.left = shown_b.left; acc_b.x = b.x - v.x; acc_b.y = b.y - v.y; acc_r.frame = shown_r.frame; acc_r.left = shown_r.left; acc_r.x = r.x - v.x; acc_r.y = r.y - v.y;
+        fl_f = torch_tip[shown_r.frame % BROS][1] < -90 ? OUT : flame_now(t); if (fl_f != OUT && shown_r.frame % BROS >= RF_LIMP && shown_r.frame % BROS < RF_LIMP + LIMPS) fl_f += FLAME_FRAMES * (shown_r.left ? 2 : 1);   // in the swing his own sprite has the fire in it. As he walks it leans back
+         fl_x = r.x + tx - 7 - v.x; fl_y = ty - 15 - v.y; acc_b.frame = shown_b.frame; acc_b.left = shown_b.left; acc_b.x = b.x - v.x; acc_b.y = b.y - v.y; acc_r.frame = shown_r.frame; acc_r.left = shown_r.left; acc_r.x = r.x - v.x; acc_r.y = r.y - v.y;
         {
             static WORD old_y; static struct Layer after; after.x = wx; after.y = wy;
             big_box(&after, &big[0], &beast.pose[beast.use], b.x, b.y); big_box(&after, &big[1], &brother.pose[brother.use], r.x, r.y); big_over = overlap(&big[0].now, &big[1].now);

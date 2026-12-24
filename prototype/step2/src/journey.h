@@ -5,11 +5,10 @@
 #else
 #define BOT_OR(stick) (stick)
 #endif
-enum { OUT = 99 };                                              // no flame
-static UWORD flame_now(UWORD t) {                               // four pictures for each size of flame, the biggest first
-    UWORD f = t >> 1 & 3; if (!rules.on) return f; if (rules.flare) return f;
+static UWORD flame_now(UWORD t) {                               // its pictures for each size of flame, the biggest first
+    UWORD f = (t >> 1) % FLAMES; if (!rules.on) return f; if (rules.flare) return f;
     if (!rules.torch) return OUT;
-    return (STRIKES - rules.torch) * 4 + f;
+    return (STRIKES - rules.torch) * FLAMES + f;
 }
 static UWORD last_stick(void) {                                 // what she does by herself at the end
     WORD d = (WORD)(her.x >> 4) - (WORD)(lad.x >> 4); if (rules.state != R_LAST || rules.step == L_CLEAR || rules.step == L_AFTER) return 0;
@@ -17,9 +16,15 @@ static UWORD last_stick(void) {                                 // what she does
     if (rules.step == L_LEAPS && d > -14) return STICK_LEFT;      // between it and him
     return 0;
 }
+#ifdef BOT
+volatile WORD fall_log[60][8]; static UWORD fall_n;                    // while she lies there, every 4 updates
+#endif
 static UWORD rules_step(void) {                                 // every update. True when the stage is over
     WORD he = lad.x >> 4, she = her.x >> 4; UWORD now = slot_third((UWORD)she >> 8); rules.time++; if (rules.flare) rules.flare--;
     if (!waits_for_him()) rules.lies = 0; else if (++rules.lies > LIES_MOST) { rules.lies = 0; if (rules.torch) { mind.scared = 1; rules.scares++; torch_strikes(foe.x >> 4); } else { cue(C_STRUCK); rules.state = R_LOST; rules.time = 0; lad.state = R_DOWN; lad.at = 0; } }
+#ifdef BOT
+    if (rules.lies && !(rules.lies & 3) && fall_n < 60) { volatile WORD *q = fall_log[fall_n++]; q[0] = rules.lies; q[1] = she; q[2] = he; q[3] = lad.state * 100 + lad.waits * 10 + lad.blocked; q[4] = mind.x >> 4; q[5] = mind.state; q[6] = mind.over; q[7] = bro.frame % BROS; }
+#endif
     if (now > rules.third) rules.third = now; if (cfg.music && music.want < rules.third) music.want = rules.third;
     rules.from = he - LEASH; rules.to = he + LEASH; if (rules.from < START * 256 - 40) rules.from = START * 256 - 40; if (rules.to > (WORD)rules.goal + 50) rules.to = rules.goal + 50;
     if (rules.fight != WON && rules.to > FIGHT_TO) rules.to = FIGHT_TO;

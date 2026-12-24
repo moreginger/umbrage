@@ -11,9 +11,9 @@ def path(worth, cost=3.):
     for b in back[::-1]: k = int(b[k]); p.append(k)
     return X[p[::-1]]
 def split_brother(art, tip, oy):
-    """The same for her brother, from ../../../art/brother/brother.py. Above the foot of the flame, his sprite is busy with the flame."""
-    free = np.indices(art.shape)[0]-oy >= round(tip[1]); reach = np.zeros(art.shape, bool)
-    for y, x in enumerate(path(np.where(free, np.select([art == 8, art == 9, art == 10], [3., 1.5, 2.], 0.), 0.), 5.)): reach[y, x:x+16] = 1
+    """The same for her brother, from ../../../art/brother/brother.py. Above the foot of the flame, his sprite is busy with the flame. When he swings the torch there is no separate flame, and the arc of fire matters more than the shirt."""
+    free = np.indices(art.shape)[0]-oy >= round(tip[1]); swung = 1+2*((tip[1] < -90) & (np.indices(art.shape)[1] > art.shape[1]//2+12)); reach = np.zeros(art.shape, bool)
+    for y, x in enumerate(path(np.where(free, np.select([art == 8, art == 9, art == 10], [3., 1.5, 2.], 0.)*swung, 0.), 5.)): reach[y, x:x+16] = 1
     return np.where(art > 7, S.MID, art), np.where(reach & free, np.select([art == 8, art == 9, art == 10], [CREAM, GOLD, ORANGE], 0), 0)
 def split(art):
     """What the blitter draws, and what the sprite draws. Bone that the sprite can't reach is left tan. The claws are the stage's own colour."""

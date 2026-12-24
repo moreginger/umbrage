@@ -19,13 +19,13 @@ def heroine(n):
         for c in range(w*2):
             for p in range(4): at = ((c & 6)+(p >> 1))*h*4; out += f[at+(p & 1)*2+(c & 1):at+h*4:4]
     return out
+def guards(b): return b[0::4]+b[1::4]+b[2::4]+b[3::4]
 def tiles(b): return b''.join(b[p*2+x::6] for p in range(3) for x in range(2))
 def differences(b): return bytes((v-w) & 255 for v, w in zip(b, b'\0'+b))     # sound packs better as the change from one sample to the next
 
 # The biggest first, so that the disk is still busy while they are rebuilt, and little is left to do when it finishes
-parts = {'samples': differences(rd('samples')+rd('effects')), 'right': heroine('hero'), 'left': heroine('hero_left'), 'tiles': tiles(rd('tiles')), 'beast': figures('beast'),
-         'brother': figures('brother'), 'back': picture(rd('back'), int(re.search(r'BACK_W=(\d+)', A)[1])//8, 2), 'music': rd('music'), 'map': rd('map')[0::2]+rd('map')[1::2],
-         'lines': b''.join(rd('lines')[k::4] for k in range(4))}
+parts = {'samples': differences(rd('samples')+rd('effects')), 'right': heroine('hero'), 'lines': b''.join(rd('lines')[k::4] for k in range(4)), 'guards': guards(rd('guards')), 'left': heroine('hero_left'), 'tiles': tiles(rd('tiles')), 'beast': figures('beast'),
+         'brother': figures('brother'), 'back': picture(rd('back'), int(re.search(r'BACK_W=(\d+)', A)[1])//8, 2), 'music': rd('music'), 'map': rd('map')[0::2]+rd('map')[1::2]}
 def pack(n):
     raw, z = f'{P}/{n}.bin', f'{P}/{n}.z'
     if not (os.path.exists(raw) and os.path.exists(z) and open(raw, 'rb').read() == parts[n]):

@@ -20,7 +20,11 @@ def arm(s, sh, hand, D, far, ang):
     el, hand = ik(sh, hand, D['upper'], D['fore'], D.get('elbow', 1)); limb(s, [sh, el], [3.6*t*k, 2.5*t*k], ramp, g, 4+far, D, not far); limb(s, [el, hand], [2.6*t*k, 2.0*t*k, 1.6*t*k], ramp, g, 5+far, D, not far)
     if D['ragged'] and not far: s.locks([(sh+(el-sh)*q, 100, 8) for q in (.3, .75)]+[(el+(hand-el)*q, 100, 7-q*3) for q in (.1, .45)], ramp, .3, 31, base=1.7)
     s.body([([hand, hand+pol(ang, 1.6)], [1.7*t, 1.4*t])], ramp, .4, .1, shadow=.1, rim=False)                 # a small palm and long, spread fingers. Only the claws take its colour
+    grip = D.get('grip'); u, v = pol(ang, 1), pol(ang+90, 1); fill = lambda q, z: (s.behind if far else s.dots).extend((q[0]+(q[1]-q[0])*t/9, z) for t in range(10))
     for i in range(3):
+        if grip is not None:                                                                                   # half clenched, as if round someone's neck: the fingers come out sideways, bend at the knuckle, and the claws close in. grip: 0 open, 1 shut
+            o = (-1, .15, 1)[i]; b = hand+u*(2.2+abs(o)*.6)+v*o*(4.6-grip*.8); c = b+u*3.0+v*o*(.6-grip*1.4); e = c+u*(2.6-grip*.8)-v*o*(1.2+grip*1.8)
+            s.body([([hand+u, b, c], [1.0, .95, .7])], [WOOD] if far else [WOOD, MID], .2, .2, shadow=0, rim=False); fill((c, e), D['clawc']); continue
         a = ang-34+i*32; b = hand+pol(a, 2.6); c = b+pol(a+(1-i)*14, D['nails']); e = c+pol(ang+14, 2.4)
         s.body([([hand, b, c], [.75, .7, .5])], [DARK] if far else [DARK, MID], .2, .2, shadow=0, rim=False)
         n = int(max(abs(e-c)))+1; [(s.behind if far else s.dots).append((c+(e-c)*q/n, D['clawc'] if 'clawc' in D else WOOD if far else OWN)) for q in range(n+1)]
@@ -141,14 +145,14 @@ def claw(D, i):
 HURT = [(3, dict(hip=(-3, 1), sh=(-9, 1), hd=(-17, -1), ha=-52, jaw=24, nh=(-16, -4), na=150, fh=(9, -8), fa=-30)),
         (5, dict(hip=(-6, 4), sh=(-12, 5), hd=(-16, 4), ha=-20, jaw=16, nh=(-2, -4), na=20, fh=(-3, -3), fa=-10, hf=(-7, 0), ff=(1, 0))),
         (6, dict(hip=(-5, 6), sh=(-7, 10), hd=(-7, 12), ha=16, jaw=6, nh=(-6, 6), na=90, fh=(-6, 6), hf=(-7, 0), ff=(1, 0)))]
-# the torch: it stops, throws an arm across its face, turns its head away and gives ground, then crouches behind the arm
-FEAR = [(4, dict(hip=(-2, 1), sh=(-5, 0), hd=(-8, -1), ha=-14, jaw=12, nh=(8, -10), na=-50, fh=(5, -2), fa=-40)),
-        (6, dict(hip=(-5, 4), sh=(-12, 5), hd=(-20, 2), ha=-22, jaw=20, nh=(8, -9), na=-72, fh=(6, 3), fa=-55, hf=(-4, 0), ff=(3, -4))),
-        (6, dict(hip=(-8, 8), sh=(-16, 11), hd=(-24, 9), ha=-14, jaw=22, nh=(5, -5), na=-78, fh=(3, 8), fa=-60, hf=(-8, 0), ff=(0, 0))),
-        (6, dict(hip=(-8, 9), sh=(-17, 12), hd=(-25, 11), ha=-8, jaw=14, nh=(3, -3), na=-84, fh=(1, 9), fa=-52, hf=(-8, 0), ff=(0, 0)))]
+# the torch: the arm it had out in front is burnt. It snatches that arm up and back, and then nurses it against its side and shakes it, with a snarl at whoever did it. It never cowers: its back stays straight
+FEAR = [(3, dict(hip=(-1, -1), sh=(-4, -3), hd=(-8, -5), ha=-24, jaw=16, nh=(13, -10), na=-30, fh=(-2, 4), fa=50)),
+        (6, dict(hip=(-2, -1), sh=(-10, -3), hd=(-17, -6), ha=-44, jaw=30, nh=(-37, -12), na=-150, fh=(2, 7), fa=60, hf=(-4, 0), ff=(4, 0), curve=(1, 0))),
+        (6, dict(hip=(-3, -1), sh=(-9, -3), hd=(-14, -5), ha=-26, jaw=26, nh=(-31, 0), na=170, fh=(4, 0), fa=20, hf=(-5, 0), ff=(2, 0), curve=(1, 0))),
+        (7, dict(hip=(-3, 0), sh=(-8, -2), hd=(-12, -4), ha=-18, jaw=16, nh=(-29, 5), na=140, fh=(5, -3), fa=5, hf=(-5, 0), ff=(2, 0), grip=.5))]
 def act(D, poses, i):
     o = {}
-    for k, v in poses[i][1].items(): o[k] = v if k in ('sweep', 'na', 'fa', 'charge') else tuple(a+b for a, b in zip(D[k], v)) if isinstance(v, tuple) else D[k]+v
+    for k, v in poses[i][1].items(): o[k] = v if k in ('sweep', 'na', 'fa', 'charge', 'grip') else tuple(a+b for a, b in zip(D[k], v)) if isinstance(v, tuple) else D[k]+v
     return stand(D, pose=o)
 # Climbing. Places are measured from the corner of the ledge, with the rock ahead and below. It can start from a ledge as high as its waist (32 to 35) or its shoulders (48 to 56).
 # The rest is the same for both. The first number is how long each lasts, in 30ths of a second
@@ -189,3 +193,11 @@ HURL = [dict(hip=(-9, -30), sh=(0, -47), hd=(11, -52), ha=8, jaw=6, nh=(-23, -31
 STIR = [dict(hip=(-9, -26), sh=(1, -40), hd=(12, -43), ha=6, jaw=10, nh=(-23, -20), na=150, fh=(-16, -33), fa=170, hf=(-12, 0), ff=(7, 0)),
         dict(hip=(-5, -28), sh=(9, -43), hd=(19, -45), ha=4, jaw=22, nh=(33, -26), na=10, fh=(33, -38), fa=-10, hf=(-13, 0), ff=(10, 0))]
 def held(D, pose): return stand(D, pose=pose)
+# A roar of anger at the sky: it draws itself in, rears up, and throws its head back, with its arms raised in front of it and its hands half clenched. The last two alternate for as long as it lasts, and its hands shake
+ROAR = [(5, dict(hip=(0, 3), sh=(1, 5), hd=(1, 8), ha=24, jaw=-4, nh=(1, -4), na=-30, fh=(3, -4), fa=-30, grip=.8)),
+        (4, dict(hip=(1, -1), sh=(-4, -3), hd=(-7, -6), ha=-50, jaw=12, nh=(8, -9), na=-45, fh=(10, -20), fa=-50, ff=(3, 0), grip=0)),
+        (4, dict(hip=(3, -2), sh=(-6, -4), hd=(-16, -8), ha=-100, jaw=30, nh=(8, -19), na=-60, fh=(8, -35), fa=-65, hf=(-1, 0), ff=(6, 0), curve=(3, 0), grip=.25)),
+        (4, dict(hip=(3, -1), sh=(-7, -3), hd=(-18, -7), ha=-106, jaw=36, nh=(7, -21), na=-52, fh=(7, -37), fa=-55, hf=(-1, 0), ff=(6, 0), curve=(3.5, 0), grip=.6))]
+# Standing over someone who has fallen: its back arched over them, skull thrust down, claws raised on either side. Two pictures, for its breathing
+LOOM = [(10, dict(hip=(0, 0), sh=(4, 0), hd=(9, 5), ha=32, jaw=10, nh=(-23, -27), na=-165, fh=(15, 0), fa=60, hf=(-1, 0), ff=(7, 0), curve=(-1, -1))),
+        (10, dict(hip=(0, 1), sh=(5, 2), hd=(10, 8), ha=36, jaw=20, nh=(-24, -23), na=-175, fh=(16, 3), fa=66, hf=(-1, 0), ff=(7, 0), curve=(-1, -1)))]

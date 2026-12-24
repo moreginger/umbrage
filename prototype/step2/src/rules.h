@@ -2,9 +2,8 @@
 // She has four hearts. When they are gone she falls for a while, and he comes back for her with his torch, which costs one of its three. If it is out, she stays down: he comes to her all the same, and the beast takes him. Otherwise she gets up with one, and the other three stay broken.
 // At the shrine the beast strikes once more. If she never fell, she steps in and is the one who is hurt. If she did, it is him.
 enum {
-    LIVES = 4, UP_WITH = 1, DOWN_FOR = 110,                               // her hearts, how many she gets up with, and how long she is down, in updates
+    LIVES = 4, UP_WITH = 1, OUT = 99, DOWN_FOR = 110,                               // her hearts, how many she gets up with, no flame, and how long she is down, in updates
     STRIKES = 3, FLARE = 16, SHAKEN = 45,                                 // his torch: how often it drives the beast off, how long it flares, and how long he stands with it held out
-    FIRST = 90,                                                           // how long before the beast first comes
     LENGTH = 12, SHRINE = 150,                                            // the stage: how many sections, and where they are heading for in the last one
     CAVE = START + 7, CAVE_LEFT = CAVE * 256 + 100, HIDES = CAVE_LEFT + 20, CAVE_LONG = 120,    // the long fight: the section with the cave, where the cave starts, where her brother hides in it, and how long it is. The beast can't reach him anywhere in it
     FIGHT_VIEW = CAVE * 256 + 88, FIGHT_BACK = CAVE * 256 - 180, FIGHT_FROM = FIGHT_BACK + 12, FIGHT_TO = FIGHT_VIEW + 306,   // the view stays between BACK and VIEW in the meantime, so that he is always in the picture, and she stays within FROM and TO: the branches, the roof of the cave, the way through it, and the ground on both sides

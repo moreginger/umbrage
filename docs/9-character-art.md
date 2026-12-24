@@ -97,6 +97,13 @@ An arm looks glued on when it has a dark line all round it, one even tone, and a
 - **Exaggerate a run:** legs and arms fully stretched at the longest point, a turn of the chest [4], and a clear rise and fall.
 - **Elbows open behind and close in front.** A fixed elbow looks stiff.
 - **Standing still is a movement too.** The weight rolls between the legs, one knee gives, and the free arm follows a little late.
+- **A torch leaves fire along its arc,** with ragged tongues on the outside and a bright head. While he swings it, his sprite draws the arc and there is no other flame.
+- **Where the torch hits, sparks burst out of the wood,** at the height of the beast's arm. They fly up and back in uneven streaks, slow down, fall and go out, over 3 pictures. An even star with rays was rejected, and so were the splinters that flew out with it.
+- **Burned, the beast snatches its arm away** and nurses it behind its body, upright and snarling. Cowering and crouching were rejected.
+- **While he stands over her, her sprites draw his orange, gold and cream.** As she lies there, they are only needed for the lowest lines. So his whole shirt, the light on him and the arc of fire show, where his own sprite only reaches 16 pixels of each line. He keeps his own colours: her red hair and skin on him were rejected.
+- **A flame climbs.** The bend and the licks travel upwards, and a lick breaks off at the tip. The foot stays still. It leans back as he walks. Showing it every other update was tried and rejected.
+- **A roar at the sky needs three heights:** drawn in low, rearing up, then the skull thrown right back. The arms go up in front of it with the hands half clenched, which looks angry. Flung wide, they were rejected. Two full poses that alternate keep it alive.
+- **To loom over someone, the beast bends.** Its back is the highest point and its skull hangs over them.
 - **A swing needs its arc.** A few poses are too few to follow, so the blade leaves a pale crescent that starts at the blade and thins out towards where it came from. One that doesn't touch the blade looks like a second object.
 - **Turn the body through a swing.** She winds up with her chest to us and finishes with her back to us. The turn shows the force more than the arm does.
 - **A straight arm looks desperate, a bent one careful.** Keep the arm straight through the whole swing. When it points at us, draw it shorter, not bent.
@@ -112,6 +119,7 @@ An arm looks glued on when it has a dark line all round it, one even tone, and a
 - **She climbs by planting her nearer foot on top,** then moves her weight over it. The boot stays on one spot, and the front of the hem lifts with the knee so the boot shows. Swinging a bare leg up sideways was tried and rejected.
 - **Six poses are enough for a climb,** each shown for three updates.
 - **A blow goes through her in three poses:** she folds round it, is thrown open, then catches herself with an arm across her stomach. Going from closed to open shows the force. Her hair flies forward as her body goes back, then follows a pose late.
+- **When she is knocked out she goes all the way down:** off her feet with her arms flung up, onto her back, and flat. Lying down, keep her knees bent, or she is too wide for her sprites. Her face stays clear of her hair, and nothing she carries is drawn, as she lies on it.
 - **Hair and cloth arrive late.** The body moves first.
 
 ## Checklist

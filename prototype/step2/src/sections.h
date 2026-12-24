@@ -5,12 +5,12 @@ static WORD ring_x; static UBYTE order[SLOTS]; static UWORD order_n, order_seed;
 static struct Box boxes[MOST_BOXES * 3], *boxes_end; static WORD boxes_at;
 static UBYTE thorn[SLOTS];                          // whether the brambles in each slot have been cut. One blow clears them
 static WORD mend_x; static UWORD mend;              // brambles that have to be drawn again: the first column, and a bit for each of the three: see breeze.h
-enum { ROCKS = 6, BRANCHES = 7, BIG_TREE = 10 };     // the cave, and the sections on either side of it. They are always in the same place, for the long fight
+enum { ROCKS = 6, BRANCHES = 7, BIG_TREE = 10, RISE_ROCK = 2 };     // RISE_ROCK: where it starts, as the beast has open sky behind it there. The cave, and the sections on either side of it. They are always in the same place, for the long fight
 static UWORD section_at(UWORD slot) {
     if (slot >= SLOTS) slot = SLOTS - 1;
     while (order_n <= slot) {
         UWORD n = (order_n + SECTIONS - START) % SECTIONS;                  // the demo goes through them in turn
-        if (cfg.demo != 1) { UWORD g = slot_third(order_n), was = order_n ? order[order_n - 1] : SECTIONS; do { order_seed = order_seed * 25173 + 13849; n = (UWORD)(order_seed >> 8) % (SECTIONS - 1); } while (section_group[n] != g || n == was || (n == BRANCHES && order_n == CAVE - 2)); if (order_n >= CAVE - 1 && order_n <= CAVE + 1) n = order_n == CAVE ? ROCKS : order_n < CAVE ? BRANCHES : BIG_TREE; if (order_n == START + LENGTH - 1) n = SECTIONS - 1; }   // never the same one twice in a row. The last section is the shrine, and it is only at the end
+        if (cfg.demo != 1) { UWORD g = slot_third(order_n), was = order_n ? order[order_n - 1] : SECTIONS; do { order_seed = order_seed * 25173 + 13849; n = (UWORD)(order_seed >> 8) % (SECTIONS - 1); } while (section_group[n] != g || n == was || (n == BRANCHES && order_n == CAVE - 2)); if (order_n >= CAVE - 1 && order_n <= CAVE + 1) n = order_n == CAVE ? ROCKS : order_n < CAVE ? BRANCHES : BIG_TREE; if (order_n == START && !cfg.demo) n = RISE_ROCK; if (order_n == START + LENGTH - 1) n = SECTIONS - 1; }   // never the same one twice in a row. The last section is the shrine, and it is only at the end
         order[order_n++] = n;
     }
     return order[slot];

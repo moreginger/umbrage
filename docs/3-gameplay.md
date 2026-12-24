@@ -15,8 +15,10 @@ Items marked *(Proposed)* are suggestions, not yet agreed.
 | Who | What they have | When it runs out |
 |---|---|---|
 | Brother | A torch that drives the beast off 3 times. It burns lower each time. He takes a fresh one in each stage | The next attack that reaches him loses the stage |
-| Heroine | 4 hearts | She falls for about 4 seconds, and her brother comes back for her. He steps in between her and the beast and drives it off with the torch, which uses up one of its 3 times. She can't get up until the beast has been driven off, and he stays until she is up. If the torch is out, she doesn't get up: he comes to her all the same, and the beast takes him. She gets up with 1 heart, and the other 3 stay broken |
+| Heroine | 4 hearts | She is knocked to the ground, out of a tree if she is in one. The beast comes up to her and roars, and her brother is there almost at once. He steps in between her and the beast and drives it off with a swing of the torch, which uses up one of its 3 times. She can't get up until the beast has been driven off, and he stays until she is up. If the torch is out, she doesn't get up: he comes to her all the same, and the beast takes him. She gets up with 1 heart, and the other 3 stay broken |
 | Beast | Its nerve: 4 points at every visit. A swipe or a quick arrow takes 1, a full arrow 2. A parry takes nothing | It runs away for 8 to 11 seconds, less in each third |
+
+**The beast is there from the start.** It is behind them, roaring at the sky for almost 2 seconds, which is their head start. The first section is always the same, so that it has open sky behind it.
 
 The beast goes for whichever of the two is nearer. If she stands out of its reach, it goes for him.
 

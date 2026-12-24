@@ -26,7 +26,7 @@ enum { M_MOVE, M_CROUCH, M_SLIDE, M_CHARGE, M_SHOT, M_STRIKE, M_PARRY, M_LEDGE, 
 enum { UP, RISING, LEVEL, FALLING, DOWN };                               // the order of the aiming poses
 struct Shot { WORD x, y, vx, vy; UWORD life, bend, stuck, power; };              // x, y in pixels; the fractions are kept apart
 static struct {
-    LONG x; WORD h, vx, vy; UWORD left, mode, air, timer, charge, hold, flick, low, let_go, aim, kept, loosed, steer; UWORD late, early, was, landed, held, beaten; UWORD step, idle, frame, whirl; LONG edge; WORD top, base; UWORD grip, safe, slashed, guard, stopped, braced;
+    LONG x; WORD h, vx, vy; UWORD left, mode, air, timer, charge, hold, flick, low, let_go, aim, kept, loosed, steer; UWORD late, early, was, landed, held, beaten; UWORD step, idle, frame, whirl; LONG edge; WORD top, base; UWORD grip, safe, slashed, guard, stopped, braced, tumbles;
 } her;
 static struct Shot shots[2]; static WORD shot_fx[2], shot_fy[2]; static UWORD shot_next, flash;
 static struct Other { LONG x; WORD h; UWORD left, frame, walk, hurt, here, tough; } foe, bro;   // a moving target, and company
@@ -74,14 +74,14 @@ static void move(WORD tall) {                                             // mov
     WORD land = ground_at(at);
     if (!her.air) {                                                       // is there still something under her feet?
         if (walks || land >= was) { her.h = land << 4; return; }          // up and down the slopes
-        UWORD on = 0; for (const struct Box *b = boxes; b != end; b++) if (b->kind != THORNS && b->top == was && beside(b, at)) on = 1;
+        UWORD on = 0; for (const struct Box *b = boxes; b != end; b++) if (b->kind != THORNS && !(her.tumbles && b->kind == LEDGE) && b->top == was && beside(b, at)) on = 1;
         if (!on) { her.air = 1; her.vy = 0; her.late = LATE_JUMP; }
         return;
     }
     her.h += her.vy; WORD now = her.h >> 4, stop = -1;
     if (her.vy <= 0) {
         if (now <= land) stop = land;
-        for (const struct Box *b = boxes; b != end; b++) if (b->kind != THORNS && was >= b->top && now <= b->top && b->top > stop && beside(b, at)) stop = b->top;
+        for (const struct Box *b = boxes; b != end; b++) if (b->kind != THORNS && !(her.tumbles && b->kind == LEDGE) && was >= b->top && now <= b->top && b->top > stop && beside(b, at)) stop = b->top;
         if (stop >= 0) { her.h = stop << 4; her.air = 0; cue(C_LAND); her.landed = her.vy < -PX(5) ? 7 : 4; her.vy = 0; }
     } else if (now < land) her.h = land << 4;                             // jumping up a slope
     else for (const struct Box *b = boxes; b != end; b++) if (hard(b) && beside(b, at) && was + tall <= b->bottom && now + tall > b->bottom) { her.h = (b->bottom - tall) << 4; her.vy = 0; }
@@ -184,7 +184,7 @@ static void thrown_fly(void) {
 }
 static void hit(WORD from) {                                              // from: where the blow comes from. She turns to face it and is thrown back, and loses her shot, her swing or her grip
     WORD away = (WORD)(her.x >> 4) < from ? -1 : 1; if (her.safe || her.mode == M_DOWN) return;
-    cue(C_STUNNED); her_flash = HURT_FLASH; star_at((WORD)(her.x >> 4) - away * 10, (her.h >> 4) + 28); her.safe = HURT + SAFE; if (rules.on && rules.life && rules.state == R_PLAY) rules.life--;
+    cue(C_STUNNED); her_flash = HURT_FLASH; star_at((WORD)(her.x >> 4) - away * 10, (her.h >> 4) + 28); her.safe = HURT + SAFE; if (rules.on && rules.life && rules.state == R_PLAY && !--rules.life) her.tumbles = 1;   // the last blow: no branch holds her any more, so she falls out of the tree
     if (her.mode == M_LEDGE) { her.x = (her.edge + (her.left ? -hero_path[0][0] : hero_path[0][0])) << 4; her.air = 1; }   // off the ledge, on the side she was hanging from
     her.hold = her.early = her.late = her.landed = her.whirl = her.held = 0; her.left = away > 0; her.vx = away * THROWN;
     if (!her.air && (her.mode == M_CROUCH || her.mode == M_SLIDE) && !room(TALL)) { her.mode = M_CROUCH; her.low = 0; return; }   // no room to be thrown about in: she stays down, with her arms over her head
@@ -199,8 +199,9 @@ static void blow_lands(WORD from) { if (parries(from)) { if (foe.here) foe.hurt 
 INLINE UWORD unseen(void) { return her.safe == SAFE - 1; }                 // a single flicker as she recovers, to hint that nothing can hit her for now
 static void control(UWORD stick) {
     if (her.safe) her.safe--; if (her.guard) her.guard--; her.stopped = 0;
-    if (her.mode == M_DOWN && her.timer < 12 && (waits_for_him() || rules.state == R_LOST)) her.timer = 44;   // she can't get up yet
-    if (rules.on && !rules.life && her.mode != M_DOWN) { stick = 0; if (!her.air && her.mode <= M_CROUCH) { cue(C_FALLS); her.mode = M_DOWN; her.timer = DOWN_FOR; her.hold = her.early = her.landed = her.whirl = 0; rules.falls++; rules.most = UP_WITH; } }   // no hearts left: she falls
+    if (her.mode == M_DOWN && her.timer < 44 && (waits_for_him() || rules.state == R_LOST)) her.timer = 44;   // she can't get up yet, and lies there until the torch has been swung
+    if (her.tumbles && her.mode == M_HIT && her.timer < 3) her.timer = 3;   // she falls all the way like that
+    if (rules.on && !rules.life && her.mode != M_DOWN) { stick = 0; if (!her.air && (her.mode <= M_CROUCH || (her.mode == M_HIT && her.timer < HURT - 5))) { cue(C_FALLS); her.tumbles = 0; her.mode = M_DOWN; her.timer = DOWN_FOR; her.hold = her.early = her.landed = her.whirl = 0; rules.falls++; rules.most = UP_WITH; } }   // no hearts left: she falls
     if (stick & ~her.was & STICK_FIRE && !her.guard) her.guard = TOO_SOON + IN_TIME;
     if (stick & STICK_HIT) { blow_lands(foe.here ? foe.x >> 4 : (her.x >> 4) + (her.left ? -40 : 40)); stick &= ~STICK_HIT; }
     WORD ahead = (stick & STICK_RIGHT ? 1 : 0) - (stick & STICK_LEFT ? 1 : 0); UWORD up = stick & STICK_UP, down = stick & STICK_DOWN, fire = stick & STICK_FIRE;
@@ -291,7 +292,10 @@ static void control(UWORD stick) {
     } else if (her.mode == M_SHOT) f = her.air ? F_AIR_BOW_UP + her.aim * 2 + 1 : F_BOW_UP + her.aim * 3 + 2;
     else if (her.mode == M_STRIKE) { UWORD n = her.timer; f = (her.air ? F_AIR_SICKLE : F_SICKLE_LEVEL) + (n > STRIKE - 2 ? 0 : n > STRIKE - 3 ? 1 : n > STRIKE - 5 ? 2 : n > SWEPT ? 3 : 4); }
     else if (her.mode == M_HIT) { UWORD n = her.timer; f = her.air ? F_AIR_HIT + (n < HURT - 2) : F_HIT + (n > HURT - 3 ? 0 : n > 6 ? 1 : 2); }
-    else if (her.mode == M_DOWN) f = her.timer > DOWN_FOR - 4 || her.timer < 10 ? F_LOWER : F_CRAWL + 2 + (her.timer >> 4 & 1);   // on her hands and knees, breathing
+    else if (her.mode == M_DOWN) {                                        // off her feet, onto her back, and she lies there, breathing. Up on an elbow once it is gone
+        UWORD n = DOWN_FOR - her.timer, stays = waits_for_him() || rules.state != R_PLAY;
+        f = n < 4 ? F_FALL : n < 7 ? F_FALL + 1 : stays || her.timer >= 24 ? F_FALL + 2 + (her.idle >> 4 & 1) : her.timer >= 9 ? F_FALL + 4 : F_LOWER;
+    }
     else if (her.mode == M_PARRY) f = F_PARRY + (her.timer < PARRY - 2);
     else if (her.air) f = her.vy > PX(5) ? F_LEAP : her.vy > PX(1.5) ? F_LEAP + 1 : her.vy > -PX(2) ? F_APEX : F_DROP + (her.idle >> 1) % 3;
     else if (her.mode == M_SLIDE) f = speed < SLIDE_END + 5 ? F_RISE : F_SLIDE + (her.idle >> 1 & 1);

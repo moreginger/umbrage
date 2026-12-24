@@ -134,6 +134,43 @@ def down(i): return draw(**DOWN[i][1])
 def idle(i): return draw(hip=(-.3*i, 19.6-.7*i), lean=1+i, near=(-10-3*i, 22+4*i), far=(37+i, 92))
 def ward(): return draw(hip=(-2.5, 17.4), lean=-9, turn=.7, feet=((-10, 0), (6.5, 0)), near=(-36, 30), far=(84, 22), torch=-58, hem=1)
 
+# ---- the torch, swung at the beast: drawn back over his shoulder, then right round in front of him with his weight behind it. It leaves an arc of fire, which his sprite draws in place of the flame
+NOWHERE = (0, -99)                                                            # no flame of its own
+def blaze(a, sh, r, t0, t1, wide):
+    """Fire along part of a circle, from t0 to t1 (0 ahead, 90 down): a ragged tail that thins out, and a bright head."""
+    n = np.random.RandomState(3).rand(64); x, y = XX-sh[0], YY-sh[1]; q = np.hypot(x, y); t = (np.degrees(np.arctan2(y, x))-t0+720) % 360/((t1-t0) % 360)
+    for j, i in zip(*np.where((t <= 1) & (a == 0))):
+        u = t[j, i]; lick = (u*7+n[7]) % 1; w = wide*min(1, (1-u)*9+.3)*u**.7+.4; o = (q[j, i]-r)/w; far = 1.25-.75*lick if o > 0 else .8      # tongues of flame along the outside, bent back by the speed
+        if abs(o) > far: continue
+        core = abs(o+.15)/far; even = (i+j) % 2
+        if u > .5 and core < .75 or even: a[j, i] = CREAM if u > .84 and core < .4 else GOLD if u > .5 and core < .5*(u-.2) and (even or u > .8) else ORANGE
+    return a
+SWING = [dict(hip=(-3, 17.6), lean=-16, turn=.9, feet=((-9, 0), (6, 0)), near=(30, 50), far=(196, -52), torch=-128, look='turned', hem=.6),
+         dict(hip=(3, 15.6), lean=18, turn=.5, feet=((-11, 0), (10.5, 0)), toes=(24, 0), near=(-60, 20), far=(112, -6), torch=-14, look='side', hem=2),
+         dict(hip=(3, 14.6), lean=30, turn=.3, feet=((-11, 0), (10.5, 0)), toes=(30, 0), near=(-72, 14), far=(70, -4), torch=34, look='side', hem=2.6)]
+def strikes(a, age):
+    """Where the torch meets the beast's arm, sparks burst out of the wood: they fly up and back from it, slow down, fall and go out, none like the next. The trail behind the torch is shorter here, so that they show."""
+    r = np.random.RandomState(5); body = (a > 0) & (a < CREAM); t = (1.05, 2, 3.4)[age]
+    def put(x, y, c):
+        i, j = int(round(x+OX)), int(round(y+OY))
+        if x <= SPARKS_END and y < -2 and not body[j, i]: a[j, i] = c
+    for n in range(30):
+        q = math.radians(-178+(n*.618 % 1)*(235 if n % 4 else 120)+r.normal()*7); v = 5+7.5*r.rand(); life = 1.9+4*r.rand(); long = (.7, .36, .24)[age]*(.35+.9*r.rand()); old = t/life
+        if t > life or not age and n % 5 > 2: continue
+        for u in np.arange(t-long, t+.01, .03):
+            u = max(u, .42); go = v*(1-math.exp(-.42*u))/.42; put(HITS_AT[0]+math.cos(q)*go, HITS_AT[1]+math.sin(q)*go+.55*u*u, CREAM if old < .5 and u > t-long*.35 else GOLD if old < .8 and u > t-long*.75 else ORANGE)
+    if not age:                                                               # the hot spot itself, ragged and soon gone
+        for x, y, c in (0, 0, CREAM), (1, 0, CREAM), (0, -1, CREAM), (1, -1, CREAM), (-1, 0, CREAM), (2, 0, CREAM), (0, 1, CREAM), (1, -2, GOLD), (-1, -1, GOLD), (2, -1, GOLD), (-2, 0, GOLD), (1, 1, GOLD), (-1, 1, ORANGE), (3, 0, ORANGE), (0, 2, ORANGE): put(HITS_AT[0]+x, HITS_AT[1]+y, c)
+    return a
+HITS_AT = (26, -35)                                                           # from his feet: as high as the beast's arm
+SPARKS_END = 34                                                               # no spark goes further ahead of him, or the picture is too wide
+def swing(i, late=0):
+    if i > 2: a, tip = swing(*((1, 20), (1, 55), (2, 28))[i-3]); return strikes(a, i-3), tip       # 3 to 5: the second and third again, when it meets something
+    a, tip = draw(**SWING[i])
+    if not i: return a, tip
+    p = SWING[i]; l = math.radians(p['lean']); sh = P(p['hip'][0]+math.sin(l)*12, -p['hip'][1]-math.cos(l)*12); d = P(*tip)-sh
+    return blaze(a, sh, np.hypot(*d)+(1, -1)[i-1], *((-140+late, -4), (-62+late, 46))[i-1], (5.4, 4.6)[i-1]), NOWHERE
+
 # ---- the low sun is always on the right of the screen, so he is stored once for each way he faces, like the heroine
 LIT = {INK: TAN, PURPLE: GOLD, BROWN: GOLD, TAN: GOLD, GOLD: CREAM}
 def lit(a, left=False):
@@ -141,6 +178,8 @@ def lit(a, left=False):
     on = np.pad(a > 0, 1); ahead, behind = on[1:-1, 2:], on[1:-1, :-2]; edge = (a > 0) & (~behind & ahead if left else ~ahead & behind); out = a.copy()
     for k, v in LIT.items(): out[edge & (a == k)] = v
     return out
+# Standing over her, he can have his three sprite colours anywhere, not just 16 pixels wide, as she only needs her own sprites for the lines she lies on
+GUARDS = [('WARD', ward), ('SWING', lambda: swing(0)), ('HIT', lambda: swing(3)), ('HIT', lambda: swing(4)), ('HIT', lambda: swing(5))]
 # every picture, in the order the game has them
 PICTURES = [('LIMP', [limp(i) for i in range(STEPS)]), ('DUCK', [duck(i) for i in range(DUCKS)]), ('LOW', [duck(0, True)]), ('IDLE', [idle(0), idle(1)]), ('WARD', [ward()]), ('DROP', [drop()]), ('DOWN', [down(i) for i in range(len(DOWN))]),
-            ('PULL', [pulled(n)[:2] for n in range(len(PULL))]), ('REACH', [pulled(2, True)[:2]])] if not os.environ.get('NO_PICTURES') else []
+            ('PULL', [pulled(n)[:2] for n in range(len(PULL))]), ('REACH', [pulled(2, True)[:2]]), ('SWING', [swing(i) for i in range(len(SWING)+3)])] if not os.environ.get('NO_PICTURES') else []

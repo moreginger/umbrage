@@ -160,7 +160,15 @@ rrcrtclr
 rrcrdsdr
 rccr.ts.
 rcr..d..
-""", (4, 4))}
+""", (4, 4)),
+'flat': ("""
+..sllsl
+.ccdsss
+ccrrsst
+fcrrrtd
+fccrrd.
+.ffccr.
+""", (3, 3))}
 KEY = dict(k='ink', d='dark', t='tan', s='skin', l='light', r='red', c='copper', f='flame')
 
 def head(pic, at, look, back=False):
@@ -171,7 +179,7 @@ def head(pic, at, look, back=False):
 
 # ---- one pose -------------------------------------------------------------
 BASE = dict(thigh=(7, -7), flex=(5, 5), lean=3, near=(-3, 11), far=(5, 10), look='level', lift=0, hip=None, hx=0, wind=(0, 0), hem=0, flare=0,
-            weapon='slung', aim=0, pull=0, loose=False, toes=(None, None), fold=0, turn=0, arms=None, wave=0, out=False, swing=None, feet=None, knees=None, hands=None, stream=.5, nod=.5, spin=None, whip=None, reach=1, over=False, climb=None, grip=None, corner=None, palms=False, back=False)
+            weapon='slung', aim=0, pull=0, loose=False, toes=(None, None), fold=0, turn=0, arms=None, wave=0, out=False, swing=None, feet=None, knees=None, hands=None, stream=.5, nod=.5, spin=None, whip=None, reach=1, over=False, climb=None, grip=None, corner=None, palms=False, back=False, sunk=False)
 def swing(t, tilt, r, over=False):
     """A point on the sickle's path: a circle round her, seen almost edge on. 180 is behind her, 90 towards us, 0 ahead. over: a full circle, over her head."""
     x, y = math.cos(rad(t))*r, math.sin(rad(t))*r*(1 if over else .46)+(0 if over else 2); c, z = math.cos(rad(tilt)), math.sin(rad(tilt)); return P(x*c-y*z, x*z+y*c)
@@ -268,9 +276,9 @@ def draw(p, hair):
     if w == 'bow':
         if not low: holding()
     else:
-        if p['turn'] > -.2: stave()
+        if p['turn'] > -.2 and not p['sunk']: stave()
         arm(1, FARLINEN, FARSKIN, 'under')
-    if w != 'sickle':                                                         # the sickle, through the back of her belt on the far side: only the blade shows
+    if w != 'sickle' and not p['sunk']:                                                         # the sickle, through the back of her belt on the far side: only the blade shows
         up, ah = j['up'], j['ah']; b = waist-ah*(1.2+.5*abs(p['turn']))-up*.4
         for q in range(20, 150, 10): f.dot(b-ah*4.2*math.sin(rad(q))-up*3.4*(1-math.cos(rad(q))), 'linen1' if 90 < q < 125 else 'linen0')
     shin(1, ramp('ink dark'))
@@ -314,6 +322,7 @@ def draw(p, hair):
         for i in range(1, g+1): t = q[min(n-1, i+1)]-q[i-1]; t = t/max(1e-6, np.hypot(*t)); o = P(-t[1], t[0]); o = o if o[1] < 0 else -o; shine.append(q[i]+o*(1.0+.5*abs(o[1])))
         was = f.hair.copy(); lit = f.tube(shine, [.72]*len(shine), ramp('flame'), clip=clip); f.hair |= was | lit
     tresses()
+    if p['look'] == 'flat': head(f, hd, 'flat')                               # her face, clear of the hair it lies in
     if low: holding()
     if w == 'bow' and not p['loose']: bow(True); arrow()
     def strap(o, a, b, c): f.line(sh+ah*o[0]+up*a, sh+ah*o[1]+up*b, c)
@@ -328,11 +337,11 @@ def draw(p, hair):
             n = [tone[c] for c in (f.a[y-1, x], f.a[y+1, x], f.a[y, x-1], f.a[y, x+1]) if c in tone]
             if len(n) > 1: t = tone[f.a[y, x]]; f.a[y, x] = BLUE[max(1, min(n)) if t < min(n) else max(n) if t > max(n) else max(1, t) if len(n) > 3 else t]
     strap(inner, -.9, .5, 'blue2'); f.dot(sh+ah*inner[0]-up*1.9, 'blue3')      # the strap goes over the sleeve, so the arm comes out from under the dress
-    if w != 'bow': chest_string()
+    if w != 'bow' and not p['sunk']: chest_string()
     if p['knees']: tresses()                                                  # on hands and knees, her hair arcs back from the crown, then falls past the near shoulder, in front of the arm
     f.tidy(); f.edges(); below = np.where(f.a >= 0)[0].max()-OY                          # nothing goes into the ground
     if p['climb']: pass
-    elif below > 0 and p['feet']: f.a[OY+1:] = -1                               # her feet are planted, so it is a knee or the hem: it rests on the ground
+    elif below > 0 and (p['feet'] or p['sunk']): f.a[OY+1:] = -1                # her feet are planted, so it is a knee or the hem: it rests on the ground. Sunk: she lies on it, and what she carries is under her
     elif below > 0: f.a = np.vstack([f.a[below:], np.full((below, W), -1)])
     return f.a, j
 
@@ -525,6 +534,14 @@ ANIMS += [('hit', 0, [
   pose(thigh=(62, 78), flex=(18, 30), lean=38, arms=((70, 6), (88, 4)), lift=8, whip=(-112, -22, 34), hem=-2, flare=1.2, length=.3, fold=.2, look='down', spin=.5, toes=(-20, -20)),
   pose(thigh=(28, 58), flex=(66, 34), lean=-42, nod=1.2, arms=((-104, 18), (134, 18)), lift=8, whip=(-176, -148, -96), hem=0, flare=2.6, length=.3, fold=.4, look='up', spin=.85, toes=(None, 10))])]
 
+# knocked flat by the last blow: her feet leave the ground, she lands on her back with her legs in the air, and lies there. Then up on an elbow, and over onto her hands and knees (lower)
+def lies(s): return pose(thigh=(133+1.5*s, 106), flex=(104+3*s, 52), hip=1.9, hx=6, lean=-82+2*s, nod=1, arms=((92-3*s, 6), (-112, 26)), whip=(186, 112, 60), sunk=True, hem=.5, flare=1, length=.2, fold=.3+.02*s, look='flat', spin=.15, toes=(0, -30))
+ANIMS.append(('fall', 0, [
+  pose(thigh=(50, 74), flex=(26, 40), hip=15.5, hx=1, lean=-46, nod=1.1, arms=((-112, 14), (128, 16)), whip=(-150, -118, -70), hem=-1, flare=2.6, length=.3, fold=.4, look='up', spin=.6, toes=(-30, -40)),
+  pose(thigh=(134, 110), flex=(56, 34), hip=3.6, hx=4, lean=-76, nod=1.1, arms=((-150, 20), (150, 20)), whip=(-140, -100, -60), sunk=True, hem=-1.5, flare=2, length=.25, fold=.5, look='flat', spin=.4, toes=(-60, -70)),
+  lies(0), lies(1),
+  pose(thigh=(122, 98), flex=(96, 34), hip=2.2, hx=6, lean=-46, nod=.5, arms=((-30, 6), (34, 40)), whip=(170, 112, 96), sunk=True, hem=.6, flare=1, length=.2, fold=.35, look='level', spin=.4, toes=(0, -30))]))
+
 # ---- the pull-up, with both of them. Everything is measured from the corner of the ledge: across (she is on the right), then up
 PULL = (  # updates | his: where he stands, hips, lean, feet (bad, good), knees, hands (nearer, torch), torch, look | her: where she stands, hips, lean, hands, knees, ankles, hair, look
  (8, (-8, -48), (-8, -28.4), 3, ((-9.5, -48), (-5, -47)), (None, None), ((-2.4, -5.5), (-15, -17)), -96, 'up', 12, (15, 7.2), 97, ((-1.6, -4.6), (-1, -3)), ((8.6, 1.4), (11, 1.4)), ((18.5, 1.6), (21, 1.6)), (214, 112, 98), 'down'),
@@ -543,7 +560,7 @@ def pulling(n):
 ANIMS.append(('lift', 0, [pulling(n)[0] for n in range(len(PULL))]))
 
 # how far she turns to the camera. The run stays side on
-TURN = {'idle': .95, 'run': .12, 'skid': .6, 'leap': .7, 'apex': .8, 'drop': .85, 'land': .7, 'crouch': .7, 'crawl': .2, 'slide': .5, 'rise': .45, 'bow': .9, 'air': .85, 'lower': .4, 'sickle': .85, 'parry': .9, 'hang': .2, 'haul': .2, 'brace': .35, 'lift': .3}
+TURN = {'idle': .95, 'run': .12, 'skid': .6, 'leap': .7, 'apex': .8, 'drop': .85, 'land': .7, 'crouch': .7, 'crawl': .2, 'slide': .5, 'rise': .45, 'bow': .9, 'air': .85, 'lower': .4, 'sickle': .85, 'parry': .9, 'hang': .2, 'haul': .2, 'brace': .35, 'lift': .3, 'fall': .4}
 for name, loop, poses in ANIMS:
     for k, p in enumerate(poses):
         p['turn'] = TURN[name.split()[0]] if p['spin'] is None else p['spin']

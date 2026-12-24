@@ -8,15 +8,23 @@ Where the time, memory, disk space, sprites and colours go in [prototype step 2]
 | What | Limit | Used | Set aside | Spare |
 |---|---|---|---|---|
 | [Time](#time), on average | 100% of an update | 57% | 12% for the beast's thinking | **31%.** Moving leaves fill about 10% of it, and give way to anything else |
-| [Time](#time), in the busiest updates | Shown on time | About 1 in 10,000 is late, at the cave or when a whirl is about | 20,000 cycles for the beast's thinking | **None** |
-| [Program](#program) | 172 KB | 131 KB | None | **41 KB** |
-| [Chip RAM](#chip-ram) | 512 KB | 442 KB | 44 KB: 19 for the beast's poses, 15 for sound, 10 for loading | **26 KB** |
-| [Expansion](#expansion) | 512 KB | 440 KB | None | **72 KB** |
-| [Disk](#disk) | 880 KB | 445 KB, with one stage | About 465 KB for three more stages, as an estimate | **None:** about 30 KB too much, or 2 KB spare after moving the stage up behind the shorter program |
+| [Time](#time), in the busiest updates | Shown on time | About 1 in 14,000 is late, at the cave or when a whirl is about | 20,000 cycles for the beast's thinking | **None** |
+| [Program](#program) | 172 KB | 137 KB | None | **35 KB** |
+| [Chip RAM](#chip-ram) | 512 KB | 462 KB | 34 KB: 9 for the beast's poses, 15 for sound, 10 for loading | **16 KB** |
+| [Expansion](#expansion) | 512 KB | 457 KB | None | **55 KB** from the disk, but only **a few KB** [when started from VS Code](#expansion) |
+| [Disk](#disk) | 880 KB | 457 KB, with one stage | About 495 KB for three more stages, as an estimate | **None:** about 70 KB too much |
 | [Sprites](#sprites) | 8 | 8 | None | **None** on the same lines |
 | [Front layer's colours](#colours) | 7 | 7 | 3 of them are for each stage to choose | **None** |
 
-**In short: memory has room, but the busiest updates and the disk don't.** Anything that runs in every update makes more of them late. The program has 41 KB left.
+**In short: the disk and the busiest updates are full, and memory is getting short.** Anything that runs in every update makes more of them late. New pictures cost memory and disk, but next to no time.
+
+**What a picture costs,** roughly:
+
+| Picture | Memory |
+|---|---|
+| Heroine, both ways | 1.5 KB of expansion |
+| Her brother, both ways | 1.3 KB of expansion |
+| Beast | 1.2 KB of chip RAM and 0.5 KB of expansion. About 7 fit in what is set aside for it |
 
 ## Held back
 
@@ -25,11 +33,12 @@ Savings that could be made if something runs out. None is in the game yet.
 | Saving | Gives | Cost |
 |---|---|---|
 | A picture 304 pixels wide | About 2% of an update, as an estimate | A narrower picture. Not tried |
+| Move the stage forward on the disk | About 28 KB of disk | The program could then only grow by about 12 KB |
 | No moving leaves | About 10% on average, but nothing in the busiest updates, where they already stop | Stiller trees |
 
 ## Time
 
-One update is 1/30 of a second, or about 239,000 cycles. The demo, once through (1,889 updates, none late). In 48 games played by the test player, with the long fight at the cave, the worst update took 128%, and 21 of 210,864 were late. Nearly all of those had a whirl on screen with arrows, or a lunge. Before the whirl and the lunges, none was:
+One update is 1/30 of a second, or about 239,000 cycles. The demo, once through (1,889 updates, none late). In 54 games played by the test player, with the long fight at the cave, the worst update took 126%, and 15 of 214,721 were late. Before the roar, the swing of the torch, her fall and her sprites for her brother went in, it was 21 of 210,864, so they add nothing that can be measured. Before the whirl and the lunges, none was late:
 
 | Job | Average | Worst |
 |---|---|---|
@@ -75,7 +84,7 @@ What switching one thing off saves, measured before her brother was redrawn:
 
 ## Program
 
-**133,988 bytes, of 176,128 at most.** The boot block loads it in one piece at `0x54000`, below its own stack, so this is the limit on new code. The lines of the beast's, her brother's and the flame's sprites used to be part of it, and are now loaded from the disk with the stage. It has only been tried in the emulator, with one Kickstart.
+**139,884 bytes, of 176,128 at most.** The boot block loads it in one piece at `0x54000`, below its own stack, so this is the limit on new code. Its tables count too. The lines of the beast's, her brother's and the flame's sprites used to be part of it, and are now loaded from the disk with the stage. It has only been tried in the emulator, with one Kickstart.
 
 The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB further along the disk too, to make room (`STAGE_SECTOR` in `load.h`, and `tools/disk.py`).
 
@@ -89,58 +98,65 @@ The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB fu
 | Back layer | 45 |
 | Front layer | 35 |
 | Copper lists | 24 |
-| Poses in use, and the scenery behind the figures | 18 |
+| Poses in use, and the scenery behind the figures | 19 |
 | Grass | 20 |
-| Beast, 50 pictures, and what it throws: 8 of a stick and 4 of the whirl | 61 |
+| Beast, 56 pictures, and what it throws: 8 of a stick and 4 of the whirl. The roar and standing over her take 8 | 71 |
 | Arrow, masks for the sticks and the whirl, and the scenery behind small things | 15 |
 | Splinters, sparks and the star of a parry | 12 |
 | Colour tables, beast's and brother's sprites, start of memory | 4 |
-| **Used** | **442** |
-| Set aside for more poses for the beast, up to 80 KB | 19 |
+| The torch flame: 24 pictures, each upright and leaning both ways | 7 |
+| Her brother's colours, put together with her sprites: one for each copper list | 4 |
+| **Used** | **462** |
+| Set aside for more poses for the beast, up to 80 KB | 9 |
 | Set aside for music and sounds, up to 160 KB | 15 |
 | Set aside for loading, which needs 13 KB as built now | 10 |
-| **Spare** | **26** |
+| **Spare** | **16** |
 
 ## Expansion
 
 | Contents | KB |
 |---|---|
-| Heroine, facing both ways. Most of her 125 frames are stored 32 pixels wide, the rest 48 | 186 |
-| Program, with its tables | 131 |
-| Lines of the beast's sprite (31), her brother's (11) and the flame's (1) | 43 |
+| Heroine, facing both ways. Most of her 130 frames are stored 32 pixels wide, the rest 48 | 192 |
+| Program, with its tables | 137 |
+| Lines of the beast's sprite, her brother's and the flame's | 35 |
+| What her sprites draw of her brother: 5 pictures for each way he faces | 4 |
 | Working data | 17 |
-| Brother, 31 pictures for each way he faces, as the sun is always on the right | 30 |
+| Brother, 41 pictures for each way he faces, as the sun is always on the right | 39 |
 | Music score and map | 12 |
 | The drums at half loudness, to mix with | 21 |
-| **Used** | **440** |
-| **Spare** | **72** |
+| **Used** | **457** |
+| **Spare** | **55** |
+
+**Started from VS Code, there is almost nothing spare.** AmigaDOS loads the program there, and takes some of the expansion for itself. A build of 457 KB starts. One of 460 KB didn't: its variables ended up in chip RAM, were overwritten, and it hung while loading. The disk doesn't have this problem.
 
 ## Disk
 
 | Contents | KB packed | Another stage |
 |---|---|---|
-| Boot block and program, with room to grow by 44 KB | 176 | Shared |
-| Heroine, facing both ways | 68 | Shared |
+| Boot block and program, with room to grow by 35 KB | 176 | Shared |
+| Heroine, facing both ways | 71 | Shared |
 | Sound effects | 45 | Shared |
 | Music samples | 65 | 65 at most, less if it shares some |
 | Scenery tiles | 30 | 30 |
 | Back layer | 9 | 9 |
-| Beast and brother | 37 | 37, as their wounds change |
-| Lines of their sprites | 10 | 10 |
+| Beast and brother | 44 | 44, as their wounds change |
+| Lines of their sprites | 12 | 12 |
 | Music score and map | 4 | 4 |
-| **Used, with one stage** | **445** | |
-| Set aside for three more stages like this one, about 155 each | 465 | |
-| **Spare** | **None: about 30 too much** | |
+| **Used, with one stage** | **457** | |
+| Set aside for three more stages like this one, about 165 each | 495 | |
+| **Spare** | **None: about 70 too much** | |
 
-**Room can be made.** The program is 44 KB shorter than the space kept for it. Moving the stage up to 12 KB behind it would free 32 KB. Storing the poses that don't change with a wound only once would free more. Neither is done.
+**Room can be made, but not yet enough.** The program is 35 KB shorter than the space kept for it. Moving the stage up to 12 KB behind it would free 28 KB. Storing the poses that don't change with a wound only once would free more. Neither is done.
 
 **The three more stages are an estimate.** It counts on the shared parts being stored only once, so the effects would have to be packed apart from the forest's music. They are packed together now.
+
+**Before, the lines of the sprites were left out of a stage's share,** as they were in the program. If only some of their pictures change with a wound, each stage takes less than this.
 
 ## Sprites
 
 | Sprites | Sky | Where the figures are | Below the grass |
 |---|---|---|---|
-| 0 to 5 | Heroine, wherever she is | Heroine | Her life: 4 of them draw a heart each |
+| 0 to 5 | Heroine, wherever she is | Heroine. While she lies there, her brother as well, above her | Her life: 4 of them draw a heart each |
 | 6 | Stars, half the moon | Torch flame, then the brother's shirt | Can't be used while scrolling, without the copper's help |
 | 7 | Moon | Beast's skull and horns, then the light on the arm and leg | The same |
 
