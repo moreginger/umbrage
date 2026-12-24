@@ -193,11 +193,16 @@ table('lawns', [(g[1]-kinds[g[0]][0])*256+g[0]+1 if g else 0 for q in secs for g
 reg = W.back(); write('back', planes(reg, 2)); hdr.append(f'enum {{ BACK_H={W.BACK_H}, BACK_W={W.BACK_W} }};')
 table('sky_table', [rgb4(c*17) for c in W.SKY[:240]]); # One of the three changes on each line, whichever is furthest from what it should be, or has waited longest
 SKY_ENDS = 165; hdr.append(f'enum {{ SKY_ENDS={SKY_ENDS} }};   // from here down there is no sky, moon or sun'); assert not (reg[SKY_ENDS-1:] == 0).any()
-# the sun, drawn by the copper with the colour of the sky: for each line where it starts and ends, four pixels at a time, and its colour
+# The sun, drawn by the copper with the colour of the sky. For each line: the register value it waits for, and four colours one after another, the last of them the sky again.
+# The copper can't change a colour, wait, and change it again in less than 32 pixels, and the sun is narrower than that at the top. But it can change it again without waiting, 8 or 12 pixels on.
+# Which of the two depends on where it starts, because the picture takes one of its turns in every 16 pixels. The places were read from the emulator's record of the bus.
+SUN_ROWS = {'none': (232, 0, 0, 0), 'tip': (244, 2, 0, 0), 'cap': (240, 2, 2, 0), 'soft': (232, 1, 2, 1), 'full': (232, 2, 2, 2)}   # where it starts, then 0 for the sky, 1 for half and half, and 2 for the sun. 'tip' is 244 to 256, 'cap' 240 to 260, 'full' 232 to 264
+rows = ['none', 'tip', 'tip', 'cap', 'cap', 'cap', 'soft', 'cap']+['full']*17
 ys = (140, 150, 158, 166); cs = np.array([W.hx(c) for c in ('fec', 'fda', 'fb7', 'f95')]); suns = []
-for y in range(139, 165):
-    h = math.sqrt(max(0, W.SUN_R**2-(y+.5-W.SUN_Y)**2)); a = int(round((W.SUN_X-h)/4))*4; b = max(a+8, int(round((W.SUN_X+h)/4))*4)
-    c = np.floor(np.array([np.interp(y, ys, cs[:, k]) for k in range(3)])+(.75 if y % 2 else .25)).clip(0, 15).astype(int); suns += [a, b, int(c[0]) << 8 | int(c[1]) << 4 | int(c[2])] if y < 164 else [232, 240, 0]
+for y, row in zip(range(139, 164), rows):
+    sun = np.array([np.interp(y, ys, cs[:, k]) for k in range(3)]); x, *tones = SUN_ROWS[row]; suns.append(0x3c+(x >> 1) | 1)
+    for t in tones+[0]: c = W.SKY[y] if not t else np.floor(W.SKY[y]*.35+sun*.65+.5 if t == 1 else sun+(.75 if y % 2 else .25)).clip(0, 15).astype(int); suns.append(rgb4(c*17))
+suns += [0]*5
 table('sun_table', suns)
 now = [np.array(t[0]) for t in (W.BACK_A, W.BACK_B, W.BACK_C)]; hdr.append('static const UWORD back_top[3] = {%s};' % ','.join(str(rgb4(q*17)) for q in now)); pairs = []; since = [0]*3; off = 0
 for y in range(W.BACK_H):

@@ -92,8 +92,22 @@ def crown(clumps, seed):
 
 # ---- trees -------------------------------------------------------------------------------------------------------
 GRAIN = [noise(64, 128, 5, 26, 301), noise(64, 128, 16, 32, 302), noise(64, 128, 9, 9, 303)]
+class Bent(tuple): pass                                                       # a line that is finished: curve() leaves it as it is
+def gnarl(pts, seed, much=1.0, still=0):
+    """The same line grown the hard way: it runs straight for a little, then turns at a knuckle, first to one side and then mostly to the other. much: how sharply. still: how far along it stays as it was."""
+    c = curve(pts); q = random.Random(seed*31+7); s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(c[:, :2], axis=0).T))]); d = np.gradient(c[:, :2], axis=0); d /= np.hypot(d[:, 0], d[:, 1])[:, None]+1e-9
+    P = [c[0]]; at = max(2, still); side = q.choice((-1, 1)); at += c[0, 2]
+    if still: P += [c[np.abs(s-z).argmin()] for z in np.arange(4, still+1, 4)]
+    while at < s[-1]-3:
+        k = int(np.abs(s-at).argmin()); r = c[k, 2]; off = side*much*(1.1+r*q.uniform(.25, .60)); side = -side if q.random() < .8 else side
+        P.append(np.array([c[k, 0]-d[k, 1]*off, c[k, 1]+d[k, 0]*off, r*(1.04+.12*much)])); at += max(5, r*q.uniform(1.5, 2.9))
+    P.append(c[-1]); out = []
+    for a, b in zip(P, P[1:]):                                                # straight between the knuckles, and thinner there
+        n = max(2, int(math.hypot(*(b-a)[:2])/.5)); t = np.arange(n)[:, None]/n; m = a+(b-a)*t; m[:, 2] *= 1-.16*much*np.sin(t[:, 0]*math.pi); out.append(m)
+    m = np.concatenate(out+[P[-1][None]]); w = np.ones(5)/5; e = np.pad(m, ((2, 2), (0, 0)), 'edge'); return Bent(map(tuple, np.stack([np.convolve(e[:, k], w, 'valid') for k in range(3)], 1).round(2)))
 def curve(pts, step=.5):
     """A smooth line through (x, y, thickness) points."""
+    if isinstance(pts, Bent): return np.array(pts, float)
     p = np.array([pts[0]]+list(pts)+[pts[-1]], float); out = []
     for i in range(1, len(p)-2):
         a, b, c, d = p[i-1:i+3]; n = max(2, int(math.hypot(*(c-b)[:2])/step)); t = np.arange(n)[:, None]/n
@@ -112,21 +126,29 @@ def grown(shape, parts):
     X0, X1 = int(max(0, min((c[:, 0]-c[:, 2]).min() for c in cs)-4)), int(min(shape[1], max((c[:, 0]+c[:, 2]).max() for c in cs)+4)); Y0, Y1 = int(max(0, min((c[:, 1]-c[:, 2]).min() for c in cs)-4)), int(min(GROUND+4, max((c[:, 1]+c[:, 2]).max() for c in cs)+4))
     if X1 <= X0 or Y1 <= Y0: return a
     y, x = np.mgrid[Y0:Y1, X0:X1]; F = []
-    for c, (_, seed, glow, lift) in zip(cs, parts):
-        d = np.gradient(c[:, :2], axis=0); d /= np.hypot(d[:, 0], d[:, 1])[:, None]+1e-9; s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(c[:, :2], axis=0).T))])
+    for n, (c, (_, seed, glow, lift)) in enumerate(zip(cs, parts)):
+        d = np.gradient(c[:, :2], axis=0); d /= np.hypot(d[:, 0], d[:, 1])[:, None]+1e-9; e = np.pad(d, ((6, 6), (0, 0)), 'edge'); d = np.stack([np.convolve(e[:, q], np.ones(13)/13, 'valid') for q in (0, 1)], 1); d /= np.hypot(d[:, 0], d[:, 1])[:, None]+1e-9
+        s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(c[:, :2], axis=0).T))]); wide = lambda r: np.minimum(34, r*2.6)
+        # The bark is one sheet: where a limb sets out, its ridges carry on from the ones of the trunk under it, and go with it from there
+        if not n: C0, D0, S0 = c, d, s; at, along, way = 0, seed*17, 1
+        else:
+            i = np.hypot(C0[:, 0]-c[0, 0], C0[:, 1]-c[0, 1]).argmin(); way = 1 if (D0[i]*d[0]).sum() >= 0 else -1; u = (D0[i, 0]*(c[0, 1]-C0[i, 1])-D0[i, 1]*(c[0, 0]-C0[i, 0]))/C0[i, 2]
+            at = (math.asin(max(-1, min(1, u)))/math.pi+.5)*wide(C0[i, 2])-way*.5*wide(c[0, 2]); along = parts[0][1]*17+S0[i]
         best = np.full(x.shape, 1e9); k = np.zeros(x.shape, int)
         for i in range(len(c)): q = np.hypot(x+.5-c[i, 0], y+.5-c[i, 1])/max(.6, c[i, 2]); m = q < best; best[m] = q[m]; k[m] = i
-        R = np.maximum(.6, c[k, 2]); nx, ny = (x+.5-c[k, 0])/R, (y+.5-c[k, 1])/R; L = np.maximum(1, np.hypot(nx, ny)); nx, ny = nx/L, ny/L
-        around = np.arcsin(np.clip(d[k, 0]*ny-d[k, 1]*nx, -1, 1))/math.pi+.5; S = (s[k]+seed*17).astype(int) % 128; A = around*np.minimum(34, R*2.6)
-        fine, slow, knot = GRAIN[0][S, (A*1.7+seed*7).astype(int) % 64], GRAIN[1][S, (A+seed*5).astype(int) % 64], GRAIN[2][S, (A*1.3+seed*3).astype(int) % 64]
-        rib = (A/4.6+slow*2.1+seed*.3) % 1; big = R > 2.5                        # ridges and deep cracks that wander along it
-        F.append(dict(d=(best-1)*R, up=(best-1)*R-lift*np.clip(s[k]/16, 0, 1), nx=nx, ny=ny, glow=glow, tex=np.where(big, .30*(fine-.5)+.20*(rib-.5)+.16*((rib > .84) & (knot > .4)), 0), crack=big & (rib < .20) & (knot > .34), lift=lift))
-    inside = -2.0*np.log(sum(np.exp(np.clip(-f['d']/2.0, -40, 40)) for f in F)) < 0; w = np.array([np.exp(np.clip(-f['up']/1.7, -40, 40)) for f in F]); w /= w.sum(0); top = w.argmax(0)
-    v = .40+sum(q*(.40*f['nx']-.16*f['ny']+f['glow']) for q, f in zip(w, F)); pick = lambda n: np.choose(top, [f[n] for f in F]) if len(F) < 32 else 0
-    v += pick('tex')-.16*(1-w.max(0))
+        R = np.maximum(.6, c[k, 2]); nx, ny = (x+.5-c[k, 0])/R, (y+.5-c[k, 1])/R; L = np.maximum(1, np.hypot(nx, ny)); nx, ny = nx/L, ny/L; seed = parts[0][1]
+        around = np.arcsin(np.clip(d[k, 0]*ny-d[k, 1]*nx, -1, 1))/math.pi+.5; S = np.floor(along+way*s[k]).astype(int) % 128; A = at+way*around*wide(R)
+        fine, slow, knot = GRAIN[0][S, np.floor(A*1.7+seed*7).astype(int) % 64], GRAIN[1][S, np.floor(A+seed*5).astype(int) % 64], GRAIN[2][S, np.floor(A*1.3+seed*3).astype(int) % 64]
+        rib = (A/4.6+slow*2.1+seed*.3) % 1; big = np.clip((R-1.7)/1.2, 0, 1)      # ridges and deep cracks that wander along it
+        F.append(dict(d=(best-1)*R, up=(best-1)*R-lift*np.clip(s[k]/26, 0, 1), s=s[k], nx=nx, ny=ny, glow=glow*np.clip(s[k]/26, 0, 1), tex=big*(.30*(fine-.5)+.20*(rib-.5)+.16*((rib > .84) & (knot > .4))), crack=1.0*((R > 2.5) & (rib < .20) & (knot > .34)), lift=lift))
+    inside = -2.0*np.log(sum(np.exp(np.clip(-f['d']/2.0, -40, 40)) for f in F)) < 0; young = np.full(x.shape, 99.0)
+    for f in F[1:]: young = np.where(f['d'] < 5, np.minimum(young, f['s']), young)
+    T = 1.5+3.2*np.clip(1-young/30, 0, 1)                                         # near its foot a limb melts into the trunk, and further out it stands clear of it
+    w = np.array([np.exp(np.clip(-f['up']/T, -40, 40)) for f in F]); w /= w.sum(0); top = w.argmax(0); mix = lambda n: sum(q*f[n] for q, f in zip(w, F))
+    v = .40+mix('glow')+.40*mix('nx')-.16*mix('ny')+sum(q*f['tex'] for q, f in zip(w**3/(w**3).sum(0), F))-.10*(1-w.max(0))*(T < 2.5)
     for i, f in enumerate(F):
-        if f['lift'] > 0: sh = np.roll(f['d'], (5, -3), (0, 1)) < 0; v[sh & (top != i)] -= .17          # its shadow on the trunk, below and to the left
-    v = np.where(pick('crack'), np.minimum(v, .10), v)-.20*np.clip((74-y)/40, 0, 1)-.07*np.clip((y-140)/40, 0, 1); t = v+(GRIT[y % 64, x % 64]-.5)*.27      # darker up among the leaves, and low down where the figures pass
+        if f['lift'] > 0: sh = np.roll(f['d'], (5, -3), (0, 1)) < 0; v[sh & (top != i) & (np.roll(f['s'], (5, -3), (0, 1)) > 24)] -= .17          # its shadow on the trunk, below and to the left
+    v = np.where(sum(q*f['crack'] for q, f in zip(w**3/(w**3).sum(0), F)) > .5, np.minimum(v, .10), v)-.20*np.clip((74-y)/40, 0, 1)-.07*np.clip((y-140)/40, 0, 1); t = v+(GRIT[y % 64, x % 64]-.5)*.27      # darker up among the leaves, and low down where the figures pass
     c = np.array([INK, DARK, WOOD, TAN])[np.digitize(t, [.19, .38, .73])]; sun = np.clip(np.minimum(y-108, 160-y)/16, 0, 1) > BAYER[y % 4, x % 4]      # tan is kept for the brightest edges
     c[sun & (t > .60) & (t <= .72)] = FREE; c[sun & (t > .86)] = LIT                                                                                         # where the sun is low between the trees
     a[Y0:Y1, X0:X1] = np.where(inside, c, 0)
@@ -152,23 +174,32 @@ CROWNS = {                                                                    # 
  1: [([(176, 36, 27, 15), (216, 32, 28, 15), (198, 52, 30, 13)], [(194, 64, 15, 7), (164, 70, 18, 10), (230, 72, 17, 11)]),
      ([(184, 26, 26, 14), (222, 44, 25, 15), (168, 52, 21, 11), (204, 46, 20, 10)], [(208, 64, 14, 7), (166, 64, 13, 8), (234, 64, 14, 9), (150, 76, 11, 6)])],
  2: [([(214, 58, 18, 11), (234, 40, 18, 12), (212, 34, 14, 9)], [(206, 72, 15, 8), (239, 68, 13, 9)])]}
-TRUNK = {0: [(42, 232, 17), (39, 204, 14.5), (45, 176, 12.5), (57, 148, 12), (66, 122, 10.5), (82, 96, 9), (88, 66, 6), (100, 40, 4)],
-         1: [(208, 232, 12), (209, 206, 10), (202, 178, 8.5), (194, 150, 8.5), (190, 122, 7), (198, 94, 5.5), (196, 60, 3.5)],
-         2: [(228, 232, 5.5), (222, 208, 4.6), (231, 178, 4.2), (226, 150, 3.8), (212, 124, 3.2), (216, 94, 2.6), (210, 66, 1.8)]}
+TRUNK = {0: gnarl([(42, 232, 17), (39, 204, 14.5), (45, 176, 12.5), (57, 148, 12), (66, 122, 10), (80, 98, 8), (85, 74, 5.5), (99, 54, 3.6), (97, 38, 1.4)], 3, .34, 40),
+         1: gnarl([(208, 232, 12), (209, 206, 10), (202, 178, 8.5), (194, 150, 8.5), (190, 122, 7), (199, 96, 5), (194, 70, 3.2), (201, 48, 1.3)], 7, .42, 30),
+         2: gnarl([(228, 232, 5.5), (222, 208, 4.6), (231, 178, 4.2), (226, 150, 3.8), (212, 124, 3.2), (216, 94, 2.6), (210, 66, 1.3)], 5, .8, 8)}
+def sprout(trunk, y, off, pts, seed, much=1.0, lift=3, glow=0.0):
+    """A limb. It sets out inside the trunk and runs up it for a while, so that its bark starts as the trunk's own, then leaves near y and goes its own bent way through pts.
+    off: which side of the trunk it runs up, from -1 to 1."""
+    c = curve(trunk); r = pts[0][2]
+    def base(Y, q): k = np.abs(c[:, 1]-Y).argmin(); return (c[k, 0]+off*max(0, c[k, 2]-r*.9)*q, c[k, 1], r*(.8+.2*q))
+    return gnarl([base(y+26, .55), base(y+13, .85), base(y+2, 1)]+pts, seed, much, 20), seed, glow, lift
 def tree(pic, kind, limbs=(), head=0):
     """The three trees. Each stands where the sections expect it: 0 is the big one on the left, 1 leans in from the right, and 2 is a young one.
     limbs: boughs to stand on, each (x0, x1, y, side, front)."""
-    rng = random.Random(40+kind); back, front = CROWNS[kind][head % len(CROWNS[kind])]; paint(pic, crown(back, 3+kind*2+head*20)); parts = [(TRUNK[kind], kind+1, 0, 0)]
+    rng = random.Random(40+kind); back, front = CROWNS[kind][head % len(CROWNS[kind])]; paint(pic, crown(back, 3+kind*2+head*20)); T = TRUNK[kind]; parts = [(T, kind+1, 0, 0)]
     if kind == 0:
         parts += [([(41, 200, 11), (34, 218, 9), (22, 226, 5.5), (6, 231, 2.5)], 11, 0, 0), ([(42, 202, 11), (52, 216, 8), (66, 225, 5), (80, 231, 2.5)], 12, 0, 0), ([(40, 206, 9), (39, 222, 7), (33, 235, 4)], 13, 0, 3)]
-        parts += [([(59, 152, 8), (46, 134, 7), (36, 118, 5.8), (28, 98, 4.6), (16, 72, 2.6)], 5, 0, 0), ([(66, 126, 6), (80, 110, 7), (100, 98, 5.8), (118, 82, 4), (140, 68, 2)], 6, .03, 9)]
+        parts += [sprout(T, 146, -.9, [(43, 130, 6.4), (31, 117, 5), (30, 101, 3.8), (18, 87, 2.7), (17, 70, 1.2)], 5, .7), sprout(T, 118, .9, [(86, 107, 6), (101, 101, 5), (112, 86, 3.8), (130, 79, 2.6), (142, 64, 1.2)], 6, .75, 6, .02)]
+        parts += [([(33, 103, 2.6), (43, 92, 2), (42, 80, 1.6), (50, 72, .8)], 14, 0, 1), ([(109, 92, 2.6), (106, 78, 2), (116, 68, 1.4), (113, 58, .7)], 15, 0, 1), ([(83, 82, 3.2), (71, 70, 2.4), (72, 58, 1.8), (62, 48, .8)], 16, 0, 1)]
     elif kind == 1:
         parts += [([(208, 208, 8), (202, 219, 6), (192, 226, 4), (180, 231, 2)], 11, 0, 0), ([(209, 208, 8), (217, 220, 5.5), (228, 227, 3.5), (238, 231, 2)], 12, 0, 0)]
-        parts += [([(195, 160, 6), (201, 144, 6.4), (212, 126, 5), (217, 102, 4), (229, 62, 2.4)], 8, .02, 7), ([(192, 134, 5), (184, 114, 5.2), (175, 94, 4), (163, 60, 2)], 9, 0, 0)]
-    else: parts += [([(229, 168, 3.4), (234, 150, 3), (238, 134, 2.6), (234, 106, 2.2), (240, 74, 1.5)], 4, 0, 2), ([(224, 216, 4), (232, 226, 2.6), (238, 231, 1.4)], 7, 0, 0), ([(224, 216, 4), (217, 227, 2.6), (212, 231, 1.4)], 7, 0, 0)]
-    for l in limbs: parts += bough(TRUNK[kind], *l)
+        parts += [sprout(T, 152, .9, [(207, 138, 5.6), (217, 124, 4.6), (218, 107, 3.7), (229, 93, 2.7), (228, 70, 1.2)], 8, .75, 5, .02), sprout(T, 126, -.9, [(182, 112, 4.6), (179, 97, 3.7), (168, 85, 2.7), (167, 66, 1.2)], 9, .75)]
+        parts += [([(217, 112, 2.4), (208, 100, 1.8), (211, 88, 1.3), (204, 78, .7)], 14, 0, 1), ([(230, 90, 2), (240, 82, 1.5), (238, 72, .7)], 15, 0, 1), ([(181, 100, 2.2), (189, 90, 1.6), (186, 80, .7)], 16, 0, 1)]
+    else: parts += [sprout(T, 164, .9, [(236, 152, 2.8), (233, 138, 2.5), (241, 122, 2.1), (234, 104, 1.8), (241, 88, 1.4), (238, 74, .8)], 4, 1.1, 2), ([(224, 216, 4), (232, 226, 2.6), (238, 231, 1.4)], 7, 0, 0), ([(224, 216, 4), (217, 227, 2.6), (212, 231, 1.4)], 7, 0, 0)]
+    parts = [(gnarl(p, k, .8) if k in (14, 15, 16) else p, k, g, l) for p, k, g, l in parts]
+    for l in limbs: parts += bough(T, *l)
     grow(pic, parts)
-    if kind == 0: hollow(pic, 40, 196, 3.6, 7); twig(pic, 34, 170, 2.5, 20, 2.2, rng); twig(pic, 36, 122, 2.9, 16, 1.6, rng)
+    if kind == 0: hollow(pic, 40, 196, 3.6, 7); twig(pic, 34, 170, 2.5, 20, 2.2, rng); twig(pic, 31, 122, 2.9, 16, 1.6, rng)
     elif kind == 1: twig(pic, 206, 172, .7, 22, 1.8, rng, .9); twig(pic, 187, 142, 2.6, 18, 1.6, rng)
     else: twig(pic, 227, 186, .8, 16, 1.3, rng, .9); twig(pic, 221, 130, 2.5, 15, 1.2, rng)
     for l in limbs: dress(pic, *l)
@@ -184,8 +215,8 @@ def bough(trunk, x0, x1, y, side, front, seed=5):
     n = x1-x0; X = (lambda q: x0+q) if side > 0 else (lambda q: x1-q); c = curve(trunk); at = lambda Y: c[np.abs(c[:, 1]-Y).argmin(), 0]
     start = [(at(y+34)-side*1.5, y+36, 6), (at(y+22)+side*1.5, y+23, 7.6)] if front else [(at(y+30)+side*3, y+30, 6), (at(y+18)+side*5, y+18, 7)]
     bend = start[-1][0]; mid = [(bend+(X(n*.30)-bend)*.5, y+12, 7.2)]
-    return [(start+mid+[(X(n*.30), y+7, 6.4), (X(n*.52), y+5.3, 5.2), (X(n*.75), y+3.6, 3.8), (X(n-2), y+3, 2.6), (X(n+7), y-1, 1.2)], seed+n % 7, .08, 13 if front else 2),
-            ([(X(n*.42), y+7, 3.6), (X(n*.58), y+11, 2.8), (X(n*.76), y+15, 2), (X(n*.95), y+17, 1.1)], seed+3, 0, 3)]
+    return [(gnarl(start+mid+[(X(n*.30), y+7, 6.4), (X(n*.52), y+5.3, 4.9), (X(n*.75), y+3.6, 3.5), (X(n-2), y+3, 2.4), (X(n+7), y-1, 1)], seed+n % 7, .36, 24), seed+n % 7, .08, 13 if front else 2),
+            (gnarl([(X(n*.42), y+7, 3.6), (X(n*.55), y+12, 2.7), (X(n*.76), y+14, 1.9), (X(n*.90), y+21, .8)], seed+3, .8, 4), seed+3, 0, 3)]
 def dress(pic, x0, x1, y, side, front, seed=5):
     """The twigs and leaves on a bough, and the sun along its top, which shows where she can stand."""
     n = x1-x0; rng = random.Random(seed+n); X = (lambda q: x0+q) if side > 0 else (lambda q: x1-q); base = 0 if side > 0 else math.pi
@@ -198,20 +229,48 @@ def dress(pic, x0, x1, y, side, front, seed=5):
         for _ in range(20-c*5):
             x, Y = cx+rng.gauss(0, 4), y+9+abs(rng.gauss(0, 5)); leaf(pic, x+round(blown()*min(1, max(0, Y-y-6)/6)), Y, rng.choice((1, 3, 3)))
 
+def moss(pic, x0, x1, y0, y1, seed, much=.5, deep=6):
+    """Moss on whatever is there already. It lies along the top, creeps down unevenly, thins out in stipple, and has a dark edge underneath. much: how much of the top it covers."""
+    n, rag, fine = noise(256, 64, 13, 9, seed)[0], noise(256, 64, 4, 8, seed+2)[0], noise(256, 64, 3, 3, seed+1); peak = y0+min(np.where(pic[y0:y1, x0:x1].any(1))[0])
+    for i in range(x1-x0):                                                    # counted from x0, so that two of the same thing share their tiles
+        X = x0+i; ys = np.where(pic[y0:y1, X] > 0)[0]
+        if not len(ys): continue
+        top = y0+ys[0]; d = min(deep, (n[i]-1+much)*deep*2.4)*(.35+.9*rag[i])-max(0, top-peak-3)*.45      # none on the steep sides
+        for j in range(int(max(0, d))+2):
+            Y = top+j
+            if d <= 0 or Y >= y1 or not pic[Y, X]: break
+            v = (d-j)/3+(fine[Y % 64, i]-.5)*1.8
+            if min(v, .85) > .30+BAYER[(Y+1) % 4, X % 4]*.9: pic[Y, X] = LEAF
+            elif v > .1: pic[Y, X] = INK if j else DARK
 def snapped(pic, x, y, h, seed, hole=0.0):
-    """The broken end of a trunk, facing right, with its rings. x is its middle. hole: how much of it has rotted away."""
+    """The sawn end of a trunk, facing right. x is its middle. Its rings are off centre and uneven, it has split as it dried, and the bark stands proud of it. hole: how much of it has rotted away."""
+    n = noise(64, 64, 6, 6, seed+31)
     for j in range(h):
         for i in range(-8, 9):
-            k = (j-h/2+.5)/(h/2-.5); d = math.hypot(i/8.5, k); jag = .10*math.sin(j*2.1+seed)+.06*math.sin(j*5.3)
-            if d <= 1+(jag if i > 0 else 0): pic[y+j, x+i] = INK if d < hole or (.90 < d and i < 0) else TAN if d > .84 and i > 0 else WOOD if (d*7+.5*BAYER[j % 4, i % 4]) % 2 > .6 or i < -3 else TAN if d > .28 else INK
+            k = (j-h/2+.5)/(h/2-.5); u = i/8.2; d = math.hypot(u, k); q = (n[j % 64, (i+9)*2 % 64]-.5)
+            if d > 1.02+.05*math.sin(j*1.7+seed)*(i > 0): continue
+            e = math.hypot(u+.12*(1-d), k-.16*(1-d)); ring = (e*4.2+q*.6) % 1; ang = math.atan2(k-.12, u+.10); split = min(abs(ang-2.5)*e, abs(ang+.7)*e+.04)
+            light = .60+.20*u-.20*k+q*.35+(BAYER[(y+j) % 4, (x+i) % 4]-.5)*.35; c = TAN if light > .56 else WOOD
+            if d > .86: c = INK if i < 0 or k > .75 else WOOD if d < .95 else TAN if k < .4 else WOOD
+            elif d > .76: c = TAN if light > .42 else WOOD                    # the pale wood just inside the bark
+            elif e < hole or e < .10 or split < .075 and e > .16: c = INK
+            elif ring < .36: c = WOOD if light > .62 else DARK
+            pic[y+j, x+i] = c
 def fallen(pic, x0, x1, y, h=32, seed=9):
-    """A fallen trunk, snapped off at the right."""
-    whole, pic = pic, np.zeros_like(pic); r = h/2; wood(pic, [(x0+8, y+r+1, r-2.5), (x0+26, y+r, r-.5), (x1-30, y+r, r), (x1-10, y+r, r)], seed, .02)
+    """A fallen trunk, sawn off at the right, and torn off in splinters at the left."""
+    whole, pic = pic, np.zeros_like(pic); r = h/2; L = x1-x0
+    grow(pic, [([(x0-6, y+r+.5, r-1.2), (x0+18, y+r+.8, r-1), (x0+L*.45, y+r-.2, r-.2), (x1-10, y+r, r)], seed, .02, 0), (gnarl([(x1-50, y+15, 4.5), (x1-39, y+9, 4.4), (x1-31, y+3, 3.4), (x1-31, y-3, 2.6), (x1-27, y-9, 1.4)], 3, .6, 10), 3, .02, 5)])   # with a stub where a branch was
     pic[y:y+h, x1-9:x1+8] = 0; snapped(pic, x1-9, y, h, 0)
-    rng = random.Random(seed); twig(pic, x0+22, y+4, 1.9, 14, 1.8, rng, .5); wood(pic, [(x1-34, y+6, 4), (x1-30, y-2, 3), (x1-31, y-7, 2)], 3)   # a stub where a branch was
+    n = noise(64, 64, 5, 5, seed+2)[0]; long = [0, 3, 1, 6, 2, 9, 13, 8, 12, 5, 7, 3, 6, 2, 5, 1]                                                                   # the splinters, two lines each
+    for j in range(h):
+        z = 9.5-long[j//2 % 16]*.75+n[j]*3-(j % 2)*1.5; pic[y+j, :max(0, int(x0+z))] = 0
+        for i in range(3):
+            if pic[y+j, int(x0+z)+i]: pic[y+j, int(x0+z)+i] = (TAN if j < 20 else WOOD) if i < 1+(j % 3 == 0) else INK if j % 2 else WOOD
+    rng = random.Random(seed); twig(pic, x0+28, y+4, 1.9, 14, 1.8, rng, .5)
     for i in range(x0+6, x1-9):
         ys = np.where(pic[y-1:y+6, i] > 0)[0]
         if len(ys): pic[y-1+ys[0], i] = TAN if (i*5) % 9 else WOOD
+    moss(pic, x0+4, x1-44, y-1, y+h, 91, .55, 6)
     whole[pic > 0] = pic[pic > 0]
 def hollow_log(pic, x0, x1, seed=21):
     """A hollow log, 35 high, that has rotted to a shell. Its near side is gone, so we see her inside it, under a roof 30 up.
@@ -229,11 +288,12 @@ def hollow_log(pic, x0, x1, seed=21):
                 d = (Y-lip)/(low-lip); y2 = Y+2.0*math.sin(X/31+seed)+1.2*math.sin(X/13); groove = (y2/5.2) % 1; ends = max(0, 1-(x1-X)/30)+.6*max(0, 1-(X-x0-8)/22)
                 v = .02+.24*d+.20*min(1, ends)-.16*max(0, 1-(Y-lip)/7)+.22*(g-.5)+(.13 if groove > .74 else -.10 if groove < .2 else 0)+b*.16; a[Y, X] = INK if v < .13 else DARK if v < .36 else WOOD
     for Y in range(T, GROUND):                                                # the sawn-off end at the right: the rim of a thin ring, turned a little towards us
-        k = (Y-T-17)/17.6; e = 6*math.sqrt(max(0, 1-k*k)); 
+        k = (Y-T-17)/17.6; e = 6*math.sqrt(max(0, 1-k*k))-(0, 0, 1, 3, 4, 2, 0, 1, 2, 0, 0, 1)[Y//2 % 12]*(abs(k) < .9)
         for i in range(int(e)+1): X = x1-3+i; a[Y, X] = TAN if i >= int(e) else WOOD if i >= int(e)-1 else INK if i == int(e)-2 else a[Y, X] or DARK
     for i, h in enumerate((3, 5, 6, 6, 5, 6, 4, 2)):                           # the stub of a branch
         X = x1-27+i
         for j in range(h): a[T-j, X] = INK if i == 0 or (j < 2 and 2 < i < 5) else TAN if j == h-1 or i > 5 else WOOD if i > 3 else WOOD
+    moss(a, x0+34, x1-30, T-1, T+5, 95, .60, 4)
     X, Y = x0+8, T+4; r = []                                                  # the roots
     for pts, sd in (([(X+8, Y+3, 5), (X+15, Y-8, 3.6), (X+19, Y-18, 2.4), (X+25, Y-25, 1)], 5), ([(X+5, Y+2, 5), (X+9, Y-14, 3.6), (X+10, Y-25, 2.4), (X+14, Y-33, 1)], 9),
                     ([(X+12, Y+4, 4), (X+22, Y-4, 2.8), (X+30, Y-11, 1.7), (X+34, Y-17, .8)], 13), ([(X, Y+4, 7.5), (X-1, Y-14, 5.4), (X-5, Y-30, 3.6), (X-4, Y-42, 2), (X-7, Y-48, .8)], 2),
@@ -250,7 +310,7 @@ def hollow_log(pic, x0, x1, seed=21):
 def tunnel(pic, x0, x1, h, seed):
     """A passage under great rocks, cut open so we see her in it. The roof is 30 up."""
     a = np.zeros_like(pic); w1 = (x1-x0)//2
-    for X, W1, h1, sd in ((x0+w1-26, 60, h+3, 41), (x0, w1, h, seed), (x1-w1+4, w1-4, h-1, 45)): b = np.zeros_like(pic); rock(b, X, W1, h1, sd); a[b > 0] = b[b > 0]
+    for X, W1, h1, sd in ((x0+w1-26, 60, h+3, 41), (x0, w1, h, seed), (x1-w1+4, w1-4, h-1, 45)): b = np.zeros_like(pic); rock(b, X, W1, h1, sd, False); a[b > 0] = b[b > 0]
     w = noise(256, 8, 15, 8, seed)[0]; w2 = noise(256, 8, 5, 8, seed+1)[0]; g = noise(64, 64, 7, 6, seed+2); g2 = noise(64, 64, 15, 12, seed+3)
     for X in range(x0-2, x1+2):
         near = min(X-x0, x1-1-X); lip = GROUND-31-w[X % 256]*5-w2[X % 256]*2.5+max(0, 9-near)*.0; low = GROUND-2-w2[(X+77) % 256]*3
@@ -384,54 +444,57 @@ def long(k, sway):
                     if 1 < m < L-2: a[Y+1, X] = LEAF if m % 2 else INK; a[Y-1, X] = LEAF if m % 2 == 0 else a[Y-1, X]
     return a
 SLOPES = (4, -4, 8, -8)                                                       # how much the ground rises across a column
-BRIARS = [                                                                    # the stems, from the back to the front: along, up and how thick
-    ((9, -3, 2.6), (3, 12, 2.4), (6, 26, 2), (17, 34, 1.6), (27, 45, .8)), ((40, -3, 2.8), (45, 13, 2.4), (40, 28, 2), (29, 34, 1.5), (19, 45, .7)),
-    ((25, -3, 2.4), (18, 10, 2.2), (24, 24, 1.9), (38, 33, 1.5), (45, 44, .7)), ((31, -3, 2.4), (36, 9, 2.2), (24, 19, 1.9), (9, 27, 1.5), (3, 42, .7)),
-    ((3, -3, 2.7), (14, 7, 2.6), (30, 11, 2.3), (43, 21, 1.8), (46, 33, .8)), ((45, -3, 2.7), (33, 6, 2.6), (17, 13, 2.3), (6, 20, 1.7), (1, 31, .8))]
+BRIARS = [                                                                    # the canes, from the back to the front: along, up and how thick. Each comes up out of the grass, arches over and hangs down again
+    ((30, -4, 2.0), (27, 16, 1.9), (20, 32, 1.6), (10, 37, 1.2), (3, 30, .7)), ((17, -4, 2.0), (21, 18, 1.9), (29, 36, 1.6), (37, 40, 1.2), (44, 35, .6)),
+    ((34, -4, 1.9), (39, 12, 1.7), (42, 24, 1.3), (45, 19, .9), (45, 10, .6)), ((13, -4, 2.0), (8, 10, 1.7), (5, 20, 1.3), (2, 18, .9), (1, 9, .6)),
+    ((26, -4, 2.5), (20, 12, 2.3), (13, 25, 1.9), (6, 27, 1.3), (2, 21, .7)), ((21, -4, 2.6), (28, 11, 2.4), (33, 25, 2.0), (40, 29, 1.4), (45, 25, .7))]
 def bramble(blows):
-    """Three pieces side by side, 48 high: a thicket of thorny stems that blocks her. blows: how often she has cut it. The stems end where the sickle went through, and after two blows only stubs are left."""
-    H, OX = 48, 100; rng = random.Random(5); b = np.zeros((H+DOWN, 48), int); lump = noise(64, 64, 9, 8, 71); lim = lambda x: (99, 17+(x-24)*.22+3*math.sin(x*.9), 5.5-(x % 13)*.2)[blows]
+    """Three pieces side by side, 48 high: a loose tangle of thorny canes that she can push through. It is rooted in the same turf as the grass beside it. blows: 0 is whole, and anything else is cut to stubs."""
+    H, OX = 48, 100; rng = random.Random(5); b = np.zeros((H+DOWN, 48), int); lump = noise(64, 64, 9, 8, 71); fine = noise(64, 64, 4, 4, 73); lim = lambda x: 5.5-(x % 13)*.2 if blows else 99
     def lay(a):
-        """Puts a stem on, with a dark line round it."""
-        q = a[GROUND-H:GROUND+DOWN, OX:OX+48]; m = q > 0; e = m.copy(); e[1:] |= m[:-1]; e[:-1] |= m[1:]; e[:, 1:] |= m[:, :-1]; e[:, :-1] |= m[:, 1:]; b[e] = INK; b[m] = q[m]
-    def leaves(cx, cy, n, spread):
-        for _ in range(n):
-            x, y = cx+rng.gauss(0, spread), cy+rng.gauss(0, spread*.7); shape = rng.choice(LEAVES)
+        """Puts a cane on, with a dark line under it and to its left."""
+        q = a[GROUND-H:GROUND+DOWN, OX:OX+48]; m = q > 0; e = m.copy(); e[1:] |= m[:-1]; e[:, :-1] |= m[:, 1:]; b[e] = INK; b[m] = q[m]
+    def spray(cx, cy, n, spread, light=0.0):
+        """Leaves in a cluster: dark ones first, then lit ones at its upper right."""
+        spots = sorted(((rng.gauss(0, spread), rng.gauss(0, spread*.6)) for _ in range(n)), key=lambda q: q[0]*.5+q[1]+rng.uniform(-2, 2))
+        for dx, dy in spots:
+            x, y = cx+dx, cy+dy; bright = (dx*.5+dy)/spread+light+rng.uniform(-.4, .4) > .45; shape = rng.choice(LEAVES)
             if y > lim(x)+1: continue
-            for q, w in (((-1, 1), INK), ((0, 1), INK), ((0, 0), LEAF)):
+            for q in ((-1, 1), (0, 0)):
                 for i, k in shape:
                     X, Y = int(x)+i+q[0], int(H-y)+k+q[1]
-                    if 0 <= X < 48 and 0 <= Y < H+2: b[Y, X] = w
-    for Y in range(H+2):                                                      # the gloom between them
-        for X in range(48):
-            y = H-Y; u = (X-23.5)/20; top = 33*(1-abs(u)**2.6)+(lump[Y, X]-.5)*14
-            if y < min(top, lim(X)-1): b[Y, X] = INK if BAYER[Y % 4, X % 4] > .10+.35*y/40 else DARK
-    leaves(11, 9, 16, 5); leaves(36, 10, 16, 5); leaves(24, 25, 18, 6)
+                    if 0 <= X < 48 and 0 <= Y < H: b[Y, X] = INK if q[0] else LEAF if bright or (X+Y*2) % 5 == 0 else DARK
+    if not blows:
+        for Y in range(H):                                                    # the gloom inside, thick at the foot and thinning out to nothing in ragged stipple
+            for X in range(48):
+                y = H-Y; u = (X-23)/24; top = 34*(1-abs(u)**2.6)+3*u*(1-u*u)+(lump[Y, X]-.5)*20; v = (top-y)/8+(fine[Y, X]-.5)*.9
+                if v > SCATTER[Y, X]*1.1: b[Y, X] = INK if SCATTER[Y+15, X] > .16+.42*y/36+.25*(fine[Y, 47-X]-.5) else DARK
+        for x, y, n, r in ((10, 17, 11, 4.5), (37, 19, 12, 4.5), (23, 28, 12, 5), (24, 9, 9, 6)): spray(x, y, n, r, -.35)
     for n, pts in enumerate(BRIARS):
-        c = curve([(OX+24+(x-24)*.84, GROUND-y, t*.92) for x, y, t in pts], .5); run = []; a = np.zeros((HGT, SEC), int); ends = []
+        c = curve(gnarl([(OX+x, GROUND-y, t) for x, y, t in pts], 60+n, .55, 6)); run = []; a = np.zeros((HGT, SEC), int); ends = []
         for x, y, t in c:
             if GROUND-y < lim(x-OX): run.append((x, y, t))
             else: ends = [(x, y, t)]; break
         if len(run) < 6: continue
-        wood(a, [run[k] for k in range(0, len(run)-1, 5)]+[run[-1]], 60+n, .10+.03*n); spikes = []
-        for k in range(6+n*2, len(run)-3, 13):
-            x, y, t = run[k]; dx, dy = run[k+2][0]-run[k-2][0], run[k+2][1]-run[k-2][1]; q = math.hypot(dx, dy) or 1; side = 1 if k//13 % 2 else -1; px, py = -dy/q*side-dx/q*.45, dx/q*side-dy/q*.45
-            for m in range(5):
-                X, Y = x+px*(t+m*.9-.6), y+py*(t+m*.9-.6)
-                if m < 2: a[int(round(Y+dy/q*.8)), int(round(X+dx/q*.8))] = WOOD
-                a[int(round(Y)), int(round(X))] = TAN if m > 1 or px > 0 else WOOD
+        wood(a, Bent(run), 60+n, .02+.05*n)
+        for k in range(12+n*2, len(run)-3, 15):                                # thorns, hooked back towards the root
+            x, y, t = run[k]; dx, dy = run[k+2][0]-run[k-2][0], run[k+2][1]-run[k-2][1]; q = math.hypot(dx, dy) or 1; side = 1 if k//15 % 2 else -1; px, py = -dy/q*side-dx/q*.5, dx/q*side-dy/q*.5
+            for m in range(3): a[int(round(y+py*(t+m*.9-.3))), int(round(x+px*(t+m*.9-.3)))] = TAN if m and n > 2 else WOOD
         for x, y, t in ends:                                                  # the cut end, pale
-            for i in range(-int(t+.5), int(t+.5)+1): a[int(y), int(x)+i] = TAN; a[int(y)+1, int(x)+i] = TAN if i > 0 else WOOD
+            for i in range(-int(t), int(t)+1): a[int(y), int(x)+i] = TAN
         lay(a)
-        if n in (1, 3): leaves(24+(n-2)*10, 17+n*3, 13, 5)
-    leaves(9, 5, 9, 4); leaves(38, 7, 9, 4); leaves(20, 15, 9, 5); leaves(30, 31, 7, 4)
+        if not blows:
+            for k in range(len(run)//3, len(run), 17): x, y, _ = run[k]; spray(x-OX, GROUND-y+1, rng.randrange(2, 5), 2.4, .3+.1*(n > 2))     # leaves along it
     if blows:                                                                 # what was cut off lies about
-        for (x0, y0, x1, y1), sd in (((4, 3, 20, 6), 81), ((27, 5, 44, 2), 82))[:blows]: a = np.zeros((HGT, SEC), int); wood(a, [(OX+x0, GROUND-y0, 1.6), (OX+(x0+x1)/2, GROUND-(y0+y1)/2-1.5, 1.5), (OX+x1, GROUND-y1, .8)], sd, .1); lay(a)
-    b[H+1:] = 0
+        for (x0, y0, x1, y1), sd in (((3, 2, 19, 6), 81), ((26, 5, 44, 1), 82)): a = np.zeros((HGT, SEC), int); wood(a, [(OX+x0, GROUND-y0, 1.5), (OX+(x0+x1)/2, GROUND-(y0+y1)/2-1.5, 1.4), (OX+x1, GROUND-y1, .7)], sd, .1); lay(a)
+        spray(12, 3, 5, 4); spray(35, 4, 5, 4)
+    else: spray(8, 8, 8, 3.5, .1); spray(39, 9, 8, 3, .2); spray(28, 21, 7, 3.5, .2)
+    turf = np.concatenate([short(q, 0) for q in (1, 5, 3)], 1); m = turf > 0; b[H-UP:][m] = turf[m]                                          # the grass goes on through its feet
+    for i in range(9): x = rng.uniform(1, 46); blade(b, x, H, rng.uniform(5, 11), rng.uniform(-.3, .3), .4)
     return b
 KINDS = ['short%d' % k for k in range(6)]+['ends', 'starts']+['%s%d' % (n, i) for n in ('long', 'reeds', 'fern') for i in range(2)]+['slope%d' % q for q in SLOPES]+['bramble0', 'bramble1', 'bramble2']
 BRAMBLE = KINDS.index('bramble0')
-def poses(kind): return (0, 2, 2, 2) if kind >= BRAMBLE else (0, 3, 2, 3) if kind < 8 or kind >= 14 else (0, 1, 2, 3)   # short grass has no room for a gentler lean. A bramble's poses are how much of it is left
+def poses(kind): return (0, 2, 2, 2) if kind >= BRAMBLE else (0, 3, 2, 3) if kind < 8 or kind >= 14 else (0, 1, 2, 3)   # short grass has no room for a gentler lean. A bramble has two: whole, and cut
 GRASS_CACHE = {}
 def grass(kind, pose):
     """One piece, 16 wide. Gives how far it reaches above the highest ground under it, and the picture."""
@@ -451,14 +514,15 @@ def grass(kind, pose):
 def shade(v, x, y, soft=.50):
     """Stone: near-black, purple and the stage's own stone colour, with tan where the sun just catches it. Each runs into the next in scattered grains, never in a pattern."""
     v += (GRIT[y % 64, x % 64]-.5)*soft; return INK if v < .17 else DARK if v < .53 else LIT if v < 1.04 else TAN
-def rock(pic, x0, w, h, seed, flat=0):
+def rock(pic, x0, w, h, seed, green=True):
     """A boulder: a few great rounded faces with worn edges, cracked, and stippled where they turn from the light."""
     rng = random.Random(seed); y0 = GROUND-h; H = h; W = w; g = noise(64, 64, 6, 6, seed+4); g2 = noise(64, 64, 14, 11, seed+5)
     planes = [(rng.uniform(-.5, 1.0), rng.uniform(-1.0, .3), rng.uniform(.55, 1.0)) for _ in range(7)]
     pts = [((i+.5+rng.uniform(-.3, .3))*W/4 if W > 50 else (i+.5+rng.uniform(-.2, .2))*W/3, rng.uniform(.1, .5)*H+(i % 2)*H*.42) for i in range(4 if W > 50 else 3)]+([] if W < 90 else [((i+.5+rng.uniform(-.3, .3))*W/7, rng.uniform(.02, .75)*H) for i in range(7)])+[(W*.25, H*.9), (W*.75, H*.95), (W*.5, 0)]
+    chip = [[-abs(rng.gauss(0, .75)) for _ in range(8)] for _ in (0, 1)]; chip[0][7] = chip[1][7] = 0       # flakes have come off its sides
     for i in range(W):
         for j in range(H):
-            wob = (g2[j % 64, i % 64]-.5)*7; u = (i+.5-W/2)/(W/2); t = j/H; half = 1-.42*max(0, (1-t*2.6))**2.2-.05*(1-t)+(g2[j % 64, 5 if u < 0 else 40]-.5)*.10
+            wob = (g2[j % 64, i % 64]-.5)*7; u = (i+.5-W/2)/(W/2); t = j/H; half = 1-.42*max(0, (1-t*2.6))**2.2-.05*(1-t)+(chip[u > 0][min(7, int(t*8))]*(1-t*8 % 1)+chip[u > 0][min(7, int(t*8)+1)]*(t*8 % 1))*(5/W+.02)
             if abs(u) > half: continue
             d = sorted((math.hypot(i-p[0]+wob, (j-p[1])*1.15+wob*.6), k) for k, p in enumerate(pts))[:2]; k = d[0][1]; px, py = pts[k]; gap = d[1][0]-d[0][0]
             face = .43+.20*(px/W-.5)*2-.26*(py/H-.45)+(planes[k % 7][2]-.78)*.35; v = face+.10*u-.10*t+(g[j % 64, i % 64]-.5)*.26
@@ -468,6 +532,7 @@ def rock(pic, x0, w, h, seed, flat=0):
             if u < -half+.06 or t > .95: v = min(v, .12)
             if j < 2: v += .22
             pic[y0+j, x0+i] = shade(v, i, j)
+    if green: moss(pic, x0, x0+W*4//5, y0, GROUND, max(range(300, 330), key=lambda q: noise(256, 64, 13, 9, q)[0][W//6:W//2].min()), .46, 3+H//12)
 
 # ---- the distance: two bitplanes, so three colours, and the copper changes all three on every line -----------------------
 # It all scrolls at a quarter of the speed. The undergrowth starts at row LOW.
@@ -795,7 +860,7 @@ def shrine(pic, x0):
     pic[a > 0] = a[a > 0]
 # ---- the sections -----------------------------------------------------------------------------------------------------------------
 # Each is 256 wide, and starts and ends on open ground at the same height, so any can follow any. SOLID blocks her from every side, and LEDGE only holds her from above.
-# ROOTS are solid, but her hands can't catch hold of them, and nor can she of a BRAMBLE, which goes when it has been cut twice. A box is (left, right, top, bottom, kind), in pixels above GROUND.
+# ROOTS are solid, but her hands can't catch hold of them. THORNS block nobody: they slow her and her brother down until they are cut. A box is (left, right, top, bottom, kind), in pixels above GROUND.
 LEDGE, SOLID, ROOTS, THORNS = 0, 1, 2, 3
 class Section:
     def __init__(s, group, name, which, *rises):
@@ -821,7 +886,7 @@ class Section:
     def stump(s, x0): s.put(lambda a: stump(a, x0, 32, 16, 61), x0, x0+32, (x0+4, x0+28, 16, 8, LEDGE))
     def tall_stump(s, x0): s.put(lambda a: stump(a, x0, 48, 32, 61), x0, x0+48, (x0+6, x0+42, 32, 0, SOLID)); s.blocks(x0, x0+48)
     def wall(s, x0, x1, h): s.put(lambda a: wall(a, x0, x1, h), x0, x1, (x0, x1, h, 0, SOLID)); s.blocks(x0, x1)
-    def bramble(s, x0): h = int(s.high[x0]); s.thorns.append(x0); s.boxes.append((x0+5, x0+43, h+46, h, THORNS)); s.blocks(x0, x0+48)
+    def bramble(s, x0): h = int(s.high[x0]); s.thorns.append(x0); s.boxes.append((x0+5, x0+43, h+46, h, THORNS))
     def done(s, seed):
         """Lays the grass. It stops where something blocks her, and grows over the foot of everything else."""
         rng = random.Random(seed); bare = [any(x0 < c*16+13 and x1 > c*16+3 for x0, x1 in s.bare) for c in range(16)]; was = -1
@@ -864,7 +929,19 @@ def sections():
     s = new(CLOSING, 'a wall and a fence', (2, 3)); s.tufts = [(16, REEDS), (224, LONG)]; fence(s.pic, 16, 80); s.tree(2); s.wall(80, 176, 32); s.bramble(192)
     s = new(CLOSING, 'the last big tree', (0, 1), (7, 2, 5, 2, 16)); s.tufts = [(0, LONG), (64, FERN)]; s.tree(0, (112, 64, 1, 1), (92, 80, -1, 0), dx=48); s.tall_stump(160)
     s = new(CLOSING, 'a wayside shrine', (2, 3), (9, 2, 2, 2, 16)); s.tufts = [(0, LONG), (224, REEDS)]; shrine(s.pic, 112); s.stump(176)
-    return [s.done(i) for i, s in enumerate(out)]
+    for i, s in enumerate(out): s.done(i); fold(s.pic)
+    return out
+FOLD, FOLDED = [], {}
+def fold(pic):
+    """Uses one tile where two are the same but for a pixel or two, which saves about 25 of them. What it keeps is remembered, so that every pose gets the same one."""
+    for x in range(0, SEC, 16):
+        for y in range(0, HGT, 16):
+            t = pic[y:y+16, x:x+16].astype(np.uint8); key = t.tobytes()
+            if key not in FOLDED:
+                off = (np.array(FOLD) != t).sum((1, 2)) if FOLD else np.array([99]); k = int(off.argmin())
+                if off[k] > 2: FOLD.append(t.copy()); k = len(FOLD)-1
+                FOLDED[key] = FOLD[k]
+            pic[y:y+16, x:x+16] = FOLDED[key]
 # ---- fog inside the earth, below the grass: wisps drawn by the heroine's six sprites, which are free down there ----
 FOG_TOP, FOG_LINES, FOG_FRAMES, FOG_COLOURS = 234, 22, 4, ('a89', '867', '534')                   # below the lowest that her feet reach
 FOG_BANDS = ((7, 6, 7), (4, 10, 6))                                                        # sprites 0 to 2 draw three wisps, one below the other, with an empty line between. So do 3 to 5

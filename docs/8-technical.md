@@ -58,7 +58,9 @@ The chosen look is the lower picture, E. See it [scrolling](../art/placeholder/d
 - **Below that they belong to the brother and the beast.** Sprite 6 draws the torch flame, then the brother's shirt. Sprite 7 follows the slant of the beast's skull and horns, then slides over to the light on the arm and leg. The rest of both is blitted. [`accents.py`](../prototype/step2/tools/accents.py) splits each pose, and chooses the path of the sprite.
 - **This frees a colour of the front layer.** Bone white is only in the sprites now.
 - **They share three colours with the heroine:** orange `f51`, gold `eb6` and cream `fec`. The orange is as red as it is for the torch flame. In her it is only the brightest strands of her hair. Every other pixel round the edge of the flame is left out, so it looks softer.
-- **The copper draws the sun,** by changing the colour of the sky, in steps of 4 pixels.
+- **The copper draws the sun,** by changing the colour of the sky.
+  - Changing a colour, waiting and changing it again takes at least 32 pixels, which is as wide as the whole sun. That made its narrow top come out square, and too far to the right.
+  - So each line waits only once, then changes the colour four times in a row, 8 or 12 pixels apart. [`convert.py`](../prototype/step2/tools/convert.py) has the shape of each line.
 - **Stars at the height of the figures go out.** This would only show if the beast stood on something tall.
 - **What it costs** is in [Costs](costs.md).
 - **Four of her own six sprites draw her hearts below her feet.** See [the hearts](#hearts-in-the-earth).
@@ -118,7 +120,7 @@ The machine has no hardware flip, so facing the other way costs either memory or
 | Tower climb | Up and down | 32 pixels sideways |
 | Tower roof | Not at all | |
 
-- **Front layer:** sections are maps of 16×16 tiles, 256 pixels wide, that can follow each other in any order. Only the strip about to appear is drawn, and the picture wraps around in memory, so a stage can be any length. The forest has 12 sections, made from 651 tiles, and 24 more for the leaves and the candle that move. **682 is the most a stage can have,** because the map stores where each one starts in 16 bits, and a tile is 96 bytes. Storing tile numbers instead would lift that, for a little more work on each tile drawn.
+- **Front layer:** sections are maps of 16×16 tiles, 256 pixels wide, that can follow each other in any order. Only the strip about to appear is drawn, and the picture wraps around in memory, so a stage can be any length. The forest has 12 sections, made from 631 tiles, and 22 more for the leaves and the candle that move. **682 is the most a stage can have,** because the map stores where each one starts in 16 bits, and a tile is 96 bytes. Tiles that differ by only a pixel or two are stored once, which saves about 28 of them. Storing tile numbers instead would lift that, for a little more work on each tile drawn.
 - **Which section comes next** is picked as it's needed, from the ones for the part of the music being played. The same one never comes twice in a row.
 - **Back layer:** a repeating picture that scrolls more slowly and needs almost no drawing. In the forest it is 384 pixels wide, so its trees are slow to repeat, and it scrolls at a quarter of the ground's speed. The colour behind it is the sky's. *(Proposed)* It can change between the opening, middle and closing sections, to bring the destination into view.
 - **The sky stays fixed to the screen.**
@@ -161,7 +163,7 @@ Each section gives the height of the ground at the edges of its 16 columns, and 
 
 ### Hearts in the earth
 
-The heroine never reaches the layer of earth under the grass, so her sprites are free there. Four of them show her life, at the bottom left.
+The heroine never reaches the layer of earth under the grass, so her sprites are free there. Four of them show her life, at the bottom left. Each draws a human heart, 13 pixels wide and 13 tall.
 
 - **Two lines of the picture set it up.** They have a copper list of their own, which the main list jumps to, and which jumps back. It gives the sprites new pictures, places and colours. [`pips.h`](../prototype/step2/src/pips.h) does this.
 - **After that it costs the copper nothing,** and the pictures are only changed when she gains or loses one.

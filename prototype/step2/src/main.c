@@ -455,10 +455,10 @@ enum { EDGES = 4, BACK_MOD = BACK_ROW * 2 - 42 };
 // The lines come in five lengths, in words. The first three show some sky, so only they have to change it:
 //   BLOCK    wait for the right edge, black, a back colour, a front colour, two words for the stars and moon, wait for the left edge, the sky. So the borders are black
 //   BLOCK_B  from B_AT down, where the beast and brother can be: the same, but six words for sprites 6 and 7
-//   BLOCK_C  from SUN_AT down: and two waits, each with a colour of the sky, that draw the sun
+//   BLOCK_C  from SUN_AT down: and one more wait, then four colours of the sky one after another, that draw the sun. See convert.py
 // MID_BLOCK, down to where the hearts can start: wait, a back colour, a front colour, and the six words. LOW_BLOCK has room for two words, which they use.
 enum { PIPS_AT = 232, PIP_ROWS = 2 };                          // in the front layer: the two lines that set up the hearts, which start just below. See pips.h
-enum { SKY_LINES = SKY_ENDS, LOW_LINES = PIPS_AT - 18, B_AT = 72, SUN_AT = 139, SUN_LEFT = 0x3c, BLOCK = 16, BLOCK_B = 24, BLOCK_C = 32, MID_BLOCK = 18, LOW_BLOCK = 10, LIST_BYTES = 11400 };
+enum { SKY_LINES = SKY_ENDS, LOW_LINES = PIPS_AT - 18, B_AT = 72, SUN_AT = 139, BLOCK = 16, BLOCK_B = 24, BLOCK_C = 34, MID_BLOCK = 18, LOW_BLOCK = 10, LIST_BYTES = 11400 };
 static UWORD line_off[241];                                    // in bytes from the first line
 INLINE UWORD *line_at(const struct CopList *l, UWORD i) {
     return (UWORD *)((UBYTE *)l->lines + line_off[i]);
@@ -497,7 +497,7 @@ static SMALL void build_list(struct CopList *l) {
         else { for (UWORD k = 0; k < 3; k++) star_def[i][k] = 0; if (i < 130) for (UWORD k = 0; k < 4; k += 2) for (UWORD j = 0; j < 3; j++) if (heavens_table[i * 4 + k] == slot_reg[j]) star_def[i][j] = heavens_table[i * 4 + k + 1];
             slot_at[i] = (UBYTE *)c - (UBYTE *)l->lines; for (UWORD k = 0; k < 6; k++) { *c++ = k % 3 || (!k && star_def[i][0]) ? slot_reg[k] : 0x1fe; *c++ = k < 3 ? star_def[i][k] : 0; } }
         if (EDGES) { *c++ = ((TOP + i) & 255) << 8 | EDGE_L; *c++ = 0xfffe; *c++ = cfg.bars ? 0x1fe : 0x180; *c++ = i < SKY_LINES - 1 ? sky_table[i] : 0; }
-        if (i >= SUN_AT) { const UWORD *q = sun_table + (i - SUN_AT) * 3; UWORD on = i < 164; for (UWORD k = 0; k < 2; k++) { *c++ = ((TOP + i) & 255) << 8 | ((SUN_LEFT + (q[k] >> 1)) | 1); *c++ = 0xfffe; *c++ = on ? 0x180 : 0x1fe; *c++ = k ? sky_table[i] : q[2]; } }
+        if (i >= SUN_AT) { const UWORD *q = sun_table + (i - SUN_AT) * 5; *c++ = ((TOP + i) & 255) << 8 | (*q ? *q : 1); *c++ = 0xfffe; for (UWORD k = 1; k < 5; k++) { *c++ = *q && !cfg.bars ? 0x180 : 0x1fe; *c++ = q[k]; } }
     }
     line_off[240] = (UBYTE *)c - (UBYTE *)l->lines; *c++ = ((TOP + 239) & 255) << 8 | (EDGES ? EDGE_R : 0xdf); *c++ = 0xfffe; *c++ = cfg.bars ? 0x1fe : 0x180; *c++ = 0; *c++ = 0xffff; *c++ = 0xfffe;
     for (UWORD i = 0; i < STARS + 2; i++) { const UWORD *s = stars + ((i + STARS - 2) * 11 % STARS) * 2; star_play[i].at = line_off[s[0]] + (s[0] < B_AT ? 18 : 22); star_play[i].bits = s[1]; star_play[i].y = s[0]; }

@@ -10,7 +10,7 @@ Where the time, memory, disk space, sprites and colours go in [prototype step 2]
 | [Time](#time), on average | 100% of an update | 57% | 12% for the beast's thinking | **31%.** Moving leaves fill about 10% of it, and give way to anything else |
 | [Time](#time), in the busiest updates | Shown on time | | 20,000 cycles for the beast's thinking | **About 10,000 cycles,** or 4% of an update |
 | [Program](#program) | 172 KB | 161 KB | None | **11 KB** |
-| [Chip RAM](#chip-ram) | 512 KB | 420 KB | 48 KB: 23 for the beast's poses, 15 for sound, 10 for loading | **44 KB** |
+| [Chip RAM](#chip-ram) | 512 KB | 418 KB | 48 KB: 23 for the beast's poses, 15 for sound, 10 for loading | **46 KB** |
 | [Expansion](#expansion) | 512 KB | 427 KB | None | **85 KB** |
 | [Disk](#disk) | 880 KB | 426 KB, with one stage | About 408 KB for three more stages, as an estimate | **About 45 KB,** for a title, credits and endings |
 | [Sprites](#sprites) | 8 | 8 | None | **None** on the same lines |
@@ -75,7 +75,7 @@ What switching one thing off saves, measured before her brother was redrawn:
 
 ## Program
 
-**164,688 bytes, of 176,128 at most.** The boot block loads it in one piece at `0x54000`, below its own stack, so this is the limit on new code. Its tables count too: the beast's sprite takes 22 KB, and her brother's 11. It has only been tried in the emulator, with one Kickstart.
+**164,744 bytes, of 176,128 at most.** The boot block loads it in one piece at `0x54000`, below its own stack, so this is the limit on new code. Its tables count too: the beast's sprite takes 22 KB, and her brother's 11. It has only been tried in the emulator, with one Kickstart.
 
 The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB further along the disk too, to make room (`STAGE_SECTOR` in `load.h`, and `tools/disk.py`).
 
@@ -85,7 +85,7 @@ The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB fu
 |---|---|
 | Music samples | 86 |
 | Sound effects, 20 of them | 60 |
-| Scenery tiles (678, of 682 at most) | 64 |
+| Scenery tiles (653, of 682 at most) | 62 |
 | Back layer | 45 |
 | Front layer | 35 |
 | Copper lists | 24 |
@@ -96,11 +96,11 @@ The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB fu
 | Splinters, sparks and the star of a parry | 12 |
 | The wave at the cave: two pictures of 32 by 48 with masks, and more room to save what is behind small things | 3 |
 | Colour tables, beast's and brother's sprites, start of memory | 4 |
-| **Used** | **420** |
+| **Used** | **418** |
 | Set aside for more poses for the beast, up to 65 KB | 23 |
 | Set aside for music and sounds, up to 160 KB | 15 |
 | Set aside for loading, which needs 13 KB as built now | 10 |
-| **Spare** | **44** |
+| **Spare** | **46** |
 
 ## Expansion
 
