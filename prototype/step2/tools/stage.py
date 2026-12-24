@@ -23,7 +23,7 @@ def tiles(b): return b''.join(b[p*2+x::6] for p in range(3) for x in range(2))
 def differences(b): return bytes((v-w) & 255 for v, w in zip(b, b'\0'+b))     # sound packs better as the change from one sample to the next
 
 # The biggest first, so that the disk is still busy while they are rebuilt, and little is left to do when it finishes
-parts = {'samples': differences(rd('samples')), 'right': heroine('hero'), 'left': heroine('hero_left'), 'tiles': tiles(rd('tiles')), 'beast': figures('beast'),
+parts = {'samples': differences(rd('samples')+rd('effects')), 'right': heroine('hero'), 'left': heroine('hero_left'), 'tiles': tiles(rd('tiles')), 'beast': figures('beast'),
          'brother': figures('brother'), 'back': picture(rd('back'), int(re.search(r'BACK_W=(\d+)', A)[1])//8, 2), 'music': rd('music'), 'map': rd('map')[0::2]+rd('map')[1::2]}
 def pack(n):
     raw, z = f'{P}/{n}.bin', f'{P}/{n}.z'

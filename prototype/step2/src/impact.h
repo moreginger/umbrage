@@ -1,0 +1,71 @@
+// What a blow looks like. Splinters fly off the beast, a parry throws a star and sparks, and whoever is hurt flashes.
+// The splinters and sparks are small things in the front layer, one burst at a time. Their pictures are worked out at the start, so they take no room on the disk.
+// The star is drawn by the heroine's third pair of sprites, so it has her colours. When her pose needs that pair, there is no star.
+enum { BITS_RIGHT, BITS_LEFT, SPARKS, BURSTS };                            // splinters that fly right or left, and sparks that fly all ways
+enum { BURST_FRAMES = 5, BURST_FOR = 12, BIT_COUNT = 6, SHARDS = 9, BURST_BYTES = 32 * 4 * 3, STAR_HIGH = 31, STARRY = 3, STAR_BYTES = 2 * (STAR_HIGH * 4 + 8), HURT_FLASH = 3, FIGURE_FLASH = 2 };
+static struct { WORD x, h, along, up; UWORD kind, left; } burst;                      // where it is, and for how many more updates
+static struct { WORD x, h; UWORD left; } star;
+static UWORD her_flash, foe_flash, lad_flash;                              // for how many more updates each of them flashes
+static struct Pose burst_pose[BURSTS * BURST_FRAMES]; static UBYTE *star_chip; static UWORD *flat_chip;
+
+static void bursts(UWORD kind, WORD x, WORD h) { burst.kind = kind; burst.x = x; burst.h = h; burst.left = BURST_FOR; burst.along = kind == SPARKS ? 0 : kind == BITS_LEFT ? -4 : 4; burst.up = kind == SPARKS ? 0 : 5; }
+static void star_at(WORD x, WORD h) { star.x = x; star.h = h; star.left = STARRY; }
+
+static __attribute__((noinline, optimize("Os"))) void burst_dot(UWORD *p, WORD x, WORD y, UWORD colour) {            // the picture, then the mask with all three planes in it
+    if (x < 0 || x > 31 || y < 0 || y > 31) return; UWORD bit = 0x8000 >> (x & 15), *q = p + y * 6 + (x >> 4), *m = q + BURST_BYTES / 2;
+    for (UWORD i = 0; i < 3; i++, q += 2, m += 2) { *m |= bit; if (colour >> i & 1) *q |= bit; else *q &= ~bit; }
+}
+static WORD part(WORD a) { static const BYTE up[9] = { 0, 3, 6, 9, 11, 13, 15, 16, 16 }; a &= 31; WORD v = a & 15; v = up[v > 8 ? 16 - v : v]; return a > 15 ? -v : v; }   // sine, in 16ths. 32 to a turn
+static __attribute__((optimize("Os"))) void impact_setup(void) {
+    static const BYTE shard[SHARDS][5] = {                                 // the way it points and flies (0 along, 8 up), speed, length, thickness in quarters of a pixel, and how it tumbles
+        { 1, 17, 12, 11, 0 }, { 6, 20, 10, 10, -1 }, { 28, 18, 9, 9, -1 }, { 11, 19, 9, 9, 1 }, { 3, 25, 6, 5, -2 }, { 16, 16, 7, 7, -1 }, { 8, 26, 5, 4, 2 }, { 22, 15, 6, 5, 1 }, { 31, 28, 3, 4, 2 } };
+    static const BYTE way[BIT_COUNT][2] = { { 28, 9 }, { -28, 11 }, { 18, 24 }, { -17, 26 }, { 24, -10 }, { -25, -8 } };   // how each spark sets off, in eighths of a pixel: along, and up
+    struct Pose *q = burst_pose; burst.left = star.left = her_flash = foe_flash = lad_flash = 0;
+    for (UWORD k = 0; k < BURSTS; k++) for (UWORD f = 0; f < BURST_FRAMES; f++, q++) {
+        UWORD *p = chip(BURST_BYTES * 2); memset(p, 0, BURST_BYTES * 2); WORD t = f + 1;
+        q->planes = (UBYTE *)p; q->mask3 = (UBYTE *)p + BURST_BYTES; q->x = q->y = -16; q->w = 2; q->h = 32;
+        // Splinters: thin wedges, lit along the edge that faces up and dark below, with no outline. At first they are all in one place, like a flash.
+        // The dark sides are drawn first, so that they never cover a lit edge.
+        if (k != SPARKS) for (UWORD pass = 0; pass < 3; pass++) for (UWORD i = 0; i < SHARDS; i++) {
+            const BYTE *d = shard[i]; WORD a = d[0], spin = d[4], len = d[2], x, y; if (f == BURST_FRAMES - 1) { if (i % 3 == 2) continue; len -= len >> 2; }
+            if (k == BITS_LEFT) { a = 16 - a; spin = -spin; }
+            x = 256 + (part(a + 8) * d[1] * t >> 3); y = 256 - (part(a) * d[1] * t >> 3) + t * t * 5;   // its middle, in 16ths of a pixel
+            WORD c = part(a + spin * f + 8), s = part(a + spin * f), side = c < 0 ? -1 : 1;
+            for (WORD n = 0; n < len * 2; n++) { WORD u = n - len, wide = divuw(d[3] * (2 * len - n), 2 * len);   // from the thick end to the point
+                for (WORD v = 0; v <= wide; v += 2) {
+                    UWORD lit = (v == 0 && n >= len >> 1) || (v == 2 && wide >= 10), mid = v == 0 || v <= wide - 4 || wide < 6;
+                    if ((lit ? 2 : mid ? 1 : 0) == pass) burst_dot(p, (x + (c * u >> 1) + (s * side * v >> 2)) >> 4, (y - (s * u >> 1) + (c * side * v >> 2)) >> 4, lit ? 3 : mid ? 6 : 5);
+                } }
+        }
+        else for (UWORD i = 0; i < BIT_COUNT; i++) {
+            if (f == BURST_FRAMES - 1 && i & 1) continue;                  // half of them are gone by the last picture
+            WORD vx = way[i][0], vy = way[i][1], x = 16 + (vx * t >> 3), y = 16 - (vy * t >> 3) + (t * t * 2 >> 3), dx = vx > 6 ? -1 : vx < -6, dy = vy > 6 ? 1 : vy < -6 ? -1 : 0, far = f > 2 ? 2 : 4;   // a spark has a tail
+            for (UWORD pass = 0; pass < 2; pass++) for (WORD n = 0; n < far; n++) {   // dark all round, so it shows against anything, then tan
+                WORD px = x + dx * n, py = y + dy * n; if (pass) burst_dot(p, px, py, 3); else for (WORD v = -1; v <= 1; v++) for (WORD u = -1; u <= 1; u++) burst_dot(p, px + u, py + v, 1);
+            }
+        }
+    }
+    star_chip = chip(STAR_BYTES * STARRY); memset(star_chip, 0, STAR_BYTES * STARRY); static const UBYTE size[STARRY] = { 5, 8, 4 };
+    for (UWORD f = 0; f < STARRY; f++) for (WORD y = 0; y < STAR_HIGH; y++) for (WORD x = 0; x < 15; x++) {   // two sprites together: the first has the low two bits of the colour
+        WORD a = x < 7 ? 7 - x : x - 7, b = y < 15 ? 15 - y : y - 15, v = (a + 1) * (b + 2); if (v > size[f] * 2) continue;
+        UWORD c = v > size[f] + 4 ? 13 : v > size[f] ? 14 : 15, *q = (UWORD *)(star_chip + f * STAR_BYTES + 4) + y * 2, *r = q + STAR_BYTES / 4, bit = 0x8000 >> x;
+        if (c & 1) q[0] |= bit; if (c & 2) q[1] |= bit; r[0] |= bit; r[1] |= bit;
+    }
+    flat_chip = chip(48); for (UWORD i = 0; i < 24; i++) flat_chip[i] = i < 16 ? 0xffff : 0;   // three rows, one for each plane: tan
+}
+static const struct Pose *burst_now(void) { UWORD age = BURST_FOR - burst.left; return burst_pose + burst.kind * BURST_FRAMES + (age < 2 ? age : age < 4 ? 2 : age < 7 ? 3 : 4); }
+static void impact_step(void) { if (burst.left) { burst.left--; burst.x += burst.along; burst.h += burst.up; if (burst.kind != SPARKS) burst.up--; }   // the whole burst flies too, so it covers more ground than its picture
+    if (foe_flash) foe_flash--; if (lad_flash) lad_flash--; }   // after a picture has been worked out
+// Draws a figure as a plain shape: the blits that were just listed for it take their picture from three plain rows, again and again.
+static void flat_figure(struct Op *o) { for (; o != op_end; o++) if (o->planes == 3) { UWORD two = (o->size & 63) * 2; o->b = (UBYTE *)flat_chip; o->mods_cb = (o->mods_cb & 0xffff0000) | (UWORD)-two; o->bstep = 16; } }
+// With her, late in the update: the star, and her own flash, white and then red.
+static void impact_hero(struct CopList *l, const struct View *v) {
+    static UWORD shown[2]; UWORD how = her_flash == HURT_FLASH ? 1 : her_flash ? 2 : 0, *p = shown + (l != list);
+    if (her_flash) her_flash--;
+    if (*p != how) { *p = how; UWORD *c = l->mem + 7; for (UWORD i = 0; i < 12; i++, c += 2) *c = how == 1 ? 0xfff : how ? (pal_hero[i] >> 1 & 0x777) + 0x800 : pal_hero[i]; }
+    if (!star.left) return;
+    UWORD f = STARRY - star.left--; if (hero_n > 4) return;
+    WORD x = star.x - v->x - 7 + 128, y = GROUND + 1 - star.h - 15 - v->y + TOP, e = y + STAR_HIGH; if (x < 100 || x > 440 || y < TOP) return;
+    ULONG a = (ULONG)star_chip + f * STAR_BYTES; UWORD *c = l->sprpos + 16;
+    for (UWORD i = 4; i < 6; i++, c += 4, a += STAR_BYTES / 2) { put_ptr(l->sprptr + i * 4, a); c[1] = y << 8 | (x >> 1 & 255); c[3] = e << 8 | 0x80 | (y >> 8 & 1) << 2 | (e >> 8 & 1) << 1 | (x & 1); }
+}

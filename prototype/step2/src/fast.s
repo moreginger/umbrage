@@ -621,3 +621,18 @@ fast_old:
         bsr     fast_edges
         lea     16(%sp),%sp
 9:      rts
+
+    .section .text.mix_fast,"ax"
+# Adds an effect to the drums, 4 bytes at a time. Both are stored quiet enough that the sum can't go over. A byte can change its neighbour by 1,
+# which can't be heard. a0 = where to, a1 = effect, a2 = drum, d0 = groups of 20 bytes
+    .globl mix_fast
+    .balign 4
+mix_fast:
+    subq.w  #1,%d0
+1:  .rept 5
+    move.l  (%a1)+,%d1
+    add.l   (%a2)+,%d1
+    move.l  %d1,(%a0)+
+    .endr
+    dbra    %d0,1b
+    rts

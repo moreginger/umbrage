@@ -12,20 +12,21 @@ static UWORD lad_safe(void) { return lad.safe; }
 static UWORD lad_blocked(void) { return lad.blocked; }
 static void lad_starts(LONG x) { memset(&lad, 0, sizeof lad); lad.x = x; lad.h = floor_under(x >> 4, 127); for (UWORD i = 0; i < 4; i++) { lad.past_x[i] = x >> 4; lad.past_h[i] = lad.h; } bro.x = x; bro.h = lad.h; bro.frame = RF_IDLE; }
 static void lad_falls(WORD along) { lad.state = R_FALL; lad.along = along; lad.rise = 0; lad.from = lad.h; lad.waits = 0; }
-static void torch_strikes(WORD at) { rules.torch--; rules.flare = FLARE; lad.safe = KNOCKED; lad.left = at < (WORD)(lad.x >> 4); lad.shaken = SHAKEN; }
+static void torch_strikes(WORD at) { cue(C_WARDS); rules.torch--; rules.flare = FLARE; lad.safe = KNOCKED; lad.left = at < (WORD)(lad.x >> 4); lad.shaken = SHAKEN; }
+static void lad_flashes(WORD from) { lad_flash = FIGURE_FLASH + 1; bursts(SPARKS, (WORD)(lad.x >> 4) + (from < (WORD)(lad.x >> 4) ? -14 : 14), lad.h + 34); }
 static void lad_hit(WORD from) {                                          // a blow from the beast: it knocks him off his feet, and she loses her hold on him
     if (rules.on && rules.state != R_LOST) {
         if (rules.state == R_PLAY) {
-            if (lad.safe) return;
+            if (lad.safe) return; lad_flashes(from);
 #ifdef BOT
             { extern volatile WORD scare_log[8][6]; WORD *q = (WORD *)scare_log[rules.scares & 7]; q[0] = rules.updates; q[1] = lad.x >> 4; q[2] = lad.state * 10 + lad.waits; q[3] = mind.state; q[4] = (her.x >> 4) - (lad.x >> 4); q[5] = her.mode; }
 #endif
             mind.scared = 1; rules.scares++; if (rules.torch) { torch_strikes(from); if (lad.state == R_PULL) lad_falls(0); return; }   // he strikes back with the torch, and it burns lower
-            mind.scared = 0; rules.state = R_LOST; rules.time = 0;
+            cue(C_STRUCK); mind.scared = 0; rules.state = R_LOST; rules.time = 0;
         }
         if (lad.state == R_PULL) lad.state = R_GO; lad.left = from < (WORD)(lad.x >> 4); lad.state = R_DOWN; lad.at = 0; return;
     }
-    if (lad.safe) return; lad.safe = KNOCKED; lad.left = from < (WORD)(lad.x >> 4) ? 1 : 0;
+    if (lad.safe) return; cue(C_STRUCK); lad_flashes(from); lad.safe = KNOCKED; lad.left = from < (WORD)(lad.x >> 4) ? 1 : 0;
     if (lad.state == R_PULL) lad_falls(0); else if (lad.state == R_GO) { lad.state = R_DOWN; lad.at = lad.waits = 0; }
 }
 static const BYTE *pull_at(void) { return pull_path[lad.low && lad.n == 2 ? PULLS : lad.n]; }
@@ -95,7 +96,7 @@ static void helps(void) {                                                 // her
     if (!lad.waits || lad.state != R_GO || her.air || her.mode > M_CROUCH || !(her.was & STICK_DOWN) || her.was & others || (her.h >> 4) != lad.top) { lad.asked = 0; return; }
     WORD off = (me - lad.edge) * lad.dir; if (off < -HALF_WIDTH || off > NEAR_EDGE) { lad.asked = 0; return; }
     if (++lad.asked < ASK) return;
-    lad.asked = lad.waits = 0; lad.state = R_PULL; lad.low = lad.top - lad.h < 40; lad.n = lad.low ? 2 : 0; lad.at = (UWORD)-5; her.mode = M_HELP; her.vx = 0; her.hold = her.early = her.whirl = her.landed = 0;   // the first pose lasts a little longer, while she gets down on her knees
+    lad.asked = lad.waits = 0; lad.state = R_PULL; lad.low = lad.top - lad.h < 40; lad.n = lad.low ? 2 : 0; lad.at = (UWORD)-5; cue(C_EFFORT); her.mode = M_HELP; her.vx = 0; her.hold = her.early = her.whirl = her.landed = 0;   // the first pose lasts a little longer, while she gets down on her knees
 }
 static void brother_moves(UWORD t) {
     WORD me = her.x >> 4, d = (WORD)(lad.x >> 4) - me; if (lad.safe) lad.safe--;

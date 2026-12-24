@@ -24,7 +24,7 @@ $(B)/a.exe: $(B)/a.elf
 	$(TOOLS)/elf2hunk $< $@
 $(B)/a.elf: $(OBJ)
 	$(CC) $(FLAGS) -Wl,--emit-relocs,--gc-sections,-Ttext=0,-Map=$(B)/a.map $^ -o $@
-$(B)/main.o: src/main.c src/control.h src/beast.h src/brother.h src/music.h src/sections.h src/breeze.h src/pips.h src/rules.h src/journey.h src/load.h $(LOADER)/src/disk.h $(LOADER)/src/art.h $(B)/assets.h $(B)/forest.h $(B)/stage.h
+$(B)/main.o: src/main.c src/control.h src/beast.h src/brother.h src/music.h src/voices.h src/sections.h src/breeze.h src/pips.h src/rules.h src/impact.h src/journey.h src/load.h $(LOADER)/src/disk.h $(LOADER)/src/art.h $(B)/assets.h $(B)/forest.h $(B)/effects.h $(B)/stage.h
 	$(CC) $(FLAGS) -c $< -o $@
 $(B)/fast.o: src/fast.s
 	$(CC) $(FLAGS) -c $< -o $@
@@ -38,8 +38,10 @@ $(B)/assets.h: tools/convert.py tools/accents.py $(wildcard ../../art/placeholde
 	python3 tools/convert.py $(B)
 $(B)/forest.h: $(wildcard ../../music/forest/*.py ../../music/placeholder/*.py)
 	python3 ../../music/forest/forest.py $(B)
+$(B)/effects.h: ../../music/effects/effects.py $(wildcard ../../music/effects/research/*/*.wav)
+	python3 ../../music/effects/effects.py $(B)
 # packs the art and music. Slow, but only for what has changed
-$(B)/stage.h: tools/stage.py $(B)/pack $(B)/assets.h $(B)/forest.h
+$(B)/stage.h: tools/stage.py $(B)/pack $(B)/assets.h $(B)/forest.h $(B)/effects.h
 	python3 tools/stage.py $(B) $(B)/pack
 $(B)/pack: ../packing/pack.c
 	gcc -O3 -march=native -w -o $@ $<

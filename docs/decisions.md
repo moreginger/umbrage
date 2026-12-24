@@ -120,6 +120,13 @@
 | 2026-12-23 | The beast has an attack from a distance, which can be parried. It has the picture of the ordinary swipe, for now | |
 | 2026-12-23 | The page before the game only says "RUN!" | The player will work out the controls |
 | 2026-12-23 | The view frames her and the beast, and moves the way she aims | Leaves room to use the bow at an angle |
+| 2026-12-23 | Hits get splinters, a parry gets a white star, and a wound gets a flash | Fighting needed clearer feedback |
+| 2026-12-23 | Up to two sound effects at once. The first is added to the drums, the second takes the echo's channel. Replaces the single channel for effects | The drums never change pitch, so mixing is cheap |
+| 2026-12-23 | The drums drop to half while an effect plays | Leaves the effect 80% of the range, with a plain add |
+| 2026-12-23 | The music is at 40% of its first volume | The effects stand out |
+| 2026-12-23 | The bow has no click, only the creak of the draw | The creak is enough |
+| 2026-12-23 | Sound effects come from recordings, not calculation. Each was picked by ear from several versions | The calculated ones showed the intent but weren't good enough |
+| 2026-12-23 | The time set aside for the AI is halved, to 20,000 cycles | Most of the game is in now |
 
 ## Open
 

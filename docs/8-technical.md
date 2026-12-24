@@ -15,7 +15,7 @@ A **memory slot** is one turn at the memory. The display, blitter and processor 
 | Figures | Heroine and torch flame are sprites. Beast, brother, arrows and the beast's slash are blitted, with one more sprite each for the beast and brother |
 | Scrolling | Mostly one direction per stage, with a small drift the other way |
 | Tried in step 1 | Flipping figures while playing (fits for the beast and brother, not the heroine as well), and drawing on a single screen (not needed so far) |
-| Sound | Three channels for music, one for effects and an echo |
+| Sound | Four channels of music, one of them an echo. Effects are mixed into the drums, and a second one takes the echo's channel |
 | Tools | C with 68000 assembly, amiga-debug for VS Code, tested on an emulator for now |
 
 ## Display
@@ -324,18 +324,27 @@ Reorder the art so it packs well, pack it in a ZX0-style format, and rebuild it 
 
 ## Sound
 
-- **One channel is reserved for effects.** Music uses the other three.
+- **Up to two effects play at once.** The first is [added to the drums](#sound-effects). The second takes the channel of the tune's echo. The tune and the bass are never interrupted.
 - **Parts are mixed into single samples beforehand,** such as chords, drums with bass, and echoes. This costs no processor time, and short loops can be cut from generated music.
-- **The effects channel plays a quiet echo of the tune** when no effect needs it. An effect interrupts only the echo, never the tune. It needs no extra samples.
+- **The fourth channel plays a quiet echo of the tune** when no effect needs it. It needs no extra samples.
 - **No echo inside the drum channel.** It was tried at several strengths, and the plain drums sounded best.
-- **To try: mix effects into the drum channel,** so the tune's echo is never interrupted. Effects would start up to one update later. It only works if every drum is stored at the same rate and never changes pitch, as the current drums are. Estimated at 3 to 5% of each update and about 4 KB of chip RAM, not yet measured.
-- **Effects play at slightly different speeds each time,** for variety. That is free on their own channel. Mixed into the drums, it costs more processor time.
 - *(Proposed)* Long loops are fed in from the expansion, at about 1% of the processor's worst-case time per channel.
-- *(Proposed)* When two effects clash, the more useful one wins: the beast's warnings, then hits and parries, then weapons and stones, then footsteps.
 - **Efficiency decides the music format,** not which tools can open it.
 - **We use [our own player](#the-music-player).** It works the same way as [Light Speed Player](https://github.com/arnaud-carre/LSPlayer), which was tried in the prototype and made no difference to the game's speed.
 - *(Proposed)* Each stage has one set of samples shared by several short sections of music, as *Beast II* and *III* did. Their in-game sets are 57 to 88 KB, within the 100 KB allowed here.
 - **Music is timed by its own timer,** not the screen refresh, so it plays at the same speed on NTSC and PAL.
+
+### Sound effects
+
+Built into prototype step 2 on 2026-12-23, in [`voices.h`](../prototype/step2/src/voices.h) and [`effects.py`](../music/effects/effects.py). All but a few layers come from recordings. [Their sources and licences](../music/effects/CREDITS.md).
+
+- **Mixing is a plain add,** 4 bytes at a time, in an interrupt for every 140 bytes. It takes 2.6% of an update while an effect plays, and 0.7% on average in a hard-fought stage.
+- **The sum always fits,** because of how loud things are stored. The drums peak at 48 of 127. While an effect plays they drop to half, from a copy in the expansion (21 KB), which leaves 102 for the effect. Halving or limiting while mixing cost up to twice as much.
+- **The music is at 40% of its first volume,** so that the effects stand out.
+- **The drums never change pitch,** at 8,363 Hz, so everything mixed into them plays at that speed. The same recordings at another speed always take the echo's channel: the thrown slash, the yelp as the beast flees, and its growl before it returns.
+- **When there are too many,** the more important one wins: falls, warding off and the attack roar, then hits and parries, then weapons, then jumps. Letting an arrow go cuts off the creak of the bow.
+- **Checked in the emulator:** in the log of the sound chip, the mixed sound matched the sum of the two samples. No update was late in 39,270, over 8 stages played by the test player.
+- **To hear them without the game,** make a page with [`page.py`](../music/effects/page.py).
 
 ### The music player
 
@@ -359,7 +368,7 @@ Built into [prototype step 2](../prototype/step2/README.md) on 2026-12-22, in [`
 - **Checked against the score:** in 1-second stretches from all three parts, every sample byte the emulated sound chip fetched was the right one. In a few stretches, the emulator's log lacked one of the volume changes. It was there when the stretch was run again.
 - **It uses both timers of CIA B,** and the measuring code uses timer B of CIA A.
 - **It turns off the Amiga's second, duller sound filter,** the one tied to the power light.
-- **Not done yet:** sound effects taking over the echo's channel, and a test on a real Amiga.
+- **Not done yet:** a test on a real Amiga.
 
 ## Tools
 
@@ -545,7 +554,7 @@ The heroine's movement and weapons, on step 1's single screen: [program and inst
 - **Where the time went:** about 3% on what she can stand on and how the beast and brother climbed the banks it had then, 1% on the copper list, and the rest on drawing.
 - **The moving leaves account for the higher average.** They fill time that was spent waiting.
 - **Chip RAM:** about 77 KB more than before the redraw, for the extra tiles, the wider back layer, the grass and the fog.
-- **Loading:** 9.3 seconds, for 416 KB of art and music that took up 166 KB of the disk. Now it is 444 KB, in 187 KB. It takes 9.9 seconds. The stage has to pack into 192 KB to load this way, so it is nearly full.
+- **Loading:** 9.3 seconds, for 416 KB of art and music that took up 166 KB of the disk. Now it is 444 KB, in 187 KB. It takes 9.9 seconds. The stage has to pack into 192 KB to load this way, so it is nearly full. *(With the sounds, on 2026-12-23, it packs to 250 KB, so it is loaded in two parts.)*
 - **Every section can be crossed both ways,** checked on a PC with her control code, also with a jump as low as a leg wound might make it.
 - **Not checked:** the split between the two speeds on a real Amiga.
 

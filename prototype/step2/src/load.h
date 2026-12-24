@@ -2,8 +2,10 @@
 // What the display, blitter and sound need goes to the top of chip memory and stays there. The rest goes in the expansion.
 enum { MAP_WORDS = SECTIONS * SECTION_COLS * MAP_ROWS, STAGE_SECTOR = 30 * 11, TILE_BYTES = TILES * 96, BACK_ROW = 92, BACK_BYTES = BACK_H * BACK_ROW * 2 };   // the back layer is widened to 92 bytes a row, so it can wrap
 #define EVEN __attribute__((aligned(4)))
+enum { SOUND_BYTES = SAMPLE_BYTES + EFFECT_BYTES };                // the music, then the effects
 static UBYTE hero_bin[HERO_BYTES] EVEN, hero_left_bin[HERO_BYTES] EVEN, brother_mem[BROTHER_BYTES] EVEN, music_bin[MUSIC_BYTES] EVEN; static UWORD map_bin[MAP_WORDS];
-static UBYTE *const chip_samples = (UBYTE *)(0x80000 - ((SAMPLE_BYTES + 7) & ~7));
+static UBYTE soft_drums[DRUM_BYTES] EVEN;                                  // the drums at half the loudness, for the processor only. Made while loading
+static UBYTE *const chip_samples = (UBYTE *)(0x80000 - ((SOUND_BYTES + 7) & ~7));
 #define chip_beast (chip_samples - ((BEAST_BYTES + 7) & ~7))
 #define chip_tiles (chip_beast - TILE_BYTES)
 #define chip_back (chip_tiles - BACK_BYTES - 8)
@@ -34,13 +36,13 @@ static void half_flip_all(UBYTE *d, UWORD bytes) { UWORD *p = (UWORD *)d; for (U
 static void load_stage(void) {
     UBYTE *packed = (UBYTE *)0x8000, *work = packed + ((PACKED_2 + 1023) & ~511); disk_raw = (UBYTE *)0x4000;                  // chip memory that setup() will use later
     _Static_assert(BEAST_BYTES <= TILE_BYTES && BACK_H * (BACK_W / 4) <= TILE_BYTES, "the tiles should be what needs the most room to unpack");
-    enum { FREE_TO = 0x80000 - SAMPLE_BYTES - BEAST_BYTES - TILE_BYTES - BACK_BYTES - 64 };
-    _Static_assert(0x8000 + PACKED_1 + 512 <= 0x80000 - SAMPLE_BYTES - 8 && 0x8000 + PACKED_2 + 1024 + TILE_BYTES <= FREE_TO, "no room to unpack");
+    enum { FREE_TO = 0x80000 - SOUND_BYTES - BEAST_BYTES - TILE_BYTES - BACK_BYTES - 64 };
+    _Static_assert(0x8000 + PACKED_1 + 512 <= 0x80000 - SOUND_BYTES - 8 && 0x8000 + PACKED_2 + 1024 + TILE_BYTES <= FREE_TO, "no room to unpack");
     clear_page(); page_at = 100; put(10, "UMBRAGE OF THE BEAST"); page_at = 116; put(15, "LOADING..."); page_at = 140; show_page();
     *(volatile APTR *)0x64 = (APTR)disk_int; *(volatile APTR *)0x6c = (APTR)blank_int; fields = 0;
     hw.intreq = 0x7fff; hw.intena = INTF_SETCLR | INTF_INTEN | INTF_VERTB | INTF_DSKBLK;
     disk_on(); disk_start(STAGE_SECTOR, PACKED_1, packed);                                     // the sound and the heroine. Then everything else, in the same place
-    unpack(packed + AT_SAMPLES, chip_samples); { UBYTE v = 0, *p = chip_samples; for (ULONG n = SAMPLE_BYTES; n; n--) { v += *p; *p++ = v; } }   // stored as the change from one to the next
+    unpack(packed + AT_SAMPLES, chip_samples); { UBYTE v = 0, *p = chip_samples; for (ULONG n = SOUND_BYTES; n; n--) { v += *p; *p++ = v; } for (UWORD i = 0; i < DRUM_BYTES; i++) soft_drums[i] = (BYTE)chip_samples[DRUMS_AT + i] >> 1; }   // stored as the change from one to the next
     unpack(packed + AT_RIGHT, hero_bin); heroine(hero_bin); unpack(packed + AT_LEFT, hero_left_bin);
     while (disk.busy) {} disk_start(STAGE_SECTOR + SECOND_SECTOR, PACKED_2, packed); heroine(hero_left_bin);
     unpack(packed + AT_TILES, work); { const UBYTE *s = work; for (UWORD p = 0; p < 3; p++) for (UWORD x = 0; x < 2; x++) s = down(s, chip_tiles + p * 2 + x, 6, TILES * 16); }

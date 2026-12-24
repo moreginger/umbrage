@@ -152,6 +152,9 @@ def bass():
     return np.tanh(1.5 * x / np.abs(x).max())
 
 
+MUSIC = .4                           # how loud all of it is in the game, so that the effects stand out. The drums are stored as quiet as they are heard,
+                                     # and the effects fit in the room above them, so that the two can simply be added. The rest is turned down by its volumes
+DRUMS = {'B': 60 / 64, 'M': 44 / 64, 'K': 44 / 64}   # the loudest hits of each drum, before that
 SAMPLES = {}                         # name: (data, loop start or None)
 
 
@@ -175,7 +178,8 @@ def make_samples():
     for name, x in zip('BMK', tune3.kit()):
         SAMPLES[name] = (x, None)
     for name, (x, at) in SAMPLES.items():
-        SAMPLES[name] = (tp.to_bytes(x), at)
+        x = tp.to_bytes(x)
+        SAMPLES[name] = (np.round(x * MUSIC * DRUMS[name]).astype(np.int8) if name in list(DRUMS) else x, at)
 
 
 def power(name, skip=0):
@@ -201,7 +205,8 @@ A, B, C = (text.strip('\n').splitlines() for text in (tune3.TUNE.strip(), RIFF_B
 A_ROOTS, B_ROOTS, C_ROOTS = tune3.ROOTS, riffs.B_ROOTS, riffs.C_ROOTS
 
 # One letter per row, capitals are loud. B big drums, M middle drums, K rim.
-HITS = {'B': ('B', 60), 'b': ('B', 30), 'M': ('M', 44), 'm': ('M', 18), 'K': ('K', 44), 'k': ('K', 20)}
+# Against the loudest hit, which is 63. While an effect plays, all hits come from a copy at half the loudness, so the soft ones here are about half too.
+HITS = {'B': ('B', 63), 'b': ('B', 31.5), 'M': ('M', 63), 'm': ('M', 26), 'K': ('K', 63), 'k': ('K', 29)}
 OPEN_1 = ['B---------------', 'B---------------', 'B---------b-----', 'B---------b---b-']
 OPEN_2 = ['B-----k---b-----', 'B-----k---b---k-', 'B-----k---b-----', 'B--k--k---b-b-k-']
 OPEN_3 = ['B---------b-----', 'B-----k---b-----', 'B---------b---b-', 'B-----k-b---b-k-']
@@ -412,4 +417,4 @@ def play():
 
 if __name__ == '__main__':
     tracks, places = play()
-    player.write(sys.argv[1], tracks, places, SAMPLES, BLOCKS)
+    player.write(sys.argv[1], tracks, places, SAMPLES, BLOCKS, (1, MUSIC, MUSIC, MUSIC))

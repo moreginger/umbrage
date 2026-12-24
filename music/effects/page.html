@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Umbrage sound drafts</title>
+<meta name="claude:search" content="A soundboard for a retro Amiga action game. Press a button to hear each of 20 sound effects, alone or over the forest music, or play a short scripted fight. Sliders set the volume of music and effects, and a meter shows when two mixed sounds go over the limit. Dark purple and orange, like a forest at dusk.">
+<link href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* one column; controls first, then the sounds grouped by who makes them. Night forest at dusk, one theme */
+:root{--night:#1a1230;--bark:#2a1e44;--edge:#54407a;--mist:#c9c0dc;--bone:#f8efd2;--sun:#f58a4a;--display:"Grenze Gotisch",Georgia,serif;--body:"Alegreya Sans","Segoe UI",sans-serif;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--night);color:var(--mist);font:18px/1.45 var(--body)}
+main{max-width:860px;margin:auto;padding:32px 16px 56px;display:grid;gap:28px}
+h1{font:600 46px/1 var(--display);color:var(--bone);margin:0 0 8px;text-wrap:balance}h2{font:600 28px/1 var(--display);color:var(--sun);margin:0 0 12px}p{margin:0;max-width:65ch}
+button{font:500 18px/1.2 var(--body);color:var(--bone);background:var(--bark);border:1px solid var(--edge);border-radius:4px;padding:11px 14px;cursor:pointer;text-align:left}
+button:hover{border-color:var(--sun)}button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}button.on{background:var(--sun);color:var(--night);border-color:var(--sun)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}.grid button{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+small{font-size:15px;opacity:.75;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;border-block:1px solid var(--edge);padding:16px 0}label{display:flex;gap:8px;align-items:center}input{accent-color:var(--sun)}
+fieldset{border:1px solid var(--edge);border-radius:4px;margin:0;padding:14px 16px 16px;display:grid;gap:14px;min-width:0}legend{font:600 24px/1 var(--display);color:var(--sun);padding:0 6px}
+.row{display:grid;grid-template-columns:minmax(90px,150px) 1fr 56px;gap:12px;align-items:center}.row input{width:100%;min-width:0}output{color:var(--bone);font-variant-numeric:tabular-nums;text-align:right}
+.pick{display:grid;gap:6px}.pick b{color:var(--bone);font-weight:700}.pick label{align-items:flex-start}.pick input{margin-top:5px}[hidden]{display:none!important}
+#meter{height:18px;background:var(--bark);border:1px solid var(--edge);position:relative;overflow:hidden}#bar{height:100%;width:0;background:var(--mist)}#bar.over{background:#ff4d4d}#limit{position:absolute;top:0;bottom:0;left:50%;width:2px;background:var(--bone)}
+</style></head><body><main>
+<header><h1>Umbrage sound drafts</h1><p>All 20 sounds, worked out sample by sample as an Amiga 500 would play them. The first sound is added to the drums. A second one takes the echo's channel.</p></header>
+<div class="bar"><button id="music" aria-pressed="false">Play the forest music</button><button id="fight">Play a fight over it</button><button id="stop">Stop</button></div>
+<fieldset><legend>Volume</legend>
+<div class="row"><label for="mv">Music</label><input id="mv" type="range" min="0" max="150" step="5" value="100"><output id="mo"></output></div>
+<div class="row"><label for="fv">Effects</label><input id="fv" type="range" min="0" max="150" step="5" value="100"><output id="fo"></output></div>
+<div class="row"><label for="dv">Drums, within the music</label><input id="dv" type="range" min="0" max="150" step="5" value="100"><output id="do"></output></div>
+<p>100% is what the game does now. You can move them while it plays.</p></fieldset>
+<fieldset><legend>Adding to the drums</legend>
+<div><div id="meter" role="img" aria-label="Level of the drums and effect together, against the limit"><div id="bar"></div><div id="limit"></div></div><p id="said" style="margin-top:8px"></p></div>
+<div class="pick"><b>If the sum goes over</b><label><input type="radio" name="over" id="oW" value="wrap" checked>It wraps round to the other end, which is what plain adding does</label><label><input type="radio" name="over" id="oC" value="clip">It stays at the limit, which takes the processor longer</label></div>
+</fieldset>
+<button id="copy">Copy these settings</button>
+<div id="groups" style="display:grid;gap:28px"></div>
+</main><script>
+/*DATA*/
+const $=i=>document.getElementById(i),raw=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),pick=n=>document.querySelector(`input[name=${n}]:checked`).value;
+const drums=new Int8Array(raw(DRUMS).buffer),hits=raw(HITS),right=new Int16Array(raw(RIGHT).buffer),echo=new Int16Array(raw(ECHO).buffer);for(const k in FX)FX[k].data=new Int8Array(raw(FX[k].raw).buffer);
+const TICK=RATE/50,S=22050,LENGTH=drums.length/RATE;let ac,node,now=0,on=false,queue=[],clock=0,voice=[null,null],lastTick=-1,fl=0,fr=0,peak=0,seen=0,over=0,set;
+function settings(){set={m:$('mv').value/100,f:$('fv').value/100,d:$('mv').value*$('dv').value/1e4,over:pick('over')};$('mo').textContent=$('mv').value+'%';$('fo').textContent=$('fv').value+'%';$('do').textContent=$('dv').value+'%';seen=over=peak=0;tell()}
+function tell(){const most=24*set.d+102*set.f;$('bar').style.width=Math.min(100,peak/127*50)+'%';$('bar').className=peak>127?'over':'';
+$('said').textContent=(most<=127?'At these settings it can never go over.':'At these settings it can go over, by up to '+Math.round((most/127-1)*100)+'%.')+(seen?over?' It did so for '+(over/seen*100).toFixed(over/seen<.01?3:1)+'% of the time two sounds were mixed.':' It has not gone over so far.':' Play the fight to try it.')}
+// which channel a sound gets: the same rule as the game's
+function cue(k,rate=1,vol=FX[k].vol){const v={k,step:rate,vol,at:0,rank:FX[k].rank},fits=rate===1,[a,b]=voice;let c;if(k==='loose'&&a&&a.k==='draw')c=0;else if(k==='loose'&&b&&b.k==='draw')c=1;else if(fits&&!a)c=0;else if(!b)c=1;else{c=fits&&a.rank<=b.rank?0:1;if(voice[c].rank>v.rank)return}voice[c]=v}
+function work(e){const L=e.outputBuffer.getChannelData(0),R=e.outputBuffer.getChannelData(1),sr=ac.sampleRate,a=1-Math.exp(-2*Math.PI*4900/sr);
+for(let i=0;i<L.length;i++){clock+=1/sr;while(queue.length&&queue[0][0]<=clock){const q=queue.shift();if(q[1]==='end')$('fight').classList.remove('on');else cue(q[1],q[2]||1,q[3]?FX[q[1]].vol*q[3]:FX[q[1]].vol)}
+let d=0,dv=0,rt=0,ec=0;if(on){now+=1/sr;if(now>=LENGTH)now-=LENGTH;const n=Math.min(drums.length-1,Math.floor(now*RATE)),t=Math.min(hits.length-1,Math.floor(n/TICK));if(t!==lastTick){lastTick=t;}d=drums[n];dv=hits[t]&127;const p=Math.min(right.length-1,Math.floor(now*S));rt=right[p]/32768;ec=echo[p]/32768}
+let left=0;const v=voice[0],w=voice[1];
+if(v){let s=Math.trunc(d*.5*set.d)+Math.trunc(v0(v)*set.f);if(Math.abs(s)>peak)peak=Math.abs(s);seen++;if(s>127||s<-128){over++;s=set.over==='wrap'?((s+128)%256+256)%256-128:s>0?127:-128}left+=s/128;v.at+=v.step*RATE/sr;if(v.at>=FX[v.k].data.length)voice[0]=null}else left+=d*dv/64*set.d/128;
+if(w){left+=Math.max(-1,Math.min(1,v0(w)*w.vol/64*set.f/128));w.at+=w.step*RATE/sr;if(w.at>=FX[w.k].data.length)voice[1]=null}
+fl+=a*(left-fl);let r=rt*set.m,l=fl;if(!voice[1])l+=ec*set.m;L[i]=(l*.7+r*.3)*.95;R[i]=(r*.7+l*.3)*.95}}
+function v0(v){return FX[v.k].data[Math.floor(v.at)]}
+function ready(){if(!ac){ac=new AudioContext();node=ac.createScriptProcessor(2048,0,2);node.onaudioprocess=work;node.connect(ac.destination);setInterval(()=>{tell();peak*=.8},150)}return ac.resume()}
+function music(x){on=x;$('music').classList.toggle('on',x);$('music').setAttribute('aria-pressed',x);$('music').textContent=x?'Stop the forest music':'Play the forest music'}
+function quiet(){queue=[];voice=[null,null];$('fight').classList.remove('on')}
+const FIGHT=[[.6,'roar',.72,.47],[2.2,'jump'],[2.75,'land'],[3.1,'draw'],[3.75,'loose'],[3.95,'arrow_wood'],[4.6,'draw'],[5.2,'loose'],[5.4,'arrow_hit'],[5.5,'pain'],[6.6,'roar'],[7.5,'beast_jump'],[8.2,'beast_land'],[8.6,'beast_swing'],[8.78,'parry'],[8.9,'pain'],[9.6,'swing'],[9.72,'sickle_hit'],[10.3,'swing'],[10.42,'sickle_hit'],[10.52,'pain'],[11.4,'beast_swing'],[11.55,'stunned'],[12.4,'beast_swing',1.3],[13,'parry'],[13.4,'sickle_hit'],[13.9,'roar'],[14.8,'beast_swing'],[14.95,'wards'],[15.4,'pain',1.35,.9]];
+$('music').onclick=async()=>{await ready();if(!on)now=0;music(!on)};$('stop').onclick=()=>{quiet();music(false)};
+$('fight').onclick=async()=>{await ready();quiet();if(!on)now=0;music(true);seen=over=peak=0;queue=FIGHT.map(([t,...x])=>[clock+t,...x]);queue.push([clock+17,'end']);$('fight').classList.add('on')};
+$('copy').onclick=async()=>{const s=`Music ${$('mv').value}%, drums ${$('dv').value}%, effects ${$('fv').value}%`;try{await navigator.clipboard.writeText(s);$('copy').textContent='Copied: '+s}catch{$('copy').textContent=s}};
+document.querySelectorAll('input').forEach(i=>i.addEventListener('input',settings));
+function group(name,items){const s=document.createElement('section'),h=document.createElement('h2'),g=document.createElement('div');h.textContent=name;g.className='grid';s.append(h,g);for(const[label,info,k,rate,vol]of items){const b=document.createElement('button'),i=document.createElement('small');b.append(label);i.textContent=info;b.append(i);b.onclick=async()=>{await ready();cue(k,rate,vol);b.classList.add('on');setTimeout(()=>b.classList.remove('on'),FX[k].secs/rate*1000)};g.append(b)}$('groups').append(s)}
+for(const who of['Her','Her brother','The beast'])group(who,Object.entries(FX).filter(([,v])=>v.who===who).map(([k,v])=>[v.label,v.secs.toFixed(2)+' s, '+v.kb+' KB',k,1,v.vol]));
+group('The same recordings at another speed',AGAIN.map(a=>[a.label,FX[a.of].label.toLowerCase()+(FX[a.of].who==='The beast'?', beast':', her'),a.of,a.rate,a.vol]));
+// new versions: a press plays one, and from then on the fight and the buttons below use it
+{const s=document.createElement('section'),h=document.createElement('h2'),p=document.createElement('p');h.textContent='New versions to choose from';p.textContent='Press one to hear it. The fight and the buttons below then use that version.';p.style.marginBottom='14px';s.append(h,p);
+for(const k in NEW){const t=document.createElement('b'),g=document.createElement('div'),all=[{letter:'Draft',what:'the old one',secs:FX[k].secs,kb:FX[k].kb,data:FX[k].data},...NEW[k].map(v=>({...v,data:new Int8Array(raw(v.raw).buffer)}))];t.textContent=FX[k].who+': '+FX[k].label.toLowerCase();t.style.cssText='display:block;color:var(--bone);margin:0 0 8px';g.className='grid';g.style.marginBottom='18px';
+all.forEach((v,n)=>{const b=document.createElement('button'),i=document.createElement('small');b.append(v.letter+': '+v.what);i.textContent=v.secs.toFixed(2)+' s, '+v.kb+' KB';b.append(i);const use=()=>{voice=voice.map(x=>x&&x.k===k?null:x);FX[k].data=v.data;FX[k].secs=v.secs;for(const c of g.children){c.classList.toggle('on',c===b);c.setAttribute('aria-pressed',c===b)}};b.onclick=async()=>{await ready();use();cue(k,1,FX[k].vol)};g.append(b);if(CHOSEN[k]?v.letter===CHOSEN[k].toUpperCase():n===1)use();if(CHOSEN[k]&&v.letter===CHOSEN[k].toUpperCase())b.firstChild.data+=' (chosen)'});s.append(t,g)}$('groups').prepend(s)}
+settings();
+</script></body></html>

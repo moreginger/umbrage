@@ -24,7 +24,7 @@ TICK = .02                           # a tick is 1/50 s, from a timer of its own
 FULL = 63
 
 
-def encode(tracks, places, instrument, period):
+def encode(tracks, places, instrument, period, loud=(1, 1, 1, 1)):
     out, starts = bytearray(), []
     for at, end in places:
         starts.append(len(out))
@@ -32,7 +32,7 @@ def encode(tracks, places, instrument, period):
         for t in range(at, end):
             mask, body = 0, b''
             for c, k in enumerate(tracks):
-                v, p, go = min(FULL, int(round(k.vol[t]))), int(k.per[t]), k.go[t]
+                v, p, go = min(FULL, int(round(k.vol[t] * loud[c]))), int(k.per[t]), k.go[t]
                 if go is None and v == 0:
                     p = now[c][1] if now[c] else p             # nothing to hear: don't bother with the pitch
                 if go is None and (v, p) == now[c]:
@@ -56,7 +56,7 @@ def encode(tracks, places, instrument, period):
     return bytes(out), starts
 
 
-def write(folder, tracks, places, samples, blocks):
+def write(folder, tracks, places, samples, blocks, loud=(1, 1, 1, 1)):
     bank, where = bytearray(4), {}                    # starts with silence, for samples that play once
     for name, (x, loop) in samples.items():
         x = x[:len(x) & ~1]
@@ -69,7 +69,7 @@ def write(folder, tracks, places, samples, blocks):
             table.append(item)
         assert len(table) <= 256
         return table.index(item)
-    data, offsets = encode(tracks, places, lambda go: number(starts, go), lambda p: number(periods, p))
+    data, offsets = encode(tracks, places, lambda go: number(starts, go), lambda p: number(periods, p), loud)
     rows = []
     for name, skip in starts:
         at, size, loop = where[name]
@@ -79,7 +79,7 @@ def write(folder, tracks, places, samples, blocks):
     open(os.path.join(folder, 'samples.bin'), 'wb').write(bank)
     names = ', '.join(f'{i} {b["name"]}' for i, b in enumerate(blocks))
     open(os.path.join(folder, 'forest.h'), 'w').write(f'''// made by music/forest/forest.py
-enum {{ SAMPLE_BYTES = {len(bank)}, MUSIC_BYTES = {len(data)} }};
+enum {{ SAMPLE_BYTES = {len(bank)}, MUSIC_BYTES = {len(data)}, DRUMS_AT = {where['B'][0]}, DRUM_BYTES = {len(bank) - where['B'][0]} }};   // the drums are last
 static const struct Start {{ UWORD at, length, loop, loop_length; }} music_start[] = {{ {", ".join("{ %d, %d, %d, %d }" % r for r in struct_rows(rows))} }};
 static const UWORD music_period[] = {{ {", ".join(map(str, periods))} }};
 static const UWORD music_block[] = {{ {", ".join(map(str, offsets))} }};   // {names}

@@ -43,6 +43,7 @@ Her brother limps along at 60 pixels a second, a little slower than the beast wa
 - **The beast** walks at half her speed, climbs what is in its way, and leaps to catch up when there is open ground ahead. It holds its claws up for a moment before it strikes. From further off, the same swipe sends a slash flying at her, which can be parried back at it, ducked or jumped. It is solid, so nobody can walk through it, unless it is running away. It goes straight through brambles. In the demo its blows don't land.
 - **Small allowances:** a jump counts up to 4 updates after leaving a ledge, or 4 before landing. The aim holds for 4 updates after the stick is let go, so letting go of the stick and fire together still shoots where she was aiming.
 - **A full charge glints,** and takes two thirds of a second. Letting go sooner still shoots, but slower and not as far. A tap is anything shorter than a sixth of a second (`TAP`).
+- **Every blow is seen and heard.** Splinters fly off the beast, a parry throws a white star, and whoever is hurt flashes. Two sounds can play at once. [How it works](../../docs/8-technical.md#sound-effects).
 - **The music follows the stage,** with one part for each third of it. In the demo it moves on by itself. [How it works](../../docs/8-technical.md#the-music-player).
 - **To change the feel,** edit the settings at the top of `src/control.h`, `src/beast.h` for the beast, or `src/rules.h` for how hard the stage is, and run `make`.
 
@@ -63,6 +64,8 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 | `src/breeze.h` | Moves the leaves and grass, and redraws brambles when they are cut |
 | `src/pips.h` | Her hearts, drawn in the earth by her own sprites |
 | `src/music.h` | Plays the music |
+| `src/voices.h` | Plays the sound effects, and mixes them into the drums |
+| `src/impact.h` | Splinters, the star of a parry, and the flash of whoever is hurt |
 | `src/load.h` | Loads and unpacks the art and music, with the [loader](../loader/README.md) |
 | `src/fast.s`, `src/support` | The same as in step 1, plus the switch to our own stack |
 | `src/boot.s`, `src/link.ld` | The boot block, and where the program goes in memory |
@@ -71,5 +74,6 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 | `tools/stage.py` | Packs the art and music |
 | `tools/flat.py`, `tools/disk.py` | Make the disk image |
 | [`music/forest`](../../music/forest/forest.py) | Writes the forest music, and turns it into data for the player |
+| [`music/effects`](../../music/effects/effects.py) | Turns the chosen recordings into sound effects. [Sources and licences](../../music/effects/CREDITS.md) |
 | [`art/heroine/heroine.py`](../../art/heroine/heroine.py) | Draws the heroine |
 | [`art/forest/forest.py`](../../art/forest/forest.py) | Draws the forest, lays out its sections and sets its colours |
