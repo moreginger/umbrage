@@ -14,7 +14,7 @@ Two versions of a performer's wraith shriek (433735), a scream that climbs into 
 
 ## Sources, fetched 2026-12-24
 - `source-elk.wav`, 1.28-3.23 s: "elk.2.wav" by lwdickens, CC0, https://freesound.org/s/263488/
-  Fetched from FSD50K, https://huggingface.co/datasets/Fhrozen/FSD50k, clips/dev/263488.wav. **Licence from FSD50K's metadata:** check it by hand on Freesound before release.
+  Fetched from FSD50K, https://huggingface.co/datasets/Fhrozen/FSD50k, clips/dev/263488.wav. The licence was checked by hand on Freesound's own page on 2026-12-24.
 - The snarl is `../roar/source-attack.wav`, "Monster snarls" by Darsycho, CC0.
 
 Remake: `python3 -I make.py`. It needs `../roar/make.py`.
