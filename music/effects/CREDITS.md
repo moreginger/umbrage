@@ -11,6 +11,7 @@ Every effect in the game is cut from the recordings below, filtered, mostly slow
 | Sound | Recordings |
 |---|---|
 | Attack roar | "Monster snarls" by Darsycho, [OpenGameArt](https://opengameart.org/content/monster-snarls) |
+| Shriek | "elk.2.wav", 263488 lwdickens, and the recording of the attack roar |
 | Pain roar | "Lion raring" by தகவலுழவன் (Info-farmer), public domain, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Lion_raring-sound1TamilNadu178.ogg), and a little of "Monster snarls" |
 | Beast's swing and throw | "Swishes Sound Pack" by artisticdude, [OpenGameArt](https://opengameart.org/content/swishes-sound-pack) |
 | Beast's jump | 422751 KieranKeegan, 386007 kessir, 353799 monte32 |

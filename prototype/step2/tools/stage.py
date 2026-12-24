@@ -24,7 +24,7 @@ def tiles(b): return b''.join(b[p*2+x::6] for p in range(3) for x in range(2))
 def differences(b): return bytes((v-w) & 255 for v, w in zip(b, b'\0'+b))     # sound packs better as the change from one sample to the next
 
 # The biggest first, so that the disk is still busy while they are rebuilt, and little is left to do when it finishes
-parts = {'samples': differences(rd('samples')+rd('effects')), 'right': heroine('hero'), 'lines': b''.join(rd('lines')[k::4] for k in range(4)), 'guards': guards(rd('guards')), 'left': heroine('hero_left'), 'tiles': tiles(rd('tiles')), 'beast': figures('beast'),
+parts = {'samples': differences(rd('samples')+rd('effects')), 'right': heroine('hero'), 'lines': b''.join(rd('lines')[k::4] for k in range(4)), 'guards': guards(rd('guards')), 'left': heroine('hero_left'), 'beast': figures('beast'), 'tiles': tiles(rd('tiles')),
          'brother': figures('brother'), 'back': picture(rd('back'), int(re.search(r'BACK_W=(\d+)', A)[1])//8, 2), 'music': rd('music'), 'map': rd('map')[0::2]+rd('map')[1::2]}
 def pack(n):
     raw, z = f'{P}/{n}.bin', f'{P}/{n}.z'
@@ -35,7 +35,7 @@ def pack(n):
 with ThreadPoolExecutor() as pool: packed = dict(zip(parts, pool.map(pack, parts)))
 blob = b''; h = '// made by tools/stage.py: where each part is in the packed file. It is loaded in two goes, and the second starts at a new sector\n'; second = 0
 for n in parts:
-    if n == 'tiles': h += f'#define PACKED_1 {len(blob)}\n'; second = len(blob)+511 & ~511; h += f'#define SECOND_SECTOR {second//512}\n'; whole = blob.ljust(second, b'\0'); blob = b''
+    if n == 'beast': h += f'#define PACKED_1 {len(blob)}\n'; second = len(blob)+511 & ~511; h += f'#define SECOND_SECTOR {second//512}\n'; whole = blob.ljust(second, b'\0'); blob = b''
     h += f'#define AT_{n.upper()} {len(blob)}\n'; blob += packed[n]+b'\0'*(len(packed[n]) & 1); print(f'{n:8} {len(parts[n]):7} {len(packed[n]):6}')
 arr = lambda n, v: f'static const UBYTE {n}[] = {{{",".join(map(str, v))}}};\n'
 hero = [f[2] for f in frames('hero')]

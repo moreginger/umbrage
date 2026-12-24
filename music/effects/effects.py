@@ -1,4 +1,4 @@
-"""The sound effects: 20 short sounds, at the rate the drums are played at. Those in CHOSEN come from recordings, and the rest are made by calculation.
+"""The sound effects: 21 short sounds, at the rate the drums are played at. Those in CHOSEN come from recordings, and the rest are made by calculation.
 Sources and licences of the recordings: research/<sound>/NOTES.md.
 
 Every one is at the drums' rate, so that any of them can be mixed into the drum channel (see tune3.KIT).
@@ -245,7 +245,7 @@ EFFECTS = [('jump', jump), ('land', land), ('draw', draw), ('loose', loose), ('a
 CHOSEN = dict(roar='c', pain='b', beast_swing='b', beast_jump='e', wards='e', stunned='c', falls='b', sickle_hit='a', brambles='b', parry='c',
               draw='g', loose='a', arrow_hit='b', arrow_wood='a', jump='a', land='a', swing='d', struck='b')
 # sounds that have only a recording: research/<sound>/, and the version
-ALSO = dict(climb=('jump', 'c'), beast_land=('land', 'c'))
+ALSO = dict(climb=('jump', 'c'), beast_land=('land', 'c'), shriek=('shriek', 'f'))
 
 
 def recorded(name, letter, folder=None):
@@ -270,7 +270,7 @@ def make(name, how):
 # at half its loudness while an effect is added: 24 + 102 is under 127, with 1 to spare for what the quick way of adding can carry over from the next byte.
 ROOM = 102
 VOLUME = dict(jump=34, land=34, climb=34, beast_land=60, draw=44, loose=52, arrow_hit=60, arrow_wood=48, swing=46, sickle_hit=60, brambles=56, parry=64, stunned=52, falls=58,
-              wards=60, struck=58, beast_swing=56, beast_jump=56, pain=62, roar=64)
+              wards=60, struck=58, beast_swing=56, beast_jump=56, pain=62, roar=64, shriek=64)
 
 
 def everything(): return {**{name: make(name, how) for name, how in EFFECTS}, **{name: recorded(name, letter, folder) for name, (folder, letter) in ALSO.items()}}

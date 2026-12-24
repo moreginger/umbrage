@@ -10,9 +10,9 @@ Where the time, memory, disk space, sprites and colours go in [prototype step 2]
 | [Time](#time), on average | 100% of an update | 57% | 12% for the beast's thinking | **31%.** Moving leaves fill about 10% of it, and give way to anything else |
 | [Time](#time), in the busiest updates | Shown on time | About 1 in 14,000 is late, at the cave or when a whirl is about | 20,000 cycles for the beast's thinking | **None** |
 | [Program](#program) | 172 KB | 137 KB | None | **35 KB** |
-| [Chip RAM](#chip-ram) | 512 KB | 462 KB | 34 KB: 9 for the beast's poses, 15 for sound, 10 for loading | **16 KB** |
+| [Chip RAM](#chip-ram) | 512 KB | 475 KB | 21 KB: 9 for the beast's poses, 2 for sound, 10 for loading | **16 KB** |
 | [Expansion](#expansion) | 512 KB | 457 KB | None | **55 KB** from the disk, but only **a few KB** [when started from VS Code](#expansion) |
-| [Disk](#disk) | 880 KB | 457 KB, with one stage | About 495 KB for three more stages, as an estimate | **None:** about 70 KB too much |
+| [Disk](#disk) | 880 KB | 470 KB, with one stage | About 495 KB for three more stages, as an estimate | **None:** about 83 KB too much |
 | [Sprites](#sprites) | 8 | 8 | None | **None** on the same lines |
 | [Front layer's colours](#colours) | 7 | 7 | 3 of them are for each stage to choose | **None** |
 
@@ -93,7 +93,7 @@ The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB fu
 | Contents | KB |
 |---|---|
 | Music samples | 86 |
-| Sound effects, 20 of them | 60 |
+| Sound effects, 21 of them. The beast's shriek is 13 | 73 |
 | Scenery tiles (653, of 682 at most) | 62 |
 | Back layer | 45 |
 | Front layer | 35 |
@@ -106,11 +106,13 @@ The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB fu
 | Colour tables, beast's and brother's sprites, start of memory | 4 |
 | The torch flame: 24 pictures, each upright and leaning both ways | 7 |
 | Her brother's colours, put together with her sprites: one for each copper list | 4 |
-| **Used** | **462** |
+| **Used** | **475** |
 | Set aside for more poses for the beast, up to 80 KB | 9 |
-| Set aside for music and sounds, up to 160 KB | 15 |
+| Set aside for music and sounds, up to 160 KB | 2 |
 | Set aside for loading, which needs 13 KB as built now | 10 |
 | **Spare** | **16** |
+
+**There is almost no room left for more sound.** A new effect or longer music has to come out of what is spare. While loading, the beast is unpacked before the scenery, as the stage no longer fitted the other way round. That leaves about 35 KB free at the tightest moment.
 
 ## Expansion
 
@@ -135,16 +137,16 @@ The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB fu
 |---|---|---|
 | Boot block and program, with room to grow by 35 KB | 176 | Shared |
 | Heroine, facing both ways | 71 | Shared |
-| Sound effects | 45 | Shared |
+| Sound effects | 58 | Shared |
 | Music samples | 65 | 65 at most, less if it shares some |
 | Scenery tiles | 30 | 30 |
 | Back layer | 9 | 9 |
 | Beast and brother | 44 | 44, as their wounds change |
 | Lines of their sprites | 12 | 12 |
 | Music score and map | 4 | 4 |
-| **Used, with one stage** | **457** | |
+| **Used, with one stage** | **470** | |
 | Set aside for three more stages like this one, about 165 each | 495 | |
-| **Spare** | **None: about 70 too much** | |
+| **Spare** | **None: about 83 too much** | |
 
 **Room can be made, but not yet enough.** The program is 35 KB shorter than the space kept for it. Moving the stage up to 12 KB behind it would free 28 KB. Storing the poses that don't change with a wound only once would free more. Neither is done.
 

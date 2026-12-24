@@ -29,7 +29,7 @@ static UWORD rules_step(void) {                                 // every update.
     rules.from = he - LEASH; rules.to = he + LEASH; if (rules.from < START * 256 - 40) rules.from = START * 256 - 40; if (rules.to > (WORD)rules.goal + 50) rules.to = rules.goal + 50;
     if (rules.fight != WON && rules.to > FIGHT_TO) rules.to = FIGHT_TO;
     if (rules.fight == FIGHTING) { rules.fought++; rules.from = FIGHT_FROM; rules.to = FIGHT_TO; if (rules.nerve <= 0) rules.fight = WON; }
-    else if (!rules.fight && rules.state == R_PLAY && he > HIDES - 8 && he < HIDES + 8 && lad.state == R_GO && she > FIGHT_FROM && ((her.h >> 4) >= 30 || she < HIDES)) { rules.fight = FIGHTING; rules.nerve = FIGHT_HITS; if (rules.most < FIGHT_LIVES) rules.most = FIGHT_LIVES; if (rules.life && rules.life < FIGHT_LIVES) rules.life = FIGHT_LIVES; if (rules.gone > 30) rules.gone = 30; mind.spring = 20; }   // he is hidden: now it is between her and the beast
+    else if (!rules.fight && rules.state == R_PLAY && he > HIDES - 8 && he < HIDES + 8 && lad.state == R_GO && she > FIGHT_FROM && ((her.h >> 4) >= 30 || she < HIDES)) { rules.fight = FIGHTING; shrieks(); rules.nerve = FIGHT_HITS; if (rules.most < FIGHT_LIVES) rules.most = FIGHT_LIVES; if (rules.life && rules.life < FIGHT_LIVES) rules.life = FIGHT_LIVES; if (rules.gone > 30) rules.gone = 30; mind.spring = 20; }   // he is hidden: now it is between her and the beast
     if (rules.state == R_PLAY) {
         rules.updates++;
         if (she >= (WORD)rules.goal - 40 && he >= (WORD)rules.goal - 30 && !her.air && her.mode <= M_CROUCH && rules.life && lad.state == R_GO) { rules.state = R_LAST; rules.time = 0; rules.step = L_CLEAR; }

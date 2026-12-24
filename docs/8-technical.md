@@ -328,7 +328,7 @@ Reorder the art so it packs well, pack it in a ZX0-style format, and rebuild it 
 
 ## Sound
 
-- **Up to two effects play at once.** The first is [added to the drums](#sound-effects). The second takes the channel of the tune's echo. The tune and the bass are never interrupted.
+- **Up to two effects play at once.** The first is [added to the drums](#sound-effects). The second takes the channel of the tune's echo. The tune is never interrupted, and the bass only by the beast's shriek.
 - **Parts are mixed into single samples beforehand,** such as chords, drums with bass, and echoes. This costs no processor time, and short loops can be cut from generated music.
 - **The fourth channel plays a quiet echo of the tune** when no effect needs it. It needs no extra samples.
 - **No echo inside the drum channel.** It was tried at several strengths, and the plain drums sounded best.
@@ -346,7 +346,9 @@ Built into prototype step 2 on 2026-12-23, in [`voices.h`](../prototype/step2/sr
 - **The sum always fits,** because of how loud things are stored. The drums peak at 48 of 127. While an effect plays they drop to half, from a copy in the expansion (21 KB), which leaves 102 for the effect. Halving or limiting while mixing cost up to twice as much.
 - **The music is at 40% of its first volume,** so that the effects stand out.
 - **The drums never change pitch,** at 8,363 Hz, so everything mixed into them plays at that speed. The same recordings at another speed always take the echo's channel: the throw, the yelp as the beast flees, and its growl before it returns.
-- **When there are too many,** the more important one wins: falls, warding off and the attack roar, then hits and parries, then weapons, then jumps. Letting an arrow go cuts off the creak of the bow.
+- **The beast shrieks when it shows itself:** as the stage starts, over the heroine when she has fallen, and as the long fight starts. Single attacks have the roar, so the shriek stays rare. It is an elk's bugle over the snarl of the attack roar, mixed beforehand into one sample. Mixing the two while playing would save no memory, as the elk lasts as long as the whole.
+- **The shriek plays on two channels:** the echo's, on the left, and the bass's, on the right. The copy on the right is 0.7% faster, so the note beats, about 11 times a second. The two also swing in loudness, one up as the other goes down, 2.5 times a second. The bass falls silent for those 1.6 seconds, then carries on from where the music has got to. The drums and the tune play on, and so can one more effect, mixed into the drums.
+- **When there are too many,** the more important one wins: falls, warding off, the shriek and the attack roar, then hits and parries, then weapons, then jumps. Letting an arrow go cuts off the creak of the bow.
 - **Checked in the emulator:** in the log of the sound chip, the mixed sound matched the sum of the two samples. No update was late in 39,270, over 8 stages played by the test player.
 - **To hear them without the game,** make a page with [`page.py`](../music/effects/page.py).
 

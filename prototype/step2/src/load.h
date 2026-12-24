@@ -38,9 +38,9 @@ static UWORD half_flip(UWORD x) { x = x >> 8 | x << 8; return (x >> 4 & 0x0f0f) 
 static void half_flip_all(UBYTE *d, ULONG bytes) { UWORD *p = (UWORD *)d; for (UWORD n = bytes >> 1; n; n--, p++) *p = half_flip(*p); }
 static void load_stage(void) {
     UBYTE *packed = (UBYTE *)0x8000, *work = packed + ((PACKED_2 + 1023) & ~511); disk_raw = (UBYTE *)0x4000;                  // chip memory that setup() will use later
-    enum { MOST = TILE_BYTES > BEAST_BYTES + 0 ? TILE_BYTES + 0 : BEAST_BYTES + 0 }; _Static_assert(BACK_H * (BACK_W / 4) <= MOST, "the tiles or the beast should be what needs the most room to unpack");
-    enum { FREE_TO = 0x80000 - SOUND_BYTES - BEAST_BYTES - TILE_BYTES - BACK_BYTES - 64 };
-    _Static_assert(0x8000 + PACKED_1 + 1024 + ALL_LINES * 4UL <= 0x80000 - SOUND_BYTES - 8 && 0x8000 + PACKED_2 + 1024 + MOST <= FREE_TO, "no room to unpack");
+    enum { FREE_TO = 0x80000 - SOUND_BYTES - BEAST_BYTES - 72, WORK = 0x8000 + PACKED_2 + 1024 };   // the beast, the tiles, her brother, then the back layer: each is unpacked below the ones that are already in place
+    _Static_assert(0x8000 + PACKED_1 + 1024 + ALL_LINES * 4UL <= 0x80000 - SOUND_BYTES - 8 && WORK + BEAST_BYTES <= FREE_TO && WORK + TILE_BYTES <= FREE_TO - TILE_BYTES, "no room to unpack");
+    _Static_assert(WORK + BROTHER_BYTES <= FREE_TO - TILE_BYTES && WORK + BACK_H * (BACK_W / 4) <= FREE_TO - TILE_BYTES - BACK_BYTES, "no room to unpack");
     clear_page(); page_at = 100; put(10, "UMBRAGE OF THE BEAST"); page_at = 116; put(15, "LOADING..."); page_at = 140; show_page();
     *(volatile APTR *)0x64 = (APTR)disk_int; *(volatile APTR *)0x6c = (APTR)blank_int; fields = 0;
     hw.intreq = 0x7fff; hw.intena = INTF_SETCLR | INTF_INTEN | INTF_VERTB | INTF_DSKBLK;
@@ -51,8 +51,8 @@ static void load_stage(void) {
     { UBYTE *after = packed + ((PACKED_1 + 1023) & ~511); unpack(packed + AT_GUARDS, after); UBYTE *d = (UBYTE *)guard_bin; for (UWORD i = 0; i < GUARD_BYTES / 4; i++) for (UWORD k = 0; k < 4; k++) *d++ = after[k * (GUARD_BYTES / 4) + i]; }
     unpack(packed + AT_LEFT, hero_left_bin);
     while (disk.busy) {} disk_start(STAGE_SECTOR + SECOND_SECTOR, PACKED_2, packed); heroine(hero_left_bin);
-    unpack(packed + AT_TILES, work); { const UBYTE *s = work; for (UWORD p = 0; p < 3; p++) for (UWORD x = 0; x < 2; x++) s = down(s, chip_tiles + p * 2 + x, 6, TILES * 16); }
     unpack(packed + AT_BEAST, work); figures(work, chip_beast, beast_size, BEAST_FRAMES); half_flip_all(chip_beast, BEAST_BYTES); half_flip_all(chip_beast + beast_frames[BF_STICK].ofs, beast_frames[BF_WHIRL + WHIRL_TURNS - 1].ofs + beast_frames[BF_WHIRL + WHIRL_TURNS - 1].words * beast_frames[BF_WHIRL + WHIRL_TURNS - 1].h * 6 - beast_frames[BF_STICK].ofs);   // but not what it throws: that is drawn as it is
+    unpack(packed + AT_TILES, work); { const UBYTE *s = work; for (UWORD p = 0; p < 3; p++) for (UWORD x = 0; x < 2; x++) s = down(s, chip_tiles + p * 2 + x, 6, TILES * 16); }
     unpack(packed + AT_BROTHER, work); figures(work, brother_mem, brother_size, BROTHER_FRAMES); half_flip_all(brother_mem, BROTHER_BYTES);
     unpack(packed + AT_BACK, work); const UBYTE *s = work; for (UWORD x = 0; x < BACK_W / 8; x++) for (UWORD p = 0; p < 2; p++, s += BACK_H) for (UWORD at = x; at < BACK_ROW; at += BACK_W / 8) down(s, chip_back + 2 + p * BACK_ROW + at, BACK_ROW * 2, BACK_H);
     unpack(packed + AT_MUSIC, music_bin);

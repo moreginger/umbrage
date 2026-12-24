@@ -40,6 +40,10 @@ static void music_tick(void) {
             mix.vol = x & 63; if (x & 128) drum_starts(&music_start[*p]);
             if (mix.state == MIXING) { if (x & 128) p++; if (x & 64) p++; continue; }
         }
+        if (bit == 4) {                                        // the bass: not heard while the shriek has its channel
+            bass_vol = x & 63; if (x & 128) bass = &music_start[*p]; if (x & 64) bass_per = music_period[p[x >> 7]];
+            if (wide) { p += (x >> 7) + (x >> 6 & 1); continue; }
+        }
         a->ac_vol = x & 63;
         if (x & 128) { const struct Start *s = &music_start[*p++]; hw.dmacon = bit; off |= bit; music_loop[a - hw.aud] = s; a->ac_ptr = (UWORD *)(music.samples + ((ULONG)s->at << 1)); a->ac_len = s->length; }
         if (x & 64) a->ac_per = music_period[*p++];

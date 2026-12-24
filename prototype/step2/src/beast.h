@@ -45,6 +45,7 @@ static void strikes(WORD x) { if (prey.him) lad_hit(x); else blow_lands(x); }
 volatile WORD wave_log[12][8]; static UWORD wave_n;                    // for each wave: when it began, where she was, how high, what she was doing and the torch. Then how it ended (1 her, 2 him), where and how high she was
 #endif
 static void go_to(UWORD state) { mind.state = state; mind.at = 0; }
+static void shrieks(void) { mind.hush = 90; cue(C_SHRIEK); }                // when it shows itself: as the stage starts, over her when she has fallen, and as the long fight starts
 static void roars(void) { if (!mind.hush) { mind.hush = 90; cue(C_ROAR); } }   // as it attacks, but not every time: 6 seconds apart at least
 #ifdef BOT
 volatile WORD leap_log[24][8]; static WORD leap_from[4];               // for each leap that hits: how far it was going, how far up, how long it had been in the air, how she was moving and what she was doing
@@ -91,7 +92,7 @@ static void beast_thinks(WORD me, UWORD hunting) {                        // eve
     switch (mind.state) {
     case B_ROAR: {                                                        // mind.edge: for how long
         if (mind.scared || prey.him || rules.nerve <= 0) { go_to(B_GO); break; }
-        if (mind.at == 2) { mind.hush = 90; cue(C_ROAR); }
+        if (mind.at == 2) shrieks();
         foe.frame = BF_ROAR + (mind.at < 2 ? 0 : mind.at < 3 ? 1 : 2 + (mind.at >> 1 & 1)); if (++mind.at > mind.edge) { go_to(B_GO); foe.frame = BF_STAND; if (waits_for_him() && !mind.guards) foe.frame = BF_LOOM; }
         break; }
     case B_GO:
