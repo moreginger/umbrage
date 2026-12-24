@@ -75,7 +75,8 @@ Generated music usually comes as a finished recording, which is far too large. I
 
 | Screen | Purpose | Leads to |
 |---|---|---|
-| Title | | |
+| Title | | Opening, or credits |
+| Credits | Opened from the title. It has to credit theuncertainman, whose war cry is the brother's yell. See [the sounds' credits](../music/effects/CREDITS.md) | Title |
 | Opening | The fire and its aftermath, told in stills without words *(proposed)* | Stage 1 |
 | Game | | |
 | Wound choice | After a win: choose the player's wound (may happen in play) | Next stage |

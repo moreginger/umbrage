@@ -127,6 +127,7 @@
 | 2026-12-23 | The bow has no click, only the creak of the draw | The creak is enough |
 | 2026-12-23 | Sound effects come from recordings, not calculation. Each was picked by ear from several versions | The calculated ones showed the intent but weren't good enough |
 | 2026-12-23 | The time set aside for the AI is halved, to 20,000 cycles | Most of the game is in now |
+| 2026-12-24 | A credits page opens from the title screen | One of the sounds has to be credited in the game |
 
 ## Open
 
