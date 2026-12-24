@@ -12,6 +12,7 @@ enum {
     ARROW = 38, ARROW_MORE = 39, ARROW_FALL = 2,                        // the arrow: its least speed, how much each update of charge adds (in sixteenths), and the pull downwards
     TAP = 5,                                                              // fire let go within this long is a tap, for the sickle. Any longer and she draws the bow
     STRIKE = 14, SWEPT = 6, REACH = 32, LUNGE = PX(3), GLIDE = 3,   // the sickle: how long a swipe takes, how much of that is the follow-through, its reach, the step into it, and how fast it slows her
+    THORN_FAST = PX(1.25),                                                // pushing through brambles
     PARRY = 9, IN_TIME = 6, TOO_SOON = 18,                                // the parry is a press of fire just before a blow lands: how long it takes, how long before the blow still counts, and how long after that a new press doesn't, so hammering the button isn't a shield
     LEANS = 28, BREATH = 9,                                               // stopped by an obstacle: the least height she can lean on, and how long each of the 4 pictures of a breath lasts
     HURT = 14, SAFE = 30, THROWN = PX(3.5), TOSSED = PX(3), STEADY = 4,               // being hit: how long she can't act, how long nothing can hit her after that, how fast she is thrown back, how fast she goes up if she was in the air, and how fast she stops on the ground
@@ -28,7 +29,7 @@ static struct {
     LONG x; WORD h, vx, vy; UWORD left, mode, air, timer, charge, hold, flick, low, let_go, aim, kept, loosed, steer; UWORD late, early, was, landed, held, beaten; UWORD step, idle, frame, whirl; LONG edge; WORD top, base; UWORD grip, safe, slashed, guard, stopped, braced;
 } her;
 static struct Shot shots[2]; static WORD shot_fx[2], shot_fy[2]; static UWORD shot_next, flash;
-static struct Other { LONG x; WORD h; UWORD left, frame, walk, hurt, here; } foe, bro;   // a moving target, and company
+static struct Other { LONG x; WORD h; UWORD left, frame, walk, hurt, here, tough; } foe, bro;   // a moving target, and company
 
 static WORD toward(WORD v, WORD goal, WORD by) { if (v < goal) { v += by; return v > goal ? goal : v; } v -= by; return v < goal ? goal : v; }
 static WORD ground_at(WORD x) {                                           // how high the ground is here. It is given at the edges of the columns, and straight in between
@@ -36,15 +37,20 @@ static WORD ground_at(WORD x) {                                           // how
 }
 static void hit(WORD from); static UWORD parries(WORD from);
 static UWORD beside(const struct Box *b, WORD at) { return at + HALF_WIDTH > b->x0 && at - HALF_WIDTH < b->x1; }
+INLINE UWORD hard(const struct Box *b) { return b->kind && b->kind != THORNS; }   // brambles only slow people down
+static const struct Box *in_thorns(WORD at, WORD h, WORD far) {              // the brambles someone is in, or that are this near
+    for (const struct Box *b = boxes; b != boxes_end; b++) if (b->kind == THORNS && at > b->x0 - far && at < b->x1 + far && h < b->top - 8) return b;
+    return 0;
+}
 static UWORD room(WORD tall) {                                            // could she be this tall here?
     WORD at = (WORD)(her.x >> 4), h = her.h >> 4;
-    for (const struct Box *b = boxes; b != boxes_end; b++) if (b->kind && beside(b, at) && h < b->top && h + tall > b->bottom) return 0;
+    for (const struct Box *b = boxes; b != boxes_end; b++) if (hard(b) && beside(b, at) && h < b->top && h + tall > b->bottom) return 0;
     return 1;
 }
-static void stopped_by(const struct Box *b, WORD v) { WORD h = her.h >> 4; if (b->kind != THORNS && b->top - h >= LEANS && b->bottom - h < LEANS) her.stopped = v < 0 ? -v : v; }   // nobody leans on brambles
+static void stopped_by(const struct Box *b, WORD v) { WORD h = her.h >> 4; if (b->top - h >= LEANS && b->bottom - h < LEANS) her.stopped = v < 0 ? -v : v; }
 static void against(WORD ahead, WORD tall) {                              // already touching something that way: she stays still, or her first step, less than a pixel, would look like a start
     WORD at = (WORD)(her.x >> 4), h = her.h >> 4;
-    for (const struct Box *b = boxes; b != boxes_end; b++) if (b->kind && !beside(b, at) && beside(b, at + ahead) && h < b->top && h + tall > b->bottom) { stopped_by(b, her.vx); her.vx = 0; return; }
+    for (const struct Box *b = boxes; b != boxes_end; b++) if (hard(b) && !beside(b, at) && beside(b, at + ahead) && h < b->top && h + tall > b->bottom) { stopped_by(b, her.vx); her.vx = 0; return; }
 }
 // The beast is solid, to her and to her brother, unless it is running away. at, h, tall: someone's place and height. v: which way they are going. Gives how far they are moved out of it
 enum { BODY = 22, BODY_TALL = 40, SHOVE = 3 };                            // how near its middle they can come, how much of its height is solid, and how fast someone already inside it is moved out: after a jump over it, for example
@@ -55,28 +61,30 @@ static WORD shoved(WORD at, WORD h, WORD tall, WORD v) {
     in = BODY - (d < 0 ? -d : d); v = (v < 0 ? -v : v) + 15 >> 4; if (v < SHOVE) v = SHOVE; shoved_all = in <= v; if (!shoved_all) in = SHOVE; return d < 0 ? -in : in;
 }
 static void move(WORD tall) {                                             // moves her, and stops her at whatever is in the way
-    WORD was = her.h >> 4; UWORD walks = !her.air && was == ground_at((WORD)(her.x >> 4)); if (rules.on && ((her.vx > 0 && (WORD)(her.x >> 4) > rules.to) || (her.vx < 0 && (WORD)(her.x >> 4) < rules.from))) her.vx = 0; her.x += her.vx;   // walks: on the ground itself, not on something. She doesn't leave her brother behind
-    { WORD out = shoved((WORD)(her.x >> 4), her.h >> 4, tall, her.vx); if (out) { if (shoved_all && (out < 0) == (her.vx > 0)) her.vx = 0; her.x += PX(1) * (LONG)out; } }
+    WORD was = her.h >> 4; UWORD walks = !her.air && was == ground_at((WORD)(her.x >> 4)); if (rules.on && ((her.vx > 0 && (WORD)(her.x >> 4) > rules.to) || (her.vx < 0 && (WORD)(her.x >> 4) < rules.from))) her.vx = 0;
+    if (in_thorns((WORD)(her.x >> 4), was, 2)) { if (her.vx > THORN_FAST) her.vx = THORN_FAST; else if (her.vx < -THORN_FAST) her.vx = -THORN_FAST; }
+    her.x += her.vx;   // walks: on the ground itself, not on something. She doesn't leave her brother behind
+    { WORD out = her.mode == M_DOWN ? 0 : shoved((WORD)(her.x >> 4), her.h >> 4, tall, her.vx); if (out) { if (shoved_all && (out < 0) == (her.vx > 0)) her.vx = 0; her.x += PX(1) * (LONG)out; } }
     if (her.x < PX(1) * (LONG)LEFT_END) { her.x = PX(1) * (LONG)LEFT_END; her.vx = 0; } if (her.x > PX(1) * (LONG)RIGHT_END) { her.x = PX(1) * (LONG)RIGHT_END; her.vx = 0; }
     WORD at = (WORD)(her.x >> 4); const struct Box *end = boxes_end;
-    for (const struct Box *b = boxes; b != end; b++) if (b->kind && beside(b, at) && was < b->top && was + tall > b->bottom) {
+    for (const struct Box *b = boxes; b != end; b++) if (hard(b) && beside(b, at) && was < b->top && was + tall > b->bottom) {
         WORD out = at < (b->x0 + b->x1) >> 1 ? b->x0 - HALF_WIDTH - at : b->x1 + HALF_WIDTH - at;
         her.x = ((her.x >> 4) + out) << 4; at += out; if ((out < 0) == (her.vx > 0)) { stopped_by(b, her.vx); her.vx = 0; }
     }
     WORD land = ground_at(at);
     if (!her.air) {                                                       // is there still something under her feet?
         if (walks || land >= was) { her.h = land << 4; return; }          // up and down the slopes
-        UWORD on = 0; for (const struct Box *b = boxes; b != end; b++) if (b->top == was && beside(b, at)) { on = 1; if (b->kind == THORNS && !her.safe) { her.air = 1; hit((b->x0 + b->x1) >> 1); return; } }
+        UWORD on = 0; for (const struct Box *b = boxes; b != end; b++) if (b->kind != THORNS && b->top == was && beside(b, at)) on = 1;
         if (!on) { her.air = 1; her.vy = 0; her.late = LATE_JUMP; }
         return;
     }
     her.h += her.vy; WORD now = her.h >> 4, stop = -1;
     if (her.vy <= 0) {
         if (now <= land) stop = land;
-        for (const struct Box *b = boxes; b != end; b++) if (was >= b->top && now <= b->top && b->top > stop && beside(b, at)) stop = b->top;
+        for (const struct Box *b = boxes; b != end; b++) if (b->kind != THORNS && was >= b->top && now <= b->top && b->top > stop && beside(b, at)) stop = b->top;
         if (stop >= 0) { her.h = stop << 4; her.air = 0; cue(C_LAND); her.landed = her.vy < -PX(5) ? 7 : 4; her.vy = 0; }
     } else if (now < land) her.h = land << 4;                             // jumping up a slope
-    else for (const struct Box *b = boxes; b != end; b++) if (b->kind && beside(b, at) && was + tall <= b->bottom && now + tall > b->bottom) { her.h = (b->bottom - tall) << 4; her.vy = 0; }
+    else for (const struct Box *b = boxes; b != end; b++) if (hard(b) && beside(b, at) && was + tall <= b->bottom && now + tall > b->bottom) { her.h = (b->bottom - tall) << 4; her.vy = 0; }
 }
 
 static void catch_ledge(WORD ahead) {                                     // in the air and pushing towards an edge that her hands can reach, she catches it
@@ -86,7 +94,7 @@ static void catch_ledge(WORD ahead) {                                     // in 
         WORD corner = ahead > 0 ? b->x0 : b->x1 - 1, off = ahead > 0 ? corner - at : at - corner; if (off < 0 || off > CATCH || h >= b->top || h < b->top - ARMS) continue;
         if (her.vy > PX(1) && (h > b->top - 32 || her.h + (LONG)her.vy * (her.vy - RISE) / (2 * RISE) >= PX(b->top))) continue;   // on the way up, only if this jump won't clear it
         LONG x = her.x; WORD y = her.h, clear; her.edge = (her.x >> 4) + corner - at; her.x = (her.edge + ahead * hero_path[HAULS][0]) << 4; her.h = b->top << 4; clear = room(TALL); her.x = x; her.h = y; if (!clear) continue;
-        WORD by = (WORD)her.edge + ahead * hero_path[0][0], base = ground_at(by); for (const struct Box *q = boxes; q != boxes_end; q++) if (q->top <= h && q->top > base && beside(q, by)) base = q->top;   // what is under her, as there may be no room to hang at full length
+        WORD by = (WORD)her.edge + ahead * hero_path[0][0], base = ground_at(by); for (const struct Box *q = boxes; q != boxes_end; q++) if (q->kind != THORNS && q->top <= h && q->top > base && beside(q, by)) base = q->top;   // what is under her, as there may be no room to hang at full length
         UWORD n = 0; while (n < HAULS - 1 && (hero_path[n][1] < h - b->top || b->top + hero_path[n][1] < base)) n++;   // the higher she is, the less there is to climb
         her.timer = n < 2 && b->top + hero_path[0][1] >= base ? 0 : n * HAUL_HOLD; her.top = b->top; her.base = base; her.grip = her.vx = her.vy = her.early = her.late = her.hold = her.whirl = her.landed = 0; her.left = ahead < 0; her.mode = M_LEDGE; return;
     }
@@ -109,7 +117,11 @@ static void shoot(void) {
     s->x = (her.x >> 4) + (her.left ? -x : x); s->y = (her.h >> 4) - hero_point[f][1]; shot_fx[i] = shot_fy[i] = 0;
     s->vx = (WORD)(way[her.aim][0] * speed) >> 4; if (her.left) s->vx = -s->vx; s->vy = (WORD)(way[her.aim][1] * speed) >> 4; s->life = 150; s->bend = BEND; s->stuck = 0; s->power = her.charge >= FULL ? FULL_ARROW : ANY_ARROW;
 }
-static void strike_beast(UWORD power) { foe.hurt = 1; foe_flash = FIGURE_FLASH; rules.nerve -= power; rules.hits++; }
+static void strike_beast(UWORD power) { foe.hurt = 1; foe_flash = FIGURE_FLASH; foe_warns = 0; if (rules.fight == FIGHTING) rules.stung++, power = 1; rules.nerve -= power; rules.hits++; }
+static void blow_hits(UWORD power, UWORD sound, UWORD kind, WORD x, WORD h) {   // one of hers. Once a blow has hurt it, others glance off until it has answered
+    if (rules.on && foe.tough) { cue(C_ARROW_WOOD); bursts(SPARKS, x, h); return; }
+    cue(sound); bursts(kind, x, h); strike_beast(power);
+}
 static void fly(UWORD stick) {                                            // the arrows, and the bend the stick gives them just after the shot
     for (UWORD i = 0; i < 2; i++) {
         struct Shot *s = &shots[i]; if (!s->life) continue; s->life--; if (s->stuck) continue;
@@ -120,7 +132,7 @@ static void fly(UWORD stick) {                                            // the
         s->vy -= ARROW_FALL; WORD fx = shot_fx[i] + s->vx, fy = shot_fy[i] + s->vy; s->x += fx >> 4; s->y += fy >> 4; shot_fx[i] = fx & 15; shot_fy[i] = fy & 15;
         WORD far = s->x - (WORD)(her.x >> 4); if (far > 260 || far < -260 || s->y > 260) { s->life = 0; continue; }
         if (s->y <= HIGHEST) { WORD g = ground_at(s->x); if (s->y <= g) { s->y = g; s->stuck = 1; cue(C_ARROW_WOOD); s->life = 24; continue; } }
-        if (foe.here) { WORD d = s->x - (WORD)(foe.x >> 4); if (d > -30 && d < 30 && s->y < foe.h + 56 && s->y >= foe.h - 4) { s->life = 0; cue(C_ARROW_HIT); bursts(s->vx < 0 ? BITS_RIGHT : BITS_LEFT, s->x, s->y + 6); strike_beast(s->power); continue; } }
+        if (foe.here) { WORD d = s->x - (WORD)(foe.x >> 4); if (d > -30 && d < 30 && s->y < foe.h + 56 && s->y >= foe.h - 4) { s->life = 0; blow_hits(s->power, C_ARROW_HIT, s->vx < 0 ? BITS_RIGHT : BITS_LEFT, s->x, s->y + 6); continue; } }
         WORD at = s->x; for (const struct Box *b = boxes; b != boxes_end; b++) if (b->kind && at > b->x0 && at < b->x1 && s->y < b->top && s->y > b->bottom) { cue(C_ARROW_WOOD); s->stuck = 1; s->life = 24; break; }
     }
 }
@@ -129,20 +141,35 @@ static UWORD shot_angle(const struct Shot *s) {                           // 0 t
     if (s->vx < 0) a = 8 - a; return s->vy < 0 ? (16 - a) & 15 : a;
 }
 
-// ---- the slash: a swipe of the beast's that flies on by itself. It only hurts her. A parry sends it back, and then it hurts the beast
-enum { SLASH_FAST = 6, SLASH_HIGH = 36, SLASH_LIFE = 44, SLASH_NEAR = 12 };   // in pixels: its speed, how high it aims above her feet, so ducking or a slide goes under it. How long it lasts, and how near it hits
-static struct { WORD x, y, vx, vy, fy; UWORD life, back; } slash;
+// ---- the slash: a swipe of the beast's that flies on by itself. It only hurts her, and she can't parry it: she ducks, slides or jumps
+enum { SLASH_FAST = 4, SLASH_HIGH = 41, SLASH_LIFE = 66, SLASH_NEAR = 12 };   // in pixels: its speed, how high it aims above her feet, so ducking or a slide goes under it. How long it lasts, and how near it hits
+static struct { WORD x, y, vx, vy, fy; UWORD life, low; } slash;                // low: the wave, which runs along the ground, taller than she can jump, and can't be parried. Her brother's torch puts it out
+#ifdef BOT
+static void wave_note(UWORD how);
+#define WAVE_NOTE(how) wave_note(how)
+#else
+#define WAVE_NOTE(how)
+#endif
+enum { WAVE_FAST = 5, WAVE_HIGH = 48, WAVE_LIFE = 84, WAVE_NEAR = 16 };
+static UWORD lad_meets(WORD from);
+static void wave_starts(WORD x) { slash.x = x; slash.y = ground_at(x); slash.vx = WAVE_FAST; slash.life = WAVE_LIFE; slash.low = 1; rules.waves++; }
 static void slash_starts(WORD x, WORD h, UWORD left) {
     WORD d = (WORD)(her.x >> 4) - x, up = (her.h >> 4) + SLASH_HIGH - h; if (d < 0) d = -d;
-    slash.x = x; slash.y = h; slash.vx = left ? -SLASH_FAST : SLASH_FAST; slash.vy = d > 16 ? (WORD)mulsw(up, SLASH_FAST * 16) / d : 0; slash.fy = 0; slash.life = SLASH_LIFE; slash.back = 0; rules.slashes++;
+    slash.x = x; slash.y = h; slash.vx = left ? -SLASH_FAST : SLASH_FAST; slash.vy = d > 16 ? (WORD)mulsw(up, SLASH_FAST * 16) / d : 0; slash.fy = 0; slash.life = SLASH_LIFE; slash.low = 0; rules.slashes++;
 }
 static void slash_flies(void) {
-    if (!slash.life) return; slash.life--; slash.x += slash.vx; { WORD y = slash.fy + slash.vy; slash.y += y >> 4; slash.fy = y & 15; }
+    if (!slash.life) return; slash.life--; slash.x += slash.vx;
+    if (slash.low) {
+        slash.y = ground_at(slash.x); WORD d = slash.x - (WORD)(her.x >> 4); if (d < WAVE_NEAR && d > -WAVE_NEAR && (her.h >> 4) < slash.y + WAVE_HIGH - 4 && her.mode != M_DOWN && !her.safe) { slash.life = 0; WAVE_NOTE(1); rules.drenched++; hit(slash.x - slash.vx * 4); return; }
+        if (lad_meets(slash.x)) { slash.life = 0; WAVE_NOTE(2); return; }
+        for (const struct Box *q = boxes; q != boxes_end; q++) if (q->kind == SOLID && slash.x > q->x0 + 10 && slash.x < q->x1 && q->top > slash.y + 8) { slash.life = 0; return; }
+        return;
+    }
+    { WORD y = slash.fy + slash.vy; slash.y += y >> 4; slash.fy = y & 15; }
     if (slash.y <= ground_at(slash.x) + 4) { slash.life = 0; return; }
     for (const struct Box *b = boxes; b != boxes_end; b++) if (b->kind == SOLID && slash.x > b->x0 && slash.x < b->x1 && slash.y < b->top && slash.y > b->bottom) { slash.life = 0; return; }
-    if (slash.back) { WORD d = slash.x - (WORD)(foe.x >> 4); if (foe.here && d > -26 && d < 26 && slash.y < foe.h + 56 && slash.y > foe.h - 4) { slash.life = 0; cue(C_SICKLE_HIT); bursts(slash.vx < 0 ? BITS_RIGHT : BITS_LEFT, slash.x, slash.y); strike_beast(PARRIED); } return; }
     WORD d = slash.x - (WORD)(her.x >> 4), h = her.h >> 4, tall = her.mode == M_SLIDE ? FLAT : her.mode == M_CROUCH ? LOW : TALL; if (d >= SLASH_NEAR || d <= -SLASH_NEAR || slash.y < h || slash.y > h + tall || her.mode == M_DOWN || her.safe) return;
-    WORD from = slash.x - slash.vx * 4; if (parries(from)) { slash.vx = -slash.vx; slash.vy = 0; slash.back = 1; slash.life = SLASH_LIFE; rules.returned++; } else { slash.life = 0; hit(from); }
+    slash.life = 0; hit(slash.x - slash.vx * 4);
 }
 
 static void hit(WORD from) {                                              // from: where the blow comes from. She turns to face it and is thrown back, and loses her shot, her swing or her grip
@@ -158,10 +185,11 @@ static UWORD parries(WORD from) {                                         // if 
     if (!(her.guard > TOO_SOON && !her.air && !her.safe && her.mode != M_SLIDE && her.mode != M_LEDGE && room(TALL))) return 0;
     her.guard = her.hold = her.early = her.whirl = her.vx = 0; her.left = from < (WORD)(her.x >> 4); her.mode = M_PARRY; cue(C_PARRY); her.timer = PARRY + 1; flash = 3; { WORD x = (WORD)(her.x >> 4) + (her.left ? -20 : 20), h = (her.h >> 4) + 32; star_at(x, h); bursts(SPARKS, x, h); } return 1;
 }
-static void blow_lands(WORD from) { if (parries(from)) { if (foe.here) strike_beast(PARRIED); } else hit(from); }   // a blow from the beast
+static void blow_lands(WORD from) { if (parries(from)) { if (foe.here) foe.hurt = 2; } else hit(from); }   // a blow from the beast. A parry does it no harm, but throws it off balance: see PARRY_REST
 INLINE UWORD unseen(void) { return her.safe == SAFE - 1; }                 // a single flicker as she recovers, to hint that nothing can hit her for now
 static void control(UWORD stick) {
     if (her.safe) her.safe--; if (her.guard) her.guard--; her.stopped = 0;
+    if (her.mode == M_DOWN && her.timer < 12 && (waits_for_him() || rules.state == R_LOST)) her.timer = 44;   // she can't get up yet
     if (rules.on && !rules.life && her.mode != M_DOWN) { stick = 0; if (!her.air && her.mode <= M_CROUCH) { cue(C_FALLS); her.mode = M_DOWN; her.timer = DOWN_FOR; her.hold = her.early = her.landed = her.whirl = 0; rules.falls++; rules.most = UP_WITH; } }   // no hearts left: she falls
     if (stick & ~her.was & STICK_FIRE && !her.guard) her.guard = TOO_SOON + IN_TIME;
     if (stick & STICK_HIT) { blow_lands(foe.here ? foe.x >> 4 : (her.x >> 4) + (her.left ? -40 : 40)); stick &= ~STICK_HIT; }
@@ -200,9 +228,9 @@ static void control(UWORD stick) {
         if (her.let_go && her.charge >= DRAWN && ++her.kept > KEEP) { shoot(); her.mode = M_SHOT; her.timer = RECOVER; }   // the arrow stays a moment, so the stick has time to move from the aim to the aftertouch
     } else if (her.mode >= M_SHOT && !--her.timer) { if (her.mode == M_DOWN) { rules.life = UP_WITH; her.safe = SAFE; } her.mode = room(TALL) ? M_MOVE : M_CROUCH; busy = 0; }
     if (her.mode == M_STRIKE && her.timer > SWEPT && her.timer < STRIKE - 2 && !her.beaten && foe.here) {
-        WORD d = (WORD)(foe.x >> 4) - (WORD)(her.x >> 4); if (her.left) d = -d; if (d > -16 && d < REACH + 30 && her.h < PX(foe.h + 70) && her.h > PX(foe.h - 40)) { her.beaten = 1; cue(C_SICKLE_HIT); bursts(her.left ? BITS_RIGHT : BITS_LEFT, (WORD)(foe.x >> 4) + (her.left ? 8 : -8), foe.h + 46); strike_beast(SWIPE); }
+        WORD d = (WORD)(foe.x >> 4) - (WORD)(her.x >> 4); if (her.left) d = -d; if (d > -16 && d < REACH + 30 && her.h < PX(foe.h + 70) && her.h > PX(foe.h - 40)) { her.beaten = 1; blow_hits(SWIPE, C_SICKLE_HIT, her.left ? BITS_RIGHT : BITS_LEFT, (WORD)(foe.x >> 4) + (her.left ? 8 : -8), foe.h + 46); }
     }
-    if (her.mode == M_STRIKE && her.timer > SWEPT && her.timer < STRIKE - 2 && !her.slashed) for (const struct Box *b = boxes; b != boxes_end; b++) if (b->kind == THORNS) {   // brambles: one blow from each swipe, and two clear the way
+    if (her.mode == M_STRIKE && her.timer > SWEPT && her.timer < STRIKE - 2 && !her.slashed) for (const struct Box *b = boxes; b != boxes_end; b++) if (b->kind == THORNS) {   // brambles: one swipe clears them
         WORD at = (WORD)(her.x >> 4), h = her.h >> 4, d = her.left ? at - b->x1 : b->x0 - at; if (d > -40 && d < REACH && h < b->top + 16 && h + TALL > b->bottom) { her.slashed = 1; cue(C_BRAMBLES); cut_bramble(b); break; }
     }
 
@@ -282,7 +310,7 @@ static const UBYTE demo[][2] = {
     { 30, 0 }, { 14, L }, { 12, R }, { 20, 0 }, { 48, R }, { 14, 0 }, { 13, L }, { 4, R }, { 24, 0 }, { 3, U }, { 24, 0 }, { 14, U }, { 20, 0 }, { 8, R | U }, { 18, R },
     // on top of it, back to the edge to pull her brother up: down, and the rest goes by itself
     { 7, 0 }, { 9, L }, { 22, 0 }, { 10, D }, { 47, 0 }, { 7, R }, { 12, 0 }, { 8, R }, { 14, R | U }, { 16, R },
-    // brambles: they stop her until she has cut them twice
+    // brambles: they slow her down until she has cut them
     { 14, D }, { 24, R }, { 14, 0 }, { 3, B | R }, { 24, 0 }, { 3, B | R }, { 24, 0 },
     // up a slope, for the bow: all round, the arrow bent in flight, a shot from a jump
     { 60, R }, { 20, 0 }, { 22, B }, { 18, 0 }, { 2, B }, { 20, B | R | U }, { 18, 0 }, { 2, B }, { 20, B | U }, { 18, 0 }, { 22, B | L }, { 18, 0 }, { 22, B | R }, { 18, U }, { 20, 0 },
@@ -294,7 +322,9 @@ static const UBYTE demo[][2] = {
     { 3, B }, { 26, 0 }, { 3, B | R }, { 26, 0 }, { 3, B }, { 1, 0 }, { 1, H }, { 18, 0 }, { 3, B }, { 1, 0 }, { 1, H }, { 18, 0 },
     { 1, H }, { 40, 0 }, { 8, L | U }, { 1, H }, { 40, 0 },
     // and on at a run, over everything, to where the demo starts again
-    { 42, R }, { 14, R | U }, { 69, R }, { 14, R | U }, { 47, R }, { 14, R | U }, { 12, R }, { 14, R | U }, { 63, R }, { 14, R | U }, { 27, R }, { 14, R | U }, { 28, R }, { 3, B | R }, { 22, 0 }, { 3, B | R }, { 22, 0 }, { 14, R | U }, { 22, R }, { 14, R | U }, { 39, R }, { 14, R | U }, { 20, R }, { 14, R | U }, { 26, R }, { 31, 0 },
+    { 42, R }, { 14, R | U }, { 69, R }, { 14, R | U }, { 47, R }, { 14, R | U }, { 12, R }, { 14, R | U },
+    // brambles again: she waits in them for the others, then cuts them
+    { 24, R }, { 100, 0 }, { 3, B | R }, { 22, 0 }, { 63, R }, { 14, R | U }, { 27, R }, { 14, R | U }, { 28, R }, { 14, R | U }, { 22, R }, { 14, R | U }, { 39, R }, { 6, 0 },
 };
 #undef R
 #undef L

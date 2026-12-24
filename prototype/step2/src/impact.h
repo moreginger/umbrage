@@ -5,6 +5,7 @@ enum { BITS_RIGHT, BITS_LEFT, SPARKS, BURSTS };                            // sp
 enum { BURST_FRAMES = 5, BURST_FOR = 12, BIT_COUNT = 6, SHARDS = 9, BURST_BYTES = 32 * 4 * 3, STAR_HIGH = 31, STARRY = 3, STAR_BYTES = 2 * (STAR_HIGH * 4 + 8), HURT_FLASH = 3, FIGURE_FLASH = 2 };
 static struct { WORD x, h, along, up; UWORD kind, left; } burst;                      // where it is, and for how many more updates
 static struct { WORD x, h; UWORD left; } star;
+static UWORD foe_warns;                                                    // it is about to leap: its flash is orange
 static UWORD her_flash, foe_flash, lad_flash;                              // for how many more updates each of them flashes
 static struct Pose burst_pose[BURSTS * BURST_FRAMES]; static UBYTE *star_chip; static UWORD *flat_chip;
 
@@ -15,11 +16,19 @@ static __attribute__((noinline, optimize("Os"))) void burst_dot(UWORD *p, WORD x
     if (x < 0 || x > 31 || y < 0 || y > 31) return; UWORD bit = 0x8000 >> (x & 15), *q = p + y * 6 + (x >> 4), *m = q + BURST_BYTES / 2;
     for (UWORD i = 0; i < 3; i++, q += 2, m += 2) { *m |= bit; if (colour >> i & 1) *q |= bit; else *q &= ~bit; }
 }
+static struct Pose wave_pose[2];
+static __attribute__((noinline, optimize("Os"))) void wave_setup(void) {   // the two pictures of the wave, each with its mask after it
+    for (UWORD k = 0; k < 2; k++) {
+        UBYTE *p = chip(WAVE_BYTES * 2), *m = p + WAVE_BYTES; copy(p, wave_bin + k * WAVE_BYTES, WAVE_BYTES); wave_pose[k] = (struct Pose){ p, 0, -16, 1 - WAVE_ROWS, 2, WAVE_ROWS, 0, m };
+        for (UWORD y = 0; y < WAVE_ROWS; y++, p += 12, m += 12) for (UWORD x = 0; x < 4; x++) m[x] = m[x + 4] = m[x + 8] = p[x] | p[x + 4] | p[x + 8];
+    }
+}
 static WORD part(WORD a) { static const BYTE up[9] = { 0, 3, 6, 9, 11, 13, 15, 16, 16 }; a &= 31; WORD v = a & 15; v = up[v > 8 ? 16 - v : v]; return a > 15 ? -v : v; }   // sine, in 16ths. 32 to a turn
 static __attribute__((optimize("Os"))) void impact_setup(void) {
     static const BYTE shard[SHARDS][5] = {                                 // the way it points and flies (0 along, 8 up), speed, length, thickness in quarters of a pixel, and how it tumbles
         { 1, 17, 12, 11, 0 }, { 6, 20, 10, 10, -1 }, { 28, 18, 9, 9, -1 }, { 11, 19, 9, 9, 1 }, { 3, 25, 6, 5, -2 }, { 16, 16, 7, 7, -1 }, { 8, 26, 5, 4, 2 }, { 22, 15, 6, 5, 1 }, { 31, 28, 3, 4, 2 } };
     static const BYTE way[BIT_COUNT][2] = { { 28, 9 }, { -28, 11 }, { 18, 24 }, { -17, 26 }, { 24, -10 }, { -25, -8 } };   // how each spark sets off, in eighths of a pixel: along, and up
+    wave_setup();
     struct Pose *q = burst_pose; burst.left = star.left = her_flash = foe_flash = lad_flash = 0;
     for (UWORD k = 0; k < BURSTS; k++) for (UWORD f = 0; f < BURST_FRAMES; f++, q++) {
         UWORD *p = chip(BURST_BYTES * 2); memset(p, 0, BURST_BYTES * 2); WORD t = f + 1;
@@ -51,13 +60,13 @@ static __attribute__((optimize("Os"))) void impact_setup(void) {
         UWORD c = v > size[f] + 4 ? 13 : v > size[f] ? 14 : 15, *q = (UWORD *)(star_chip + f * STAR_BYTES + 4) + y * 2, *r = q + STAR_BYTES / 4, bit = 0x8000 >> x;
         if (c & 1) q[0] |= bit; if (c & 2) q[1] |= bit; r[0] |= bit; r[1] |= bit;
     }
-    flat_chip = chip(48); for (UWORD i = 0; i < 24; i++) flat_chip[i] = i < 16 ? 0xffff : 0;   // three rows, one for each plane: tan
+    flat_chip = chip(96); for (UWORD i = 0; i < 48; i++) flat_chip[i] = i < 16 || i >> 3 == 4 ? 0xffff : 0;   // three rows, one for each plane: tan. Then the same for orange
 }
 static const struct Pose *burst_now(void) { UWORD age = BURST_FOR - burst.left; return burst_pose + burst.kind * BURST_FRAMES + (age < 2 ? age : age < 4 ? 2 : age < 7 ? 3 : 4); }
 static void impact_step(void) { if (burst.left) { burst.left--; burst.x += burst.along; burst.h += burst.up; if (burst.kind != SPARKS) burst.up--; }   // the whole burst flies too, so it covers more ground than its picture
-    if (foe_flash) foe_flash--; if (lad_flash) lad_flash--; }   // after a picture has been worked out
+    if (foe_flash && !--foe_flash) foe_warns = 0; if (lad_flash) lad_flash--; }   // after a picture has been worked out
 // Draws a figure as a plain shape: the blits that were just listed for it take their picture from three plain rows, again and again.
-static void flat_figure(struct Op *o) { for (; o != op_end; o++) if (o->planes == 3) { UWORD two = (o->size & 63) * 2; o->b = (UBYTE *)flat_chip; o->mods_cb = (o->mods_cb & 0xffff0000) | (UWORD)-two; o->bstep = 16; } }
+static void flat_figure(struct Op *o, UWORD warns) { for (; o != op_end; o++) if (o->planes == 3) { UWORD two = (o->size & 63) * 2; o->b = (UBYTE *)(flat_chip + (warns ? 24 : 0)); o->mods_cb = (o->mods_cb & 0xffff0000) | (UWORD)-two; o->bstep = 16; } }
 // With her, late in the update: the star, and her own flash, white and then red.
 static void impact_hero(struct CopList *l, const struct View *v) {
     static UWORD shown[2]; UWORD how = her_flash == HURT_FLASH ? 1 : her_flash ? 2 : 0, *p = shown + (l != list);

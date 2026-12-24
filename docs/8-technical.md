@@ -118,7 +118,7 @@ The machine has no hardware flip, so facing the other way costs either memory or
 | Tower climb | Up and down | 32 pixels sideways |
 | Tower roof | Not at all | |
 
-- **Front layer:** sections are maps of 16×16 tiles, 256 pixels wide, that can follow each other in any order. Only the strip about to appear is drawn, and the picture wraps around in memory, so a stage can be any length. The forest has 12 sections, made from 646 tiles, and 24 more for the leaves and the candle that move. **682 is the most a stage can have,** because the map stores where each one starts in 16 bits, and a tile is 96 bytes. Storing tile numbers instead would lift that, for a little more work on each tile drawn.
+- **Front layer:** sections are maps of 16×16 tiles, 256 pixels wide, that can follow each other in any order. Only the strip about to appear is drawn, and the picture wraps around in memory, so a stage can be any length. The forest has 12 sections, made from 651 tiles, and 24 more for the leaves and the candle that move. **682 is the most a stage can have,** because the map stores where each one starts in 16 bits, and a tile is 96 bytes. Storing tile numbers instead would lift that, for a little more work on each tile drawn.
 - **Which section comes next** is picked as it's needed, from the ones for the part of the music being played. The same one never comes twice in a row.
 - **Back layer:** a repeating picture that scrolls more slowly and needs almost no drawing. In the forest it is 384 pixels wide, so its trees are slow to repeat, and it scrolls at a quarter of the ground's speed. The colour behind it is the sky's. *(Proposed)* It can change between the opening, middle and closing sections, to bring the destination into view.
 - **The sky stays fixed to the screen.**
@@ -146,7 +146,7 @@ Every line waits for the right edge of the picture, then changes one back colour
 - **It is drawn whenever its column is:** as the scenery scrolls in, behind the figures, and when something small is erased. That is one more masked blit for each column.
 - **There are 21 pieces,** each 16 pixels wide in up to four poses. They take 10.2 KB in the program and 20 KB of chip RAM. Four are for slopes, and three make a bramble.
 - **It has two colours,** the leaf green and near-black. Brambles can use all seven.
-- **A bramble is grass that blocks her.** It has three pictures: whole, cut once, and stubble. The new one is drawn once everything else in the update is done, a column at a time.
+- **A bramble is grass that slows people down.** It has two pictures: whole and stubble. The new one is drawn once everything else in the update is done, a column at a time.
 
 Now and then a gust stirs the low leaves and the grass, and grass leans away from the heroine's feet. For leaves, the tile is swapped for another in the map, then drawn again on the screen. Grass is drawn again in another pose. [`breeze.h`](../prototype/step2/src/breeze.h) does it.
 
@@ -528,16 +528,17 @@ Attacks, hits, real AI, linked sections, disk loading, music and final art.
 
 The heroine's movement and weapons, on step 1's single screen: [program and instructions](../prototype/step2/README.md). The settings that decide the feel are together at the top of [`control.h`](../prototype/step2/src/control.h).
 
-**The whole first stage, played by a scripted test player in the emulator on 2026-12-23,** 24 games at each skill. 2 of 363,161 updates were late.
+**The whole first stage, played by a scripted test player in the emulator on 2026-12-24,** 24 games at each skill. The fight at the cave takes 14 blows, a parry does no damage, and she stays down once the torch is out. None of 205,795 updates was late.
 
-| Test player | Stages won | The same, before the beast was made harder |
-|---|---|---|
-| Good: parries most blows, stands between them | 17 | 21 |
-| Average: misses about half its parries | 12 | 15 |
-| Weak: hardly fights | 2 | 5 |
+| Test player | Stages won | Won the fight at the cave, of those who reached it | Stages won with 20 blows, when a parry still did damage |
+|---|---|---|---|
+| Good: parries most blows, dodges most leaps, ducks the slash, climbs away from the wave | 5 | 7 of 23 | 1 |
+| Average: misses about half its parries | 0 | 0 of 5 | 0 |
 
-- **What made it harder:** she gets up with one heart, the beast is solid, and it can strike from a distance. It does that about every 20 seconds.
-- **She fell at least once in every stage that was won,** so her brother always took the wound. Before, she took it in 21 of 41. A person may do better, but the rule for who is wounded may need to be kinder.
+- **The fight takes** 46 seconds, in the middle case.
+- **The torch decides it.** Nearly every lost stage ended with her fourth fall, or her third if the beast had got to him as well.
+- **Her falls were tested in 10 places** in and around the cave, on each branch, on the roof and on the ground, with the torch out, low and full. With it out, the stage was lost within 9 seconds. Otherwise he got her up within 6.
+- **Someone who only swings** loses 1 to 3 hearts on the beast's first visit, and has used up the torch by the third or fourth.
 - **It shows that the stage can be won, not that it is fun.** The test player reacts faster than a person, but handles jumps and rocks badly.
 
 **The forest redrawn, measured in the emulator on 2026-12-22,** with music, in runs of 1,697 updates:

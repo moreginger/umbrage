@@ -15,13 +15,36 @@ Items marked *(Proposed)* are suggestions, not yet agreed.
 | Who | What they have | When it runs out |
 |---|---|---|
 | Brother | A torch that drives the beast off 3 times. It burns lower each time. He takes a fresh one in each stage | The next attack that reaches him loses the stage |
-| Heroine | 4 hearts | She falls for about 4 seconds, and her brother comes back for her. He steps in between her and the beast and drives it off with the torch, which uses up one of its 3 times. He stays until she is up. If the torch is out, or he can't get to her, the beast goes for him instead. She gets up with 1 heart, and the other 3 stay broken |
-| Beast | Its nerve: 4 to 6 points, more in each third of the stage. A swipe or a quick arrow takes 1, a parry or a full arrow 2 | It runs away for 8 to 11 seconds, less in each third |
+| Heroine | 4 hearts | She falls for about 4 seconds, and her brother comes back for her. He steps in between her and the beast and drives it off with the torch, which uses up one of its 3 times. She can't get up until the beast has been driven off, and he stays until she is up. If the torch is out, she doesn't get up: he comes to her all the same, and the beast takes him. She gets up with 1 heart, and the other 3 stay broken |
+| Beast | Its nerve: 4 points at every visit. A swipe or a quick arrow takes 1, a full arrow 2. A parry takes nothing | It runs away for 8 to 11 seconds, less in each third |
 
 The beast goes for whichever of the two is nearer. If she stands out of its reach, it goes for him.
 
 - **The beast is solid.** Neither of them can walk through it, and it can't walk through them: it strikes at whoever is in its way. A well-timed jump from higher up gets over it. It only runs through them when it is driven off.
-- **It also strikes from a distance.** From 70 to 240 pixels away, a swipe sends a slash of its claws flying at her. She can parry it, which sends it back at the beast, or duck, slide or jump out of its way. It is only for her: it passes her brother by, and the beast doesn't use it when he is in between. *(It has the picture of the ordinary swipe, for now.)*
+- **It also strikes from a distance.** From 70 to 240 pixels away, a swipe sends an orange slash of its claws flying at her. The beast flashes orange first. She can't parry it, so she has to duck, slide or jump out of its way. It is only for her: it passes her brother by, and the beast doesn't use it when he is in between.
+- **Orange means it can't be parried.** That goes for the slash, the leap and the wave at the cave. Only its close swipes, in green, can be parried.
+
+- **It always answers a blow.** A blow makes it reel, and then nothing else hurts it until it has swiped back. That swipe can't be interrupted, and it steps in as it swings. She has to parry it, duck it or get away. Blows that land too soon glance off with sparks.
+- **A parry does no harm, but buys time.** It throws the beast off balance: it doesn't attack again for 2 seconds, and she can land one blow in that time without an answer.
+- **Its claws pass over her if she ducks or slides.** The second time in a row that she ducks them, it springs away and leaps, so staying down isn't safe.
+- **Its leap can't be parried.** It crouches for about two thirds of a second first, and flashes orange twice. It comes down where she was as it took off, so moving is enough to get clear. It jumps long and low, to keep its skull and horns in the picture. Then it needs about half a second to recover, which is the time to strike.
+
+### The long fight at the cave
+
+**About 60% of the way through, always in the same place, the chase stops for a longer fight.** Her brother crawls into a cave and stays there, and she can't go on without him. The beast is too big for the cave, so nothing can hurt him in it.
+
+- **She gets her breath back first,** so she starts it with at least 3 hearts.
+- **She can't get away just by running.** The arena is about a screen and a quarter wide. The view scrolls back to the left with her, but only as far as keeps her brother in the picture.
+- **It takes 14 blows to drive the beast off.** Each counts as one, whichever weapon it is.
+- **It never stands still for long.** After two blows it springs away, over her if there is no room behind it. Nothing hurts it until it lands. Then it throws a slash, sends a wave along the ground, or leaps at her, in turn.
+- **The wave drives her up into the trees.** The beast goes to the left edge, holds its claws up, and flashes orange twice. Then three tall orange claws, with ragged streaks behind them, run along the ground as far as the cave.
+    - It can't be parried, and it is taller than she can jump. She has to be up on a branch or the roof of the cave.
+    - A blow while the beast is winding up stops it.
+    - Her brother puts the wave out with his torch, which costs nothing. If the torch is out, the wave breaks on the rocks. It only gets him if he has left the cave to help her.
+- **There is plenty to jump across:** four branches at two heights, the roof of the cave, and the ground below. It can leap up to any of them.
+- **The torch still saves her** if she falls. He comes out of the cave to her, or stands below the branch she is on. It only drives the beast off for a few seconds. The blows she has landed still count.
+- **No branch is safe to stand still on.** The beast can't reach her deep inside the cave, but she can't hurt it from there either.
+- Afterwards the beast stays away for 11 seconds, the longest rest in the stage.
 
 ### Who is wounded
 
@@ -175,7 +198,7 @@ Charging on the ground is a commitment: she stops because there is an opening, o
 
 ### Stopped by an obstacle
 
-When something she can't pass stops her, she leans on it as if tired or sheltering, breathing hard and looking back, for as long as the stick is held. She never pushes it. She doesn't touch brambles, and only stands in front of them.
+When something she can't pass stops her, she leans on it as if tired or sheltering, breathing hard and looking back, for as long as the stick is held. She never pushes it. Brambles don't stop her, so she never leans on them.
 
 ### Being hit
 
@@ -224,6 +247,7 @@ The details below are a working draft, to be tested in the prototype.
 
 - Sections come in three groups: opening, middle and closing. How far along they are decides which group is used, and which part of the music.
 - The shrine is always in the last section.
+- The cave is always the 8th of the 12, with a section of trees before it and one after it, so that there are branches on both sides.
 
 ### Rules for sections
 
@@ -234,7 +258,7 @@ The details below are a working draft, to be tested in the prototype.
 - Each one offers something to fight with: a ledge, a gap, a low branch to slide under.
 - *(Proposed)* The ground shows what blocks her. Grass grows over the foot of what she can walk past, and what stops her stands on bare earth.
 - **Obstacles are natural shapes:** rocks, tree stumps, fallen and hollow logs, field walls and rock tunnels. The ground itself only rises and falls gently, and everyone can walk over it.
-- **Brambles hold her up** until she cuts them away. *(Proposed: two swipes. They hurt if she lands on them, and the beast and her brother walk straight through.)*
+- **Brambles slow her down,** to under a third of her running speed, and her brother to half of his. One swipe of the sickle clears them. The beast swipes them out of its way, which holds it up for a moment. They don't hurt.
 - Low passages make her crawl or slide. Her brother crouches through them.
 - **Her brother needs her help to climb.** He waits at the foot of a rock or log until she kneels at the edge and pulls him up: hold down to start. Moving away from him, or fire, lets go. He limps, no faster than the beast walks, and is slow to get up after a fall.
 

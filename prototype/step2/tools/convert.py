@@ -124,21 +124,37 @@ for k in range(16):
     for t in np.arange(-7, 7.1, .5): a[at(t)] = light
     for u in (-1, 1): a[at(5, u)] = light; a[at(-6, u)] = light2; a[at(-5, u)] = light2
     recs.append((len(arrows), 1, 16, -8, -8)); arrows += planes(a, 3)
-def slash(k, left):
-    """What the beast's swipe sends flying: three blades, one behind the other, in the green of its claws and in tan, with a dark edge so they show against the fog. k: 0 or 1, two pictures that alternate."""
-    a = np.zeros((16, 16), int); green, tan = code[I['leaf1']], code[I['hide2']]
-    for y in range(16):
-        v = (y-7.5)/7.5
-        for n, (tall, col) in enumerate(((1.0, green), (.85, tan), (.6, green))):
-            if abs(v) > tall: continue
-            x = round(14-n*4.4-5*v*v); thick = 1+(abs(v) < tall*.75)+(abs(v) < tall*.4 and n == 0)
-            for i in range(x-thick, x+1):
-                if i >= 0: a[y, i] = dark if i == x-thick and (n < 2 or (y+k) & 1) else col
-        if k and abs(v) > .7: a[y] = np.where((np.arange(16)+y) & 1, a[y], 0)      # the tips shimmer
+def slash(left):
+    """What the beast's swipe sends flying: three blades, one behind the other. Orange, as she can't parry it, then tan, brown and near-black towards the back."""
+    a = np.zeros((16, 16), int)
+    for n in (2, 1, 0):
+        for y in range(16):
+            v = (y-7.5)/(8, 6.8, 5)[n]
+            if abs(v) > 1: continue
+            f = round(15-n*5-5.5*v*v); w = max(1, 3.9*(1-v*v)**.7)
+            for i in range(round(w)):
+                u = (i+.5)/w
+                if f >= i: a[y, f-i] = 2 if u < .42 or not i else 3 if u < .68 else 6 if u < .9 else 1
     return a[:, ::-1] if left else a
-for left in (0, 1):
-    for k in (0, 1): arrows += planes(slash(k, left), 3)
-write('arrows', arrows); hdr.append(f'enum {{ ARROW_BYTES={len(arrows)}, SMALLS={len(arrows)//96}, SLASH=16 }};   // 16 angles of the arrow, then the slash: two pictures to the right, and two to the left')
+for left in (0, 1): arrows += planes(slash(left), 3)
+write('arrows', arrows); hdr.append(f'enum {{ ARROW_BYTES={len(arrows)}, SMALLS={len(arrows)//96}, SLASH=16 }};   // 16 angles of the arrow, then the slash: to the right, and to the left')
+def wave(k):
+    """The wave at the cave: three tall claws, one behind the other, with ragged streaks torn off behind them. It only goes to the right. k: 0 or 1, two pictures that alternate, so the streaks flicker."""
+    N = np.random.RandomState(4).rand(4, 64, 64); a = np.zeros((48, 32), int)
+    for n in (2, 1, 0):
+        y0 = (0, 8, 17)[n]+(k and n != 1); back = (17, 14, 11)[n]; r = (5, 4.6, 4)[n]
+        for y in range(y0, 48):
+            t = (y-y0)/(47-y0); f = round(31-n*9.5-(back*((.62-t)/.62)**2 if t < .62 else 5*((t-.62)/.38)**2))      # furthest forward a bit above the ground
+            w = .9+r*(math.sin(math.pi/2*t/.55) if t < .55 else math.cos(math.pi/2*(t-.55)/.45*.8))**1.1
+            far = w+(7*N[k, (y+k*2+n)//2 & 63, n+30]**1.6+2*((y+k) & 1))*min(1, w/3)
+            for i in range(round(far)):
+                x = f-i
+                if not 0 <= x < 32: continue
+                if i <= w: a[y, x] = 2 if i/w < .55+.15*((x+y) & 1) else 3
+                elif a[y, x] not in (2, 3): a[y, x] = 3 if i < w+2 and (x+y) & 1 else 6 if i < far-1.5 else 5      # never over the claw behind
+            if 0 <= f < 32: a[y, f] = 2
+    return a
+write('wave', b''.join(planes(wave(k), 3) for k in (0, 1))); hdr.append('enum { WAVE_ROWS=48, WAVE_BYTES=576 };')
 
 # ---- forest: 16x16 tiles, and sections of 16 columns by 16 rows that can follow each other in any order --------------
 secs = W.sections(); uniq = {}; m = []; boxes = []; first = []
@@ -198,6 +214,6 @@ font = ImageFont.load_default_imagefont(); blob = b''
 for c in range(32, 128):
     im = Image.new('1', (8, 8)); ImageDraw.Draw(im).text((1, -2), chr(c), fill=1, font=font); blob += np.packbits(np.asarray(im).astype(np.uint8), axis=1).tobytes()
 write('font', blob)
-for nm in ('arrows', 'font', 'grass'):                                # the rest is loaded from the disk: see stage.py
+for nm in ('arrows', 'wave', 'font', 'grass'):                                # the rest is loaded from the disk: see stage.py
     hdr.append(f'EMBED {nm}_bin[] = {{\n#embed "{os.path.abspath(OUT)}/{nm}.bin"\n}};')
 open(os.path.join(OUT, 'assets.h'), 'w').write('\n'.join(hdr)+'\n')

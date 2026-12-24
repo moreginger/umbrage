@@ -1,6 +1,6 @@
 # The boot block. Kickstart loads it and calls it with a1 = a disk request, a6 = exec. It loads the program into chip memory
 # with the system's own disk routines, takes over the machine and moves the program into the expansion. SIZE comes from the Makefile.
-LOAD = 0x58000
+LOAD = 0x54000
     .ascii  "DOS\0"
     .long   0, 880
     move.w  #2,28(%a1)              | read

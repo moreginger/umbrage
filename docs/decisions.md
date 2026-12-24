@@ -117,7 +117,7 @@
 | 2026-12-23 | The beast is solid, to her and her brother | |
 | 2026-12-23 | When she falls, her brother steps in between her and the beast. He holds out his arm when he needs a lift | |
 | 2026-12-23 | The last attack comes from behind, on the left. Replaces the one from ahead | |
-| 2026-12-23 | The beast has an attack from a distance, which can be parried. It has the picture of the ordinary swipe, for now | |
+| 2026-12-23 | The beast has an attack from a distance. It could be parried at first | |
 | 2026-12-23 | The page before the game only says "RUN!" | The player will work out the controls |
 | 2026-12-23 | The view frames her and the beast, and moves the way she aims | Leaves room to use the bow at an angle |
 | 2026-12-23 | Hits get splinters, a parry gets a white star, and a wound gets a flash | Fighting needed clearer feedback |
@@ -127,7 +127,26 @@
 | 2026-12-23 | The bow has no click, only the creak of the draw | The creak is enough |
 | 2026-12-23 | Sound effects come from recordings, not calculation. Each was picked by ear from several versions | The calculated ones showed the intent but weren't good enough |
 | 2026-12-23 | The time set aside for the AI is halved, to 20,000 cycles | Most of the game is in now |
+| 2026-12-23 | He is wounded if she fell even once. Agreed, no longer a trial | |
+| 2026-12-23 | A longer fight at a cave, about 60% of the way through. Her brother hides in it until she has landed 20 blows (first 12) | A pause in the chase, where she can use all her moves |
+| 2026-12-23 | To try: she starts the fight at the cave with at least 3 hearts | Most players reach it with one, and then nearly always lost |
+| 2026-12-23 | After a blow, nothing hurts the beast until it has answered with a swipe that has to be parried or ducked | Striking over and over held it in place, and drove it off without a scratch |
+| 2026-12-23 | The beast's leap can't be parried. It crouches and flashes orange first | Makes her move, not only parry |
+| 2026-12-23 | At the cave the beast also sends a wave along the ground, which can't be parried or jumped. The torch puts it out, but not once it has burned out | Nothing made her use the trees |
+| 2026-12-23 | The fight at the cave takes place on one screen, which she can't leave | She could get away just by running |
+| 2026-12-23 | The beast has 4 points of nerve at every visit in the chase. It was 4, 5 and 6 | |
+| 2026-12-23 | The slash the beast throws can't be parried either, and is orange like the leap's warning and the wave. Replaces the one she could send back | One rule: orange can't be parried |
+| 2026-12-23 | The wave has torn, ragged claws, and the slash smooth, shaded ones, in the front layer's own colours | Picked from three drawings |
+| 2026-12-23 | No wall before the shrine | Climbing it made the last attack look odd |
 | 2026-12-24 | A credits page opens from the title screen | One of the sounds has to be credited in the game |
+| 2026-12-24 | The beast can't reach her brother in the cave, with a blow or the wave, even when his torch is out. Replaces the wave catching him there | It is too big to get in |
+| 2026-12-24 | When she falls and the torch is out, she stays down. He comes to her, and the beast kills him | She got up by herself, so the stage could hardly be lost |
+| 2026-12-24 | The view at the cave scrolls back to the left, as far as keeps her brother in the picture. Replaces the single still screen | The flat ground was too small to fight on |
+| 2026-12-24 | The beast's long leaps are lower, and take as long as before | Its skull and horns are a sprite, which can't be shown near the top of the screen |
+| 2026-12-24 | The fight at the cave takes 14 blows. Replaces 20 | 20 was too hard |
+| 2026-12-24 | A parry does no damage, but the beast can't attack again straight away | Parrying is for staying alive, not for winning |
+| 2026-12-24 | The slash and the wave are slower | More time to dodge |
+| 2026-12-24 | Brambles slow the heroine and her brother down, and one swipe clears them. The beast swipes them away. Replaces blocking the way | They were already drawn as cut down after one swipe, but still blocked the way |
 
 ## Open
 

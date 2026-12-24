@@ -129,3 +129,21 @@ An arm looks glued on when it has a dark line all round it, one even tone, and a
 3. [Pixel art tutorial](https://www.androidarts.com/pixtut/pixelart.htm), Android Arts
 4. [Sprinting animation](https://pixeljoint.com/forum/forum_posts.asp?TID=25257), advice from artists on the Pixel Joint forum
 5. [Using a 3D pipeline for 2D animation in Dead Cells](https://www.gamedeveloper.com/production/art-design-deep-dive-using-a-3d-pipeline-for-2d-animation-in-i-dead-cells-i-), Thomas Vasseur. Their characters are 3D models drawn at about 50 pixels tall
+
+## Poses to draw: the beast's two lunges
+
+**Notes for later. Nothing here is drawn or in the game yet.** The beast now has one leap, with one crouch before it. It comes down wherever she was, so it is hard to tell whether to back away, duck or climb. The idea is to split it into two lunges, each with its own warning and its own answer:
+
+| | High lunge | Low lunge |
+|---|---|---|
+| She has to | Duck or slide under it | Back away, or get up on something |
+| Warning, 2 poses | It rears up to its full height: arms spread high, skull and horns thrown back, one foot off the ground | It drops onto its hands: skull almost on the ground, back end high, claws dug into the earth |
+| Lunge, 2 poses | Stretched out flat at her head height, arms reaching forward and legs trailing. There has to be a clear gap under it, of at least 30 pixels, which is her height when she crouches | Skidding along the ground, one arm sweeping ahead, no higher than her waist |
+| Landing | The crouch it has now | 1 pose: slides to a stop with its claws in the ground |
+
+- **The outline has to tell them apart,** one tall and one flat, as both flash orange. They need to be clear while she is running.
+- **The warning poses matter most.** The rest could start out as the leap's poses.
+- **Hold the last warning pose still** for at least a quarter of a second, so there is something to read.
+- **The leap stays** for reaching her on a branch or the roof of the cave, with the crouch it has now.
+- **It would cost** about 10 KB of chip RAM for 9 poses, from the 23 KB set aside for the beast, and about 5 KB of program for its sprite. That is an estimate, from what the poses take now.
+- **Other poses that would help:** pulling an arm back and low before it throws the slash, so that it doesn't look like the close swipe, which can be parried. Losing its balance after a parry, instead of the pose for being hurt.

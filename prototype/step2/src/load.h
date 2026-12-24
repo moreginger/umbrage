@@ -1,6 +1,6 @@
 // Loads the stage's art and music from the disk, once, before the first run. The loader is ../../loader/src/disk.h.
 // What the display, blitter and sound need goes to the top of chip memory and stays there. The rest goes in the expansion.
-enum { MAP_WORDS = SECTIONS * SECTION_COLS * MAP_ROWS, STAGE_SECTOR = 30 * 11, TILE_BYTES = TILES * 96, BACK_ROW = 92, BACK_BYTES = BACK_H * BACK_ROW * 2 };   // the back layer is widened to 92 bytes a row, so it can wrap
+enum { MAP_WORDS = SECTIONS * SECTION_COLS * MAP_ROWS, STAGE_SECTOR = 32 * 11, TILE_BYTES = TILES * 96, BACK_ROW = 92, BACK_BYTES = BACK_H * BACK_ROW * 2 };   // the back layer is widened to 92 bytes a row, so it can wrap
 #define EVEN __attribute__((aligned(4)))
 enum { SOUND_BYTES = SAMPLE_BYTES + EFFECT_BYTES };                // the music, then the effects
 static UBYTE hero_bin[HERO_BYTES] EVEN, hero_left_bin[HERO_BYTES] EVEN, brother_mem[BROTHER_BYTES] EVEN, music_bin[MUSIC_BYTES] EVEN; static UWORD map_bin[MAP_WORDS];

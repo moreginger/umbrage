@@ -9,14 +9,14 @@ Where the time, memory, disk space, sprites and colours go in [prototype step 2]
 |---|---|---|---|---|
 | [Time](#time), on average | 100% of an update | 57% | 12% for the beast's thinking | **31%.** Moving leaves fill about 10% of it, and give way to anything else |
 | [Time](#time), in the busiest updates | Shown on time | | 20,000 cycles for the beast's thinking | **About 10,000 cycles,** or 4% of an update |
-| [Program](#program) | 156 KB | 154 KB | None | **2 KB,** the tightest of all. 8 KB more is [held back](#held-back) |
-| [Chip RAM](#chip-ram) | 512 KB | 417 KB | 48 KB: 23 for the beast's poses, 15 for sound, 10 for loading | **47 KB** |
-| [Expansion](#expansion) | 512 KB | 420 KB | None | **92 KB** |
-| [Disk](#disk) | 880 KB | 415 KB, with one stage | About 408 KB for three more stages, as an estimate | **About 55 KB,** for a title, credits and endings |
+| [Program](#program) | 172 KB | 161 KB | None | **11 KB** |
+| [Chip RAM](#chip-ram) | 512 KB | 420 KB | 48 KB: 23 for the beast's poses, 15 for sound, 10 for loading | **44 KB** |
+| [Expansion](#expansion) | 512 KB | 427 KB | None | **85 KB** |
+| [Disk](#disk) | 880 KB | 426 KB, with one stage | About 408 KB for three more stages, as an estimate | **About 45 KB,** for a title, credits and endings |
 | [Sprites](#sprites) | 8 | 8 | None | **None** on the same lines |
 | [Front layer's colours](#colours) | 7 | 7 | 3 of them are for each stage to choose | **None** |
 
-**In short: memory has room, and the program and the busiest updates don't.** Any new code beyond 2 KB needs the program loaded lower first, and anything that runs in every update has to fit in about 10,000 cycles.
+**In short: memory has room, and the busiest updates don't.** Anything that runs in every update has to fit in about 10,000 cycles. The program has 11 KB left.
 
 ## Held back
 
@@ -24,44 +24,40 @@ Savings that could be made if something runs out. None is in the game yet.
 
 | Saving | Gives | Cost |
 |---|---|---|
-| Load the program 16 KB lower in memory | 8 KB more program | Two small changes. It has started in the emulator |
 | A picture 304 pixels wide | About 2% of an update, as an estimate | A narrower picture. Not tried |
 | No moving leaves | About 10% on average, but nothing in the busiest updates, where they already stop | Stiller trees |
 
 ## Time
 
-One update is 1/30 of a second, or about 239,000 cycles. The demo, once through (1,897 updates, none late). In 8 games played by the test player, the average was 76 to 79%, the worst 100 to 112%, and none of 39,270 updates was late:
+One update is 1/30 of a second, or about 239,000 cycles. The demo, once through (1,889 updates, none late). In 48 games played by the test player, with the long fight at the cave, the worst update took 121%, and none of 205,795 was late:
 
 | Job | Average | Worst |
 |---|---|---|
-| **Set aside:** the AI stand-in, a guess at what the beast's thinking will need. Halved on 2026-12-23, to 20,000 cycles | 11.7% | 17.7% |
-| Copper list: scrolling, colours, sky, hearts, and the sprites of the beast and brother | 8.6% | 22.6% |
-| Erasing the beast, brother and small things | 11.4% | 20.9% |
-| Heroine: reading the stick, moving her, copying her pose and placing her | 10.3% | 20.7% |
-| New scenery, about 5%, and moving leaves in the time left | 16.0% | 35.0% |
-| Drawing the beast, brother and small things | 6.2% | 18.4% |
-| Beast's pose | 5.7% | 11.6% |
-| Brother's pose | 4.2% | 7.2% |
-| Logic and controls, with what the beast and her brother do | 5.3% | 12.3% |
-| **Total** | **79.5%** | **106.2%** |
+| **Set aside:** the AI stand-in, a guess at what the beast's thinking will need. Halved on 2026-12-23, to 20,000 cycles | 11.7% | 16.9% |
+| Copper list: scrolling, colours, sky, hearts, and the sprites of the beast and brother | 8.0% | 22.6% |
+| Erasing the beast, brother and small things | 11.0% | 23.2% |
+| Heroine: reading the stick, moving her, copying her pose and placing her | 10.5% | 19.7% |
+| New scenery, about 5%, and moving leaves in the time left | 15.9% | 35.6% |
+| Drawing the beast, brother and small things | 5.9% | 19.4% |
+| Beast's pose | 5.8% | 11.6% |
+| Brother's pose | 4.3% | 8.6% |
+| Logic and controls, with what the beast and her brother do | 5.7% | 13.3% |
+| **Total** | **78.8%** | **103.5%** |
 
 Music and sound interrupt all of these, so their time is spread over them. **Adding a sound effect to the drums takes 2.6% of an update** while it plays.
 
 The worst of each job comes in different updates, so they don't add up to the total. An update can take more than 100% and still be shown on time, because some of the drawing goes on after its picture starts to show, just ahead of the beam.
 
-**How much more would fit?** The same runs, with the AI stand-in made smaller and bigger:
+**How much more would fit?** Earlier the same day, before the last changes to the fight and the brambles, with the AI stand-in made bigger:
 
-| Cycles for the beast's thinking | Demo, average | Late, of 1,897 | Two whole games, late of 8,685 |
+| Cycles for the beast's thinking | Demo, average | Late, of 1,889 | Three whole games, late of 22,766 |
 |---|---|---|---|
-| 0 | 70.0% | 0 | 0 |
-| **20,000, as set aside** | **79.5%** | **0** | **0** |
-| 30,000 | 83.2% | 0 | 0 |
-| 35,000 | 84.9% | 0 | Not run |
-| 40,000 | 86.5% | 0 | 3 |
-| 50,000 | 89.7% | 7 | 18 |
-| 60,000 | 93.1% | 32 | Not run |
+| **20,000, as set aside** | **79.9%** | **0** | **0** |
+| 30,000 | 83.5% | 0 | 0 |
+| 35,000 | 85.2% | 0 | Not run |
+| 40,000 | 86.8% | 1 | 10 |
 
-So about 10,000 cycles can be added to every update before any is late. A late one shows the picture before it for 1/30 of a second longer.
+So about 10,000 cycles can be added to every update before any more are late. Before the fight at the cave, 50,000 made 7 late in the demo, and 60,000 made 32. A late one shows the picture before it for 1/30 of a second longer.
 
 The beast stays away from the start of the demo, while she pulls her brother up, which makes the average look about 2% better than before.
 
@@ -79,9 +75,9 @@ What switching one thing off saves, measured before her brother was redrawn:
 
 ## Program
 
-**157,932 bytes, of 159,744 at most.** The boot block loads it in one piece, below its own stack, so this is the tightest limit on new code. Its tables count too: the beast's sprite takes 22 KB, and her brother's 11.
+**164,688 bytes, of 176,128 at most.** The boot block loads it in one piece at `0x54000`, below its own stack, so this is the limit on new code. Its tables count too: the beast's sprite takes 22 KB, and her brother's 11. It has only been tried in the emulator, with one Kickstart.
 
-Loading it 16 KB lower, at `0x54000`, raises the limit to 167,936 bytes, where the stage begins on the disk. That would leave 10 KB. It needs one number changed in [`boot.s`](../prototype/step2/src/boot.s) and one in `tools/disk.py`.
+The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB further along the disk too, to make room (`STAGE_SECTOR` in `load.h`, and `tools/disk.py`).
 
 ## Chip RAM
 
@@ -98,31 +94,32 @@ Loading it 16 KB lower, at `0x54000`, raises the limit to 167,936 bytes, where t
 | Beast, 37 pictures | 42 |
 | Arrow, the beast's slash, and the scenery behind small things | 7 |
 | Splinters, sparks and the star of a parry | 12 |
+| The wave at the cave: two pictures of 32 by 48 with masks, and more room to save what is behind small things | 3 |
 | Colour tables, beast's and brother's sprites, start of memory | 4 |
-| **Used** | **417** |
+| **Used** | **420** |
 | Set aside for more poses for the beast, up to 65 KB | 23 |
 | Set aside for music and sounds, up to 160 KB | 15 |
 | Set aside for loading, which needs 13 KB as built now | 10 |
-| **Spare** | **47** |
+| **Spare** | **44** |
 
 ## Expansion
 
 | Contents | KB |
 |---|---|
 | Heroine, facing both ways. Most of her 125 frames are stored 32 pixels wide, the rest 48 | 186 |
-| Program, with its tables. The beast's sprite takes 22, her brother's 11 | 154 |
+| Program, with its tables. The beast's sprite takes 22, her brother's 11 | 161 |
 | Working data | 17 |
 | Brother, 31 pictures for each way he faces, as the sun is always on the right | 30 |
 | Music score and map | 12 |
 | The drums at half loudness, to mix with | 21 |
-| **Used** | **420** |
-| **Spare** | **92** |
+| **Used** | **427** |
+| **Spare** | **85** |
 
 ## Disk
 
 | Contents | KB packed | Another stage |
 |---|---|---|
-| Boot block and program, with room to grow by 10 KB | 165 | Shared |
+| Boot block and program, with room to grow by 12 KB | 176 | Shared |
 | Heroine, facing both ways | 68 | Shared |
 | Sound effects | 45 | Shared |
 | Music samples | 65 | 65 at most, less if it shares some |
@@ -130,9 +127,9 @@ Loading it 16 KB lower, at `0x54000`, raises the limit to 167,936 bytes, where t
 | Back layer | 9 | 9 |
 | Beast and brother | 28 | 28, as their wounds change |
 | Music score and map | 4 | 4 |
-| **Used, with one stage** | **415** | |
+| **Used, with one stage** | **426** | |
 | Set aside for three more stages like this one, about 136 each | 408 | |
-| **Spare** | **About 55** | |
+| **Spare** | **About 45** | |
 
 **The three more stages are an estimate.** It counts on the shared parts being stored only once, so the effects would have to be packed apart from the forest's music. They are packed together now.
 

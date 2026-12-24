@@ -620,7 +620,11 @@ static void camera(struct View *v) {
         want = d >> 1; if (want > most) want = most; else if (want < -most) want = -most;
     }
     if (her.mode != M_STRIKE && her.mode != M_HIT) look = toward(look, want, speed);
-    v->x = view_x = (WORD)(her.x >> 4) + look - 160; WORD h = ((her.h >> 4) - ground_at((WORD)(her.x >> 4))) >> 2; v->y = h > 8 ? 8 : 16 - h;   // never so low that the hearts go off the bottom
+    if (rules.fight == FIGHTING) {
+        WORD me = her.x >> 4, to = foe.here ? me + (d >> 1) - 160 : me - 160; if (to > me - 40) to = me - 40; if (to < me - 280) to = me - 280; if (to > FIGHT_VIEW) to = FIGHT_VIEW; if (to < FIGHT_BACK) to = FIGHT_BACK;
+        view_x = toward(view_x, to, 4); look = view_x + 160 - me;
+    } else view_x = (WORD)(her.x >> 4) + look - 160;   // the view stays near the cave in the long fight, and moves on from there afterwards
+    v->x = view_x; WORD h = ((her.h >> 4) - ground_at((WORD)(her.x >> 4))) >> 2; v->y = h > 8 ? 8 : 16 - h;   // never so low that the hearts go off the bottom
     v->back_x = (v->x >> 2) % BACK_W; v->back_y = v->y >> 1;
 }
 
@@ -675,7 +679,7 @@ static SMALL void setup(void) {
         brother.buf[i] = (UBYTE *)chip(rb * 2 + 256) + 16; beast.mask[i] = chip(bb / 3); brother.mask[i] = chip(rb / 3); hero_buf[i] = (UBYTE *)chip(SPR_BYTES + 8) + 8;
     }
     { patch_setup(&behind[0], BEAST_MAXW + 2, ((BEAST_MAXH + 30) & ~15) + PATCH_MORE); patch_setup(&behind[1], BROTHER_MAXW + 2, ((BROTHER_MAXH + 30) & ~15) + PATCH_MORE); }
-    for (UWORD i = 0; i < 4; i++) small_save[i] = chip(600);
+    for (UWORD i = 0; i < 4; i++) small_save[i] = chip(900);
     UBYTE *ar = chip(ARROW_BYTES), *am = chip(SMALLS * 32); copy(ar, arrows_bin, ARROW_BYTES);
     for (UWORD i = 0; i < SMALLS; i++, ar += 96, am += 32) { make_mask(am, ar, 1, 16); arrow[i] = (struct Pose){ ar, am, -8, -8, 1, 16 }; }
     for (UWORD i = 0; i < SMALLS; i++) {         // masks with all three planes in them, so small things take one blit
@@ -699,7 +703,8 @@ static SMALL void setup(void) {
     memset(&her, 0, sizeof her); memset(shots, 0, sizeof shots); slash.life = 0; memset(&foe, 0, sizeof foe); memset(&bro, 0, sizeof bro); flash = 0; look = AHEAD;
     rules_start(); her.x = PX(1) * (START * 256L + 80);
 #ifdef BOT
-    if (cfg.bot & 8) her.x += PX(1) * (LENGTH - 2) * 256L;       // near the end, to look at it
+    if (cfg.bot & 8) { her.x += PX(1) * (LENGTH - 2) * 256L; rules.fight = WON; }      // near the end, to look at it
+    if (cfg.bot & 256) her.x += PX(1) * (CAVE - START - 1) * 256L;   // near the cave
     if (cfg.bot & 16) rules.falls = 1;                           // as if she had fallen
     if (cfg.bot & 128) rules.life = 1;                           // nearly down
     if (cfg.bot & 32) rules.torch = 0;                           // as if his torch were out
@@ -796,7 +801,7 @@ static UWORD run(void) {                                       // returns 1 to s
             job(J_ERASE); op_end = op_next = ops; gate_passed = -999; play_from = last_flip; if (t == t0) old_y = v.y;
             static struct Big small[4]; UWORD n = 3; static struct Rect was[8]; UWORD olds = 0;
             for (UWORD i = 0; i < 2; i++) { const struct Shot *q = &shots[i]; small[i].p = &arrow[shot_angle(q)]; small[i].y = GROUND + 1 - q->y; small[i].x = q->life && small[i].y - 16 >= v.y ? q->x : -2000; }   // the top 8 lines are for scenery only, and the beam is back there too soon
-            small[2].p = &arrow[SLASH + (t >> 1 & 1) + (slash.vx < 0 ? 2 : 0)]; small[2].y = GROUND + 1 - slash.y; small[2].x = slash.life && small[2].y - 16 >= v.y ? slash.x : -2000;
+            small[2].p = &arrow[SLASH + (slash.vx < 0)]; small[2].y = GROUND + 1 - slash.y; small[2].x = slash.life && small[2].y - 16 >= v.y ? slash.x : -2000; if (slash.low) small[2].p = &wave_pose[t >> 1 & 1];
             if (burst.left) { small[3].p = burst_now(); small[3].y = GROUND + 1 - burst.h; small[3].x = small[3].y - 24 >= v.y ? burst.x : -2000; n = 4; }
             for (UWORD i = 1; i < n; i++) for (UWORD j = i; j && small[j].y < small[j - 1].y; j--) { struct Big q = small[j]; small[j] = small[j - 1]; small[j - 1] = q; }   // highest first: the beam comes back to it soonest
             find_layer(s); later_erase_small(s, old_y, still); back_n = 0;
@@ -834,7 +839,7 @@ static UWORD run(void) {                                       // returns 1 to s
                     UWORD k = was[m].who - 1; gate(was[m].y + was[m].h, 0, old_y); struct Op *o = fast_old(op_end, &in_patch[k], &zone[first_old + m], big_over && k ? 0 : now[k], gate_now);
                     if (o != op_end && big[k].now.h) op_end = o; else later_erase_big(s, &was[m], 1, old_y);
                 } else later_erase_big(s, was, olds, old_y);
-                { UWORD k = pass ^ first, on = big_over && pass; struct Op *o = op_end; later_figure(s, &big[k], on ? 0 : &behind[k], on ? &in_layer : &in_patch[k], v.y); if (k ? lad_flash : foe_flash) flat_figure(o); }
+                { UWORD k = pass ^ first, on = big_over && pass; struct Op *o = op_end; later_figure(s, &big[k], on ? 0 : &behind[k], on ? &in_layer : &in_patch[k], v.y); if (k ? lad_flash : foe_flash) flat_figure(o, !k && foe_warns); }
                 todo = things.hits; if (pass || !todo) continue;
                 if (big_over) { todo = 0; continue; }
                 const struct Rect *q = &big[first ^ 1].now; const struct Big *b = small;

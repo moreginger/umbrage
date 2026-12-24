@@ -847,7 +847,7 @@ class Section:
         for c, g in enumerate(s.lawn):
             if g: up, art = grass(g[0], how[c] if how else 0); y = g[1]-up; q = a[y:y+art.shape[0], c*16:c*16+16]; q[art > 0] = art[art > 0]
         return a
-OPENING, MIDDLE, CLOSING = 0, 1, 2
+OPENING, MIDDLE, CLOSING, CAVE = 0, 1, 2, 3                                    # the third of the stage they can turn up in. The cave has a place of its own
 def sections():
     out = []
     def new(*a): out.append(Section(*a)); return out[-1]
@@ -858,12 +858,12 @@ def sections():
     s = new(OPENING, 'a hollow log', (0, 3)); s.tufts = [(0, LONG), (64, REEDS), (224, LONG)]; s.tree(0); s.tree(1); s.hollow(80, 192)
     s = new(MIDDLE, 'steps of rock', (2, 3)); s.tufts = [(0, LONG), (192, REEDS), (224, FERN)]; s.tree(2); s.rock(32, 48, 32, 41); s.rock(144, 48, 32, 41); s.rock(77, 70, 64, 43)
     s = new(MIDDLE, 'boulders', (0, 1)); s.tufts = [(0, FERN), (224, LONG)]; s.tree(1, (204, 80, 1, 1, 40)); s.rock(32, 64, 48, 43); s.rock(112, 48, 32, 41)
-    s = new(MIDDLE, 'a tunnel through the rocks', (0, 3)); s.tufts = [(64, LONG), (224, FERN)]; s.tree(0, (60, 96, 1, 1, 40)); s.tunnel(96, 224, 56)
+    s = new(CAVE, 'a cave under two trees', (0, 3)); s.tufts = [(224, FERN)]; s.tree(0, (60, 96, 1, 1, 40)); s.tree(1, (180, 96, -1, 0), (204, 80, 1, 1, 40)); s.tunnel(96, 224, 56)   # where the long fight is, always between 'up in the branches' and 'the last big tree'
     s = new(MIDDLE, 'up in the branches', (2, 1)); s.tufts = [(64, LONG), (224, REEDS)]; s.tree(0, (60, 64, 1, 1)); s.tree(1, (180, 96, -1, 0), (204, 80, 1, 1, 40)); s.bramble(96)
     s = new(CLOSING, 'a felled tree', (0, 1)); s.tufts = [(0, LONG), (96, REEDS), (224, FERN)]; s.tree(2); s.tall_stump(32); s.log(128, 208)
     s = new(CLOSING, 'a wall and a fence', (2, 3)); s.tufts = [(16, REEDS), (224, LONG)]; fence(s.pic, 16, 80); s.tree(2); s.wall(80, 176, 32); s.bramble(192)
     s = new(CLOSING, 'the last big tree', (0, 1), (7, 2, 5, 2, 16)); s.tufts = [(0, LONG), (64, FERN)]; s.tree(0, (112, 64, 1, 1), (92, 80, -1, 0), dx=48); s.tall_stump(160)
-    s = new(CLOSING, 'a wayside shrine', (2, 3), (9, 2, 2, 2, 16)); s.tufts = [(0, LONG), (224, REEDS)]; shrine(s.pic, 112); s.wall(32, 96, 32); s.stump(176)
+    s = new(CLOSING, 'a wayside shrine', (2, 3), (9, 2, 2, 2, 16)); s.tufts = [(0, LONG), (224, REEDS)]; shrine(s.pic, 112); s.stump(176)
     return [s.done(i) for i, s in enumerate(out)]
 # ---- fog inside the earth, below the grass: wisps drawn by the heroine's six sprites, which are free down there ----
 FOG_TOP, FOG_LINES, FOG_FRAMES, FOG_COLOURS = 234, 22, 4, ('a89', '867', '534')                   # below the lowest that her feet reach
@@ -918,5 +918,5 @@ if __name__ == '__main__':
     print(len(seen), 'tiles in all'); _, col = front_lines(); rows = []
     b = np.array([SKY, BACK_A, BACK_B, BACK_C])*17; q = np.clip(np.arange(HGT)-8, 0, BACK_H-1); far = b[back()[q][:, 60:60+SEC], q[:, None]]
     for g in range(3):
-        img = np.concatenate([np.where(s.dressed()[..., None] > 0, col[np.arange(HGT)[:, None], s.dressed()], far) for s in S if s.group == g], 1); rows.append(img)
+        img = np.concatenate([np.where(s.dressed()[..., None] > 0, col[np.arange(HGT)[:, None], s.dressed()], far) for s in S if (1 if s.group == CAVE else s.group) == g], 1); rows.append(img)
     Image.fromarray(np.concatenate(rows).astype(np.uint8)).resize((2048, 1536), Image.NEAREST).save(os.path.join(OUT, 'sections-x2.png'))
