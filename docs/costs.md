@@ -12,11 +12,11 @@ Where the time, memory, disk space, sprites and colours go in [prototype step 2]
 | [Program](#program) | 172 KB | 139 KB | None | **33 KB** |
 | [Chip RAM](#chip-ram) | 512 KB | 475 KB | 21 KB: 9 for the beast's poses, 2 for sound, 10 for loading | **16 KB** |
 | [Expansion](#expansion) | 512 KB | 458 KB | None | **54 KB** from the disk, but only **a few KB** [when started from VS Code](#expansion) |
-| [Disk](#disk) | 880 KB | 420 KB, with one stage | About 430 KB for three more stages, as an estimate | **About 30 KB** |
+| [Disk](#disk) | 880 KB | 420 KB, with one stage | About 290 KB for two more stages, as an estimate | **About 170 KB**, before her wounded versions |
 | [Sprites](#sprites) | 8 | 8 | None | **None** on the same lines |
 | [Front layer's colours](#colours) | 7 | 7 | 3 of them are for each stage to choose | **None** |
 
-**In short: the busiest updates are full, and memory is getting short.** The disk has room again, if the other stages are like this one. Anything that runs in every update makes more of them late. New pictures cost memory and disk, but next to no time.
+**In short: the busiest updates are full, and memory is getting short.** The disk has room, if the other stages are like this one. Anything that runs in every update makes more of them late. New pictures cost memory and disk, but next to no time.
 
 **What a picture costs,** roughly:
 
@@ -147,14 +147,16 @@ The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB fu
 | Lines of their sprites | 11 | 11 |
 | Music score and map | 4 | 4 |
 | **Used, with one stage** | **420** | |
-| Set aside for three more stages like this one, about 143 each | 430 | |
-| **Spare** | **30** | |
+| Set aside for two more stages like this one, about 143 each | 286 | |
+| **Spare** | **174** | |
 
-**It was 83 KB too much until 2026-12-25,** when the art got [ZX5 and better preparation](8-technical.md#packing-the-art), and the sound [a packer of its own](../prototype/sound/README.md).
+**Her wounded versions come out of what is spare.** There are three more of her: leg, arm, and both. Complete sets would take about 46 KB each, 138 in all. It should be much less, as most of her pictures stay the same.
+
+**With the four stages planned at first, it was 83 KB too much until 2026-12-25,** when the art got [ZX5 and better preparation](8-technical.md#packing-the-art), and the sound [a packer of its own](../prototype/sound/README.md).
 
 **More room can be made.** The program is 33 KB shorter than the space kept for it. Moving the stage up to 12 KB behind it would free about 22 KB. Storing the poses that don't change with a wound only once would free more. Neither is done.
 
-**The three more stages are an estimate.** They also have to have about as much art and sound as this one, that packs as well. It counts on the shared parts being stored only once, so the effects would have to be packed apart from the forest's music. They are packed together now, and would be slightly smaller apart.
+**The two more stages are an estimate,** and the tower may well need more. They also have to have about as much art and sound as this one, that packs as well. It counts on the shared parts being stored only once, so the effects would have to be packed apart from the forest's music. They are packed together now, and would be slightly smaller apart.
 
 **Before, the lines of the sprites were left out of a stage's share,** as they were in the program. If only some of their pictures change with a wound, each stage takes less than this.
 

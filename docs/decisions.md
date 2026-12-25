@@ -160,6 +160,12 @@
 | 2026-12-25 | The beast's leap goes for where she was when it crouched, not when it took off | It followed her up when she climbed away, which felt unfair |
 | 2026-12-25 | In the chase, the beast growls 2 seconds before it shows itself, then roars in view before it attacks | It often got to her brother before she could go back for him |
 | 2026-12-25 | She gets up with 2 hearts, not 1, and the fight at the cave no longer gives her any back. This replaces both rules of 2026-12-23 | One heart was too little to recover with, and a refill made the chase before it matter less |
+| 2026-12-25 | Three stages, not four. The tower ends in the big fight at the top | One stage less to make |
+| 2026-12-25 | Each wound belongs to a stage: the leg in the forest, the drawing arm in the village. The other two are dropped. Replaces the set order of 2026-12-23 | The end of the village can always show the same wound. It takes four versions of her, which is acceptable |
+| 2026-12-25 | She and the beast lose matching things: her jump and its throwing, then her range and its leap | The fight at the top has to be close up |
+| 2026-12-25 | The village is smouldering and empty, with roofs, barred gates and lamps to shoot down. It is a bit longer than the forest | See [the plan](3-gameplay.md#stage-2-the-village) |
+| 2026-12-25 | The long fight in the village: her brother winds a gate open while she keeps the beast off him. Drawing it away must be easy | The opposite of the cave, but it mustn't get annoying |
+| 2026-12-25 | To try: the beast's claws are red in the village | Green suited the forest, but the village is different |
 
 ## Open
 
@@ -168,7 +174,7 @@ In the order worth answering. Proposed answers are in the linked documents.
 | Question | Blocks | Where |
 |---|---|---|
 | Which tools generate the art and music, and who cleans up the results? | Final art | [Presentation](5-presentation.md#making-the-art-and-music) |
-| Is the village burning, smouldering or deserted? (Needs a prototype) | Stage 2 art | [World](4-world.md#the-state-of-the-village) |
+| How should the smouldering village look? (Needs a prototype) | Stage 2 art | [World](4-world.md#the-state-of-the-village) |
 | What are the characters called? | Story | [World](4-world.md#characters) |
 | What do sprites 6 and 7 draw above the figures in the other stages? In the forest it is the stars and moon | Front layer's colours | [Technical](8-technical.md#figures) |
 | Work with 1 MB of chip RAM and no expansion, such as a later A500 or an A1200. Agreed, for later | Nothing | [Technical](8-technical.md#the-wrong-kind-of-amiga) |

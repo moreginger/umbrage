@@ -10,7 +10,7 @@ A **memory slot** is one turn at the memory. The display, blitter and processor 
 
 | Topic | Choice |
 |---|---|
-| Target | NTSC, 30 updates a second, 320×240, two disks |
+| Target | NTSC, 30 updates a second, 320×240, one disk if it all fits |
 | Display | Dual playfield: 7-colour front layer, 3-colour back layer, sky and back colours changed by the copper |
 | Figures | Heroine and torch flame are sprites. Beast, brother, arrows and what the beast throws are blitted, with one more sprite each for the beast and brother |
 | Scrolling | Mostly one direction per stage, with a small drift the other way |
@@ -282,7 +282,7 @@ Only the processor can reach it, so it works as a store. Data is copied to chip 
 
 ### Disks
 
-- **Two disks, swapped once,** between stages 2 and 3.
+- **One disk, if the three stages fit** as [estimated](costs.md#disk). The plan was two, swapped once, when there were four stages.
 - Rough total: 1.8 MB before compression, about 900 to 1,080 KB after. One disk holds 880 KB.
 
 ### Packing the art

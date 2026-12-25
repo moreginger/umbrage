@@ -25,11 +25,11 @@ See the [prototype plan](7-prototype.md).
 
 | Content | Count | Notes |
 |---|---|---|
-| Stages | 4 | Stages 3 and 4 may share tower artwork |
-| Sections per stage | TBD | Opening, middle and closing groups for stages 1 to 3 |
-| Enemies | 1 | The beast, with separate artwork for each of its 4 conditions |
+| Stages | 3 | The third is the climb and the fight at the top |
+| Sections per stage | 12 in the forest, 15 in the village | Opening, middle and closing groups |
+| Enemies | 1 | The beast, with separate artwork for each of its 3 conditions |
 | Companion | 1 | 3 conditions: 0, 1 or 2 wounds |
-| Player wounds | 4 | Head, leg, striking arm, drawing arm |
+| Player wounds | 2 | Leg, drawing arm. Four versions of her, with unhurt and both |
 | Endings | 4 wins, 1 defeat | Variations on one picture |
 | Music tracks | TBD | |
 

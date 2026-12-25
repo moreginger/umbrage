@@ -74,22 +74,20 @@ The companion survives two hits. The third kills them, the player dies too, and 
 
 ### What this adds up to
 
-- Wounds carried into a stage equal the stages won so far.
-- *(To revisit: these totals and the endings below were worked out when a lost stage was what wounded him. Read "won" as she is wounded, and "lost" as he is.)*
-- Losing stages 1, 2 and 3 ends the game, so the player always reaches stage 4 with between one and three wounds.
+- Every stage won wounds one of the two, so the wounds carried into a stage, hers and his together, equal the stages won so far.
+- **At most two wounds are carried into the tower:** both hers, one each, or both his.
+- A stage lost starts again. It wounds nobody.
 - The difficulty balances itself: a struggling player stays healthier but runs out of safety net.
 
 ### Endings
 
-Stage 4 always ends the game. The result depends on who wins it, and on the companion's wounds going in.
+Stage 3 always ends the game. The result depends on who wins it, and on the companion's wounds going in.
 
-| Companion's wounds before stage 4 | Stage 4 won | Stage 4 lost |
+| Companion's wounds before stage 3 | Stage 3 won | Stage 3 lost |
 |---|---|---|
-| 0 | **True win** (4 wins) | **Weak win, companion dies** |
+| 0 | **True win** (3 wins) | **Weak win, companion dies** |
 | 1 | **Middle win** *(needs a name)* | **Weak win, companion dies** |
 | 2 | **Weak win, companion lives**, badly hurt | **Defeat**: both die |
-
-Losing stages 1, 2 and 3 is also a defeat.
 
 ### Losing the final fight
 
@@ -99,17 +97,16 @@ This is the simple version, chosen for now. The alternative was to let the final
 
 ## Player wounds
 
-They come in a set order, one for each stage in which she takes the blow. Each weakens one core ability.
+**Each belongs to a stage.** She takes it at the end of that stage if she never fell in it.
 
-| Order | Wound | Weakens | Effect | Pushes the player towards |
+| Stage | Wound | Weakens | Effect | Pushes the player towards |
 |---|---|---|---|---|
-| 4 | Head | Parry | Shorter parry window | Dodging rather than parrying |
-| 1 | Leg | Jump | Lower jump; hauls up onto ledges | Sliding and parrying |
-| 3 | Striking arm | Sickle | Weaker strike | Bow, full charges |
-| 2 | Drawing arm | Bow | Slower charge | Closing in |
+| 1, forest | Leg | Jump | Lower jump, by about a third *(proposed)*; hauls up onto ledges | Sliding and parrying |
+| 2, village | Drawing arm | Bow | Slower charge | Closing in |
 
-- The slide is never weakened, so she always has one dependable way to avoid an attack.
-- Someone who never falls in the first three stages goes into the final fight with three of the four.
+- **Four versions of her:** unhurt, leg, arm, and both. Only one is in memory at a time. The leg mostly changes running, jumping and landing, and the arm changes the bow, so "both" can largely combine the other two.
+- The sickle and the parry are never weakened, nor is the slide, so she always has a dependable way to fight and to avoid an attack.
+- *(To check)* The lower jump would only just clear the beast's low lunge.
 
 Rules to hold to:
 
@@ -119,14 +116,13 @@ Rules to hold to:
 
 Bigger than the player, but not huge: there must always be room to move around it and avoid its attacks. About a quarter taller than the player. A gaunt, bear-like shape with lean limbs, long claws and goat horns sweeping back, and no tail. It should look dangerous, never cute.
 
-Moves from distant attacks to close ones as its own wounds mount.
+Moves from distant attacks to close ones as its own wounds mount. **It and she lose matching things,** so the last fight has to be close up.
 
 | Stage | Condition | Fighting style |
 |---|---|---|
 | 1 | Unhurt | Mostly at range |
-| 2 | TBD | TBD |
-| 3 | TBD | TBD |
-| 4 | Badly wounded | Close and desperate |
+| 2 | Its throwing arm is burnt. No green, no shards, no whirl | Close, and fast on all fours |
+| 3 | Its leg is crushed as well. No leap | Close and desperate |
 
 ## The companion
 
@@ -165,6 +161,61 @@ Throwing stones is left out for now, to keep it simple.
 - **The torch explains why they aren't hurt.** The beast recoils from the flame. When the player falls, they step in and the torch no longer protects them, which is how they take the wound.
 - **They stay together.** She can't go more than 220 pixels from him, in either direction. He goes ahead of her when the beast is behind.
 - **Easy to tell apart.** The player must never lose track of who is who.
+
+## Stage 2: the village
+
+The outline was agreed on 2026-12-25. The details and all numbers are *(proposed)*. Nothing is built.
+
+**Between the stages:** at the shrine, whoever takes the blow, her brother's torch burns the beast's throwing arm.
+
+### The beast in the village
+
+- **It gallops on all fours,** nearly as fast as she runs. A well-placed arrow trips it, which keeps the bow useful.
+- **Its swipes come in twos,** so one parry isn't enough.
+- **It runs along the roofs and drops on her.** Falling straw shows where.
+- It keeps its two lunges and its leap. Its claws are red instead of green. *(To try, and judge by how it looks. It should be a deep red, well away from the orange that means an attack can't be parried.)*
+
+### What is new in the place
+
+| Element | How it works |
+|---|---|
+| Roofs | She can go over them while he takes the street. She gets better shots, but is further from him |
+| Barred gates | He can't pass. She climbs over and lifts the bar from the far side, while the beast closes in |
+| Hanging lamps | An arrow brings one down. The beast won't cross the fire for a few seconds. Each works once |
+
+### How it runs
+
+A bit longer than the forest: 15 sections instead of 12.
+
+| Sections | Place | What happens |
+|---|---|---|
+| 1 to 4 | Fields and farms | The gallop, and the first gate |
+| 5 to 10 | Main street | Roofs, lamps, and drops from above |
+| 11 | The village gate | The long fight |
+| 12 to 15 | Bare hill road | Nowhere to hide, up to the tower door |
+
+His torch still has 3 strikes, so the extra length also makes it harder. To be tuned.
+
+### The fight at the gate
+
+**Her brother has to wind the big gate open, and she keeps the beast off him.** In the cave he was safe and she counted blows. Here he is exposed, and the rising gate shows how far they have got.
+
+- She has two roofs, two lamps and the street to work with.
+- Driving the beast off buys him time to wind.
+- If she falls, he leaves the winch to help her and the gate slips back.
+- In the second half, the beast attacks her faster.
+
+**Drawing the beast away from him must be easy,** or the fight would be annoying:
+
+- **Any hit works.** One arrow or one swipe turns it on her for several seconds.
+- **She can block it.** It is solid, so if she stands in its way it fights her.
+- **It gives notice.** Before it goes for him it stops, looks at him and growls, long enough for a quick arrow from anywhere in the square.
+- **It never goes for him twice in a row.** After she draws it off, its next attack is on her.
+- **The gate only slips if she falls.** A near miss costs nothing.
+
+### How it ends
+
+They force the tower door shut and the beast's claws come through the gap. If she never fell in this stage, they rake her drawing arm. If she did, they catch her brother. The door crushes its leg, which ends its leaping.
 
 ## Controls
 
@@ -238,7 +289,7 @@ When something she can't pass stops her, she leans on it as if tired or shelteri
 - Side-on and scrolling.
 - **The chase runs towards the right.** Scenery can block or help differently from each side.
 - **The view makes room for the beast.** When it is near, the view shifts towards it, by up to 45 pixels while she runs, so that she still sees what is ahead. It shifts by up to 88 while she stands to face it. While she draws the bow the view moves the way she aims.
-- Stages 1 to 3 travel: the fight moves through the landscape. Stage 4 is fought in one place, on the tower roof.
+- Every stage travels: the fight moves through the landscape. The third ends with a big fight in one place, at the top of the tower.
 
 ## How a travelling fight works
 

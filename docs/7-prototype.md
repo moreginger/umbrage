@@ -21,7 +21,7 @@ Pass marks are *(Proposed)*.
 | 3 | **Aiming and weapons.** Stop to aim, bow, aftertouch, sickle and parry, against a target that moves but doesn't attack | New players hit what they aim at within a few minutes, and tapping for the sickle or holding for the bow never gives them the wrong one | Simplify aftertouch first, then change how long a tap can last |
 | 4 | **The beast.** Two or three attacks, over a few linked sections | Every hit taken feels like the player's own mistake. The fight can be won and lost | Clearer warnings before attacks, then slower attacks |
 | 5 | **The brother.** Torch, stones and distraction | Players use the openings he makes, and prefer playing with him to playing without | Fewer, simpler actions. Drop the stones first |
-| 6 | **Wounds.** Each of the four, switched on one at a time, then in threes | Each changes how people play, none is the obvious pick, and the stage can still be finished | Rebalance the weakest or strongest one |
+| 6 | **Wounds.** Each of the two, switched on one at a time, then both | Each changes how people play, none is the obvious pick, and the stage can still be finished | Rebalance the weakest or strongest one |
 
 Steps 2 to 6 together make the [smallest fun version](6-scope.md#smallest-fun-version).
 
@@ -40,7 +40,7 @@ These can happen at any time.
 
 Drawn by a [script](../art/heroine/heroine.py) that replaces her placeholder: 118 frames, 44 pixels tall when standing, 15 colours, and at most 48 pixels wide. She has no outline, and turns partly to the camera except when running or crawling. Her head is drawn pixel by pixel, her skirt has folds that follow her legs, and her hair follows a travelling wave. The rules she follows are in [Drawing characters](9-character-art.md). See her [run](../art/heroine/run-x4.gif).
 
-- Still to draw: her four wounds.
+- Still to draw: her two wounds, leg and drawing arm.
 - **Her hands are free unless she is attacking,** with the bow on her back and the sickle through the back of her belt. So one set of movement frames serves both weapons.
 
 ## Placeholder art
@@ -64,6 +64,6 @@ A mock-up, not a running game. It is drawn at 320×256 with 32 colours, before t
 
 - The [frame budget](8-technical.md#frame-budget) was a paper estimate. Step 1 has now [measured it](8-technical.md#results).
 - There is also an [animated run](../art/placeholder/run-x4.gif) and an enlarged view of the [people](../art/placeholder/people-x3.png) and the [beast](../art/placeholder/beast-x3.png).
-- Still to draw: crouch and crawl, hauling up, the other aiming directions, hit reactions, the beast's leap and its other three conditions, the brother's wounded versions.
+- Still to draw: crouch and crawl, hauling up, the other aiming directions, hit reactions, the beast's leap and its other two conditions, the brother's wounded versions.
 - **Noticed:** the beast's purple hide sinks into a purple background. The final palette should keep its colours away from the scenery's.
 - `art/placeholder/draw.py` draws all of it. It is a planning aid, not game code, and doesn't commit the project to any technology.

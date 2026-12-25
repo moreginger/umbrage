@@ -56,22 +56,21 @@ Rules to hold to:
 
 ## Stages
 
-Stages 1 to 3 are journeys through their landscape, fought along the way. Each is built from linking sections and lasts as long as the fight does (see [Gameplay](3-gameplay.md#how-a-travelling-fight-works)).
+Each stage is a journey through its landscape, built from linking sections, and fought along the way (see [Gameplay](3-gameplay.md#how-a-travelling-fight-works)).
 
 | # | Place | Shape | Role in the fight |
 |---|---|---|---|
 | 1 | Forest | Horizontal | Beast keeps its distance. Teaches movement and the bow |
-| 2 | Home village | Streets and rooftops | Safety turns out to be gone. Beast starts to close in. Teaches the sickle and parry *(proposed)* |
-| 3 | Climbing a tower | Vertical | Fighting while climbing. A leg wound means hauling up onto ledges |
-| 4 | Top of the tower | Confined | Final fight, close quarters. Fought in one place: there is nowhere left to run. The roof edge is the natural limit, and it must be wide enough for the bow to matter |
+| 2 | Home village | Street and rooftops, then a bare hill road | Safety turns out to be gone. Beast closes in. See [the plan](3-gameplay.md#stage-2-the-village) |
+| 3 | The tower | Vertical, then confined at the top | Fighting while climbing. A leg wound means hauling up onto ledges. It ends with the big fight at the top, at close quarters: there is nowhere left to run. The roof edge is the natural limit |
 
 ### The state of the village
 
-**Open, to be settled by a prototype.** Full animated fire may be too much for the machine, and static fire may look wrong.
+**Smouldering and empty, agreed as part of the plan on 2026-12-25.** How it looks still has to be tried. Charred walls should also help the brown and tan figures stand out. Full animated fire may be too much for the machine, and static fire may look wrong.
 
 | Option | Look | Cost |
 |---|---|---|
-| **Burnt out and smouldering** *(Proposed)* | Blackened houses, glowing embers, red sky. The fire is over, so nothing needs to leap or flicker much | Low. The glow can come from shifting colours, not new drawings |
+| **Burnt out and smouldering** (chosen) | Blackened houses, glowing embers, red sky. The fire is over, so nothing needs to leap or flicker much | Low. The glow can come from shifting colours, not new drawings |
 | Burning | Flames on the buildings | High, unless a few small flames repeated in places are convincing |
 | Deserted | Dark, silent houses, open doors | Lowest. Eerie, but says less about what happened |
 
@@ -91,4 +90,4 @@ For now, the endings are variations on one picture: the top of the tower at dawn
 
 - The differences must be obvious at a glance.
 - The endings never explain the beast (see [What stays unsaid](#what-stays-unsaid)).
-- *(Proposed)* After winning stage 4 there is no wound to choose, because no later stage would use it. The blow simply lands.
+- *(Proposed)* After winning stage 3 there is no wound to choose, because no later stage would use it. The blow simply lands.

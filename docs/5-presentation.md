@@ -47,14 +47,14 @@ Generated music usually comes as a finished recording, which is far too large. I
   - *(Proposed)* Opening: low drone, light drums, hints of the tune. Middle: full beat and the tune. Closing: busier drums and the tune at its most intense.
   - *(Proposed)* Parts change at the end of a musical phrase, and share one set of samples.
   - *(Proposed)* When the beast vanishes, the drums drop out. Their return warns that it's coming back.
-- **One main tune runs through all four stages and the endings,** changing with the story. *(Proposed)* Each stage also has its own second melody, rhythm and lead sound, so the tune doesn't tire. How it could change:
+- **One main tune runs through all three stages and the endings,** changing with the story. *(Proposed)* Each stage also has its own second melody, rhythm and lead sound, so the tune doesn't tire. How it could change:
 
   | Where | *(Proposed)* |
   |---|---|
   | Forest | As in the test piece: hunted, steady, mournful |
   | Village | Slower and broken up, with gaps where notes should be |
   | Tower | Keeps climbing in pitch, with more urgent drums |
-  | Roof | The fullest version, with the heaviest drums |
+  | Top of the tower | The fullest version, with the heaviest drums |
   | Endings | Almost bare. Warmer if the beacon is lit, unfinished in defeat |
 
 - **The forest music:** [listen](../music/forest/forest.mp3). It plays in [prototype step 2](../prototype/step2/README.md), written by a [script](../music/forest/forest.py). It has the test piece's three riffs, with the second one developed. Agreed on 2026-12-22, after one round of changes. New in it:

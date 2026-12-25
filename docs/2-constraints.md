@@ -24,7 +24,7 @@ The limits that shape the design. The facts are fixed; the targets are ours to c
 - **Region:** NTSC.
 - **Smoothness:** 30 updates a second.
 - **Picture:** 320×240.
-- **Disks:** two, with one swap between stages 2 and 3. No hard drive install for now.
+- **Disks:** one, if the three stages fit as [estimated](costs.md#disk). Otherwise two, with one swap. No hard drive install for now.
 - **Saving:** none, passwords, or save to disk? *(Proposed: none, if a run fits in one sitting.)*
 - **Authenticity:** must it feel possible for its era, or just run on the hardware?
 
@@ -37,6 +37,6 @@ The limits that shape the design. The facts are fixed; the targets are ours to c
 - **Having one opponent helps.** Memory that would go on many enemies can go on one well-animated beast.
 - **Wounds multiply artwork.** Drawing every combination of wounds isn't realistic, so most need to show through movement or a small detail.
 - **Each stage loads its own artwork,** so only the beast's current condition has to be in memory, and it can look and move differently each time. The player's wounds are also known by then, so only the animations they need have to be loaded.
-- **All of it still has to fit on the disks,** so four beasts cost disk space even though they don't cost memory.
+- **All of it still has to fit on the disk,** so three beasts cost disk space even though they don't cost memory.
 - **Stages built from repeating sections suit the machine.** A small set of scenery pieces can make a long stage.
 - **The scene between stages can cover the loading,** if its still and sound are small enough to load first.
