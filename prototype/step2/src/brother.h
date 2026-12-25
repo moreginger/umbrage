@@ -26,6 +26,9 @@ static void lad_hit(WORD from) {                                          // a b
 #ifdef BOT
             { extern volatile WORD scare_log[8][6]; WORD *q = (WORD *)scare_log[rules.scares & 7]; q[0] = rules.updates; q[1] = lad.x >> 4; q[2] = lad.state * 10 + lad.waits; q[3] = mind.state; q[4] = (her.x >> 4) - (lad.x >> 4); q[5] = her.mode; }
 #endif
+#ifdef BOT
+            if (came_n && !came[(came_n - 1) & 31][7]) came[(came_n - 1) & 31][7] = rules.updates;
+#endif
             mind.scared = 1; rules.scares++; if (rules.torch) { torch_strikes(from); if (lad.state == R_PULL) lad_falls(0); return; }   // he strikes back with the torch, and it burns lower
             cue(C_STRUCK); mind.scared = 0; rules.state = R_LOST; rules.time = 0;
         }

@@ -31,10 +31,11 @@ The beast goes for whichever of the two is nearer. If she stands out of its reac
 - **It always answers a blow.** A blow makes it reel, and then nothing else hurts it until it has swiped back. That swipe can't be interrupted, and it steps in as it swings. She has to parry it, duck it or get away. Blows that land too soon glance off with sparks.
 - **A parry does no harm, but buys time.** It throws the beast off balance: it doesn't attack again for 2 seconds, and she can land one blow in that time without an answer.
 - **Its claws pass over her if she ducks or slides.** The second time in a row that she ducks them, it springs away and leaps, so staying down isn't safe.
+- **In the chase it gives notice.** It growls 2 seconds before it shows itself. Then it walks into view and stops for a roar, and goes for nobody until that is over. That leaves her at least 3.4 seconds to get back to her brother.
 - **From further off it lunges, high or low.** Neither can be parried. It flashes orange, and its outline says which one is coming:
     - **High:** it rears up with its arms spread, then flies at her flat out, at the height of her head. Duck or slide under it.
     - **Low:** it drops onto its hands, then slides along the ground. Get up on something, jump it, or back away.
-- **It leaps when she is up out of its reach,** or when something is in the way. That can't be parried either. It crouches for about two thirds of a second first, and flashes orange twice. It comes down where she was as it took off, so moving is enough to get clear.
+- **It leaps when she is up out of its reach,** or when something is in the way. That can't be parried either. It crouches for about two thirds of a second first, and flashes orange twice. It comes down where she was when it crouched, so moving away or climbing as soon as it crouches gets her clear. It reaches down on her, but hardly above itself.
 - **After a lunge or a leap it needs about half a second to recover,** which is the time to strike.
 
 ### The long fight at the cave

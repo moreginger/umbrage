@@ -2,6 +2,7 @@
 volatile WORD scare_log[8][6];                                  // for each time he was reached: when, where he was, what he and the beast were doing, how far off she was, and what she was doing
 volatile WORD whirl_log[8];                                      // whirls that got to her brother: how many, and for the last one the torch, when, and the state of the game
 volatile WORD late_log[16][8];                                  // for each late update: when, how long it took, the beast's picture, which small things were about, and what else was going on
+volatile UWORD show_n;                                          // where it is in showing one attack
 static UWORD bot_seed, bot_keys, bot_for, bot_next, bot_nap;
 static UWORD chance(UWORD of256) { bot_seed = bot_seed * 25173 + 13849; return (bot_seed >> 8) < of256; }
 static UWORD bot_does(UWORD keys, UWORD n, UWORD then) { bot_keys = keys; bot_for = n; bot_next = then; return keys; }   // hold these for n updates, then these for one
@@ -11,6 +12,19 @@ static UWORD bot_stick(void) {
         if (rules.fought < 3) { her.x = PX(1) * (LONG)(CAVE * 256 + perch[cfg.seed % 12][0]); her.h = PX(perch[cfg.seed % 12][1]); her.air = her.vx = her.vy = 0; her.mode = M_MOVE; }
         if (cfg.bot & 0x4000 && rules.fought == 90) { rules.life = 0; rules.torch = cfg.bot >> 12 & 3; }   // knocked out there, with this much of the torch left
         return cfg.seed == 60 && room(TALL) ? STICK_DOWN | STICK_RIGHT : cfg.seed == 60 && her.x < PX(1) * (CAVE * 256L + 155) ? STICK_DOWN | STICK_RIGHT : cfg.seed == 60 ? STICK_DOWN : 0;
+    }
+    if (cfg.bot & 4 && cfg.spare >> 4) {                               // shows one attack over and over, from the same place each time, to film it: 1 claws, 2 a stick, 3 a whirl, 4 a leap, 5 a high lunge, 6 a low one
+        UWORD n = show_n, k = cfg.spare >> 4; const LONG at = CAVE * 256L; if (rules.fight != FIGHTING) return 0; rules.life = rules.most; rules.nerve = FIGHT_HITS; her.safe = 0; mind.spring = mind.throws = 90; mind.rest = 90; mind.turn = 0;
+        if (n == 0) { her.x = PX(1) * (at + 60); her.h = 0; her.vx = her.vy = her.air = 0; her.mode = M_MOVE; her.left = 1; mind_starts(PX(1) * (at + (k == 1 ? 14 : -60))); gale.life = sticks[0].life = sticks[1].life = 0; }
+        if (n == 24) { mind.at = 0; if (k == 1) go_to(B_CLAW); else if (k < 4) { mind.flings = k - 1; mind.volley = 1; go_to(B_THROW); } else { mind.how = k - 4; go_to(B_COIL); } }
+        show_n = n > 98 ? 0 : n + 1; return 0;
+    }
+    if (cfg.bot & 4 && rules.fight == FIGHTING) {                      // plays the long fight as Tim does: waits on the ground at the foot of a tree, and climbs as soon as the beast crouches. Her hearts never run out
+        static const WORD from[3][2] = { { 4, -1 }, { 86, 1 }, { 236, -1 } }; static UWORD ups; UWORD k = (rules.leaps + cfg.seed) % 3; WORD at = her.x >> 4, h = her.h >> 4, o = CAVE * 256 + from[k][0] - at;
+        rules.life = rules.most; rules.nerve = FIGHT_HITS; if (mind.state == B_GO && !mind.spring && foe.x - her.x < PX(56) && her.x - foe.x < PX(56)) { rules.stung = STUNG; mind.turn = 1; } if (her.mode == M_LEDGE) return STICK_UP; if (ups) { ups--; return ups > 24 ? STICK_UP | (from[k][1] > 0 ? STICK_RIGHT : STICK_LEFT) : STICK_UP; }
+        if (her.air || her.mode > M_CROUCH) return 0; if (h > 30) return mind.state == B_COIL || mind.state == B_LEAP || mind.state == B_LUNGE || mind.state == B_LAND ? 0 : STICK_DOWN | (o < 0 ? STICK_LEFT : STICK_RIGHT);
+        if (mind.state == B_COIL && mind.at >= 5 && mind.at < 8 && o < 14 && o > -14) { ups = 40; return STICK_UP; }
+        return o > 5 ? STICK_RIGHT : o < -5 ? STICK_LEFT : 0;
     }
     if (cfg.bot & 0x8000) { if (rules.updates < 3) rules.torch = cfg.bot >> 12 & 3; if (cfg.bot & 1024) rules.throws = WHIRL_EVERY; if (cfg.bot & 1024 && (gale.life || sticks[0].life || sticks[1].life)) her.safe = 2; return rules.updates < (cfg.bot & 1024 ? 100 + (cfg.seed & 15) * 12 : 130) ? STICK_RIGHT : STICK_DOWN; }   // only ducks, so what the beast throws goes on to her brother
     if (cfg.bot & 2048 && !rules.gone && her.mode <= M_CROUCH && !her.air && mind.state < B_FEAR) {   // swings once, ducks what comes back, and swings again

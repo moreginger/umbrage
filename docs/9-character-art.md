@@ -149,7 +149,7 @@ Added on 2026-12-24. The poses are `HIGH`, `LOW`, `HURL` and `STIR` in [`spirit.
 | Lunge, 2 poses | Stretched out flat at her head height, with a gap of 32 pixels under it. She is 30 tall when she crouches | Sliding along the ground, one arm sweeping ahead, no higher than her waist |
 | Landing | The crouch it lands in from a leap | 1 pose: slides to a stop with its claws in the ground |
 
-- **The outline tells them apart,** one tall and one flat, as both flash orange. The second warning pose is held for about 0.6 seconds, so that there is time to read it.
+- **The outline tells them apart,** one tall and one flat, as both flash orange. The second warning pose comes almost at once, and is held for about 0.8 seconds, so that the orange flash already shows it. The first pose of the low lunge looks too much like the crouch before a leap.
 - **Before the shards** it pulls one arm back with three of them in its hand (2 poses). **Before a whirl** it draws both arms back (2 poses). Neither looks like the close swipe.
 - **Shards:** three thin points of torn wood, thrown together. They don't spin: there is a rising, a level and a falling picture for each way, up to 32 by 23 pixels. No orange, as they can be parried.
 - **Whirl:** 4 turns, 48 by 46 pixels. A cold purple and grey wind with a few green leaves, and orange thorny stems, as it can't be parried.

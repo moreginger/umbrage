@@ -36,7 +36,7 @@ static UWORD rules_step(void) {                                 // every update.
     } else if (rules.state == R_LOST) return rules.time > 80;
     else if (rules.state == R_LAST) {
         if (rules.step == L_CLEAR) { if (rules.gone) { rules.step = L_QUIET; rules.time = 0; } else rules.nerve = 0; }
-        else if (rules.step == L_QUIET) { gale.life = sticks[0].life = sticks[1].life = 0; if (rules.time > 40) { rules.gone = 0; beast_returns(0); mind.spring = 999; rules.step = L_COMES; } }   // from behind, the way they came
+        else if (rules.step == L_QUIET) { gale.life = sticks[0].life = sticks[1].life = 0; if (rules.time > 40) { rules.gone = 0; beast_returns(0, 0); mind.spring = 999; rules.step = L_COMES; } }   // from behind, the way they came
         else if (rules.step == L_COMES) { if (he - (WORD)(mind.x >> 4) < 150 || mind.state == B_CLAW) rules.step = L_LEAPS; }
         else if (rules.step == L_LEAPS) { if (mind.state == B_GO && he - (WORD)(mind.x >> 4) < 112) { go_to(B_COIL); mind.how = 0; }
             if (mind.struck && mind.state != B_COIL) { rules.step = L_AFTER; rules.time = 0; mind.scared = 0; } }

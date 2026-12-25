@@ -38,7 +38,7 @@ Savings that could be made if something runs out. None is in the game yet.
 
 ## Time
 
-One update is 1/30 of a second, or about 239,000 cycles. The demo, once through (1,889 updates, none late). In 54 games played by the test player, with the long fight at the cave, the worst update took 126%, and 15 of 214,721 were late. Before the roar, the swing of the torch, her fall and her sprites for her brother went in, it was 21 of 210,864, so they add nothing that can be measured. Before the whirl and the lunges, none was late:
+One update is 1/30 of a second, or about 239,000 cycles. The demo, once through (1,889 updates, none late). In 48 games played by the test player, with the long fight at the cave, the worst update took 131%, and 11 of 215,757 were late. Before the roar, the swing of the torch, her fall and her sprites for her brother went in, it was 21 of 210,864, so they add nothing that can be measured. Before the whirl and the lunges, none was late:
 
 | Job | Average | Worst |
 |---|---|---|
@@ -84,7 +84,7 @@ What switching one thing off saves, measured before her brother was redrawn:
 
 ## Program
 
-**141,264 bytes, of 176,128 at most.** The boot block loads it in one piece at `0x54000`, below its own stack, so this is the limit on new code. Its tables count too. The lines of the beast's, her brother's and the flame's sprites used to be part of it, and are now loaded from the disk with the stage. It has only been tried in the emulator, with Kickstart 1.2, 1.3, 2 and 3.1. The boot block itself is 458 bytes, of 1,024 at most, with the [check for the wrong kind of Amiga](8-technical.md#the-wrong-kind-of-amiga).
+**141,520 bytes, of 176,128 at most.** The boot block loads it in one piece at `0x54000`, below its own stack, so this is the limit on new code. Its tables count too. The lines of the beast's, her brother's and the flame's sprites used to be part of it, and are now loaded from the disk with the stage. It has only been tried in the emulator, with Kickstart 1.2, 1.3, 2 and 3.1. The boot block itself is 458 bytes, of 1,024 at most, with the [check for the wrong kind of Amiga](8-technical.md#the-wrong-kind-of-amiga).
 
 The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB further along the disk too, to make room (`STAGE_SECTOR` in `load.h`, and `tools/disk.py`).
 

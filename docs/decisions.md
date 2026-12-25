@@ -157,6 +157,8 @@
 | 2026-12-25 | The art is packed with ZX5 instead of our ZX0-style format | It saves little by itself, but it is a known format and needs no memory. An art packer of our own saved 11 KB more a stage, but was slower and needed 5 KB |
 | 2026-12-25 | Sound gets a packer of our own | 104 KB instead of 124 for the first stage. Nothing ready-made was found that a 68000 can unpack quickly |
 | 2026-12-25 | On disk, the left-facing heroine is stored as changes to the mirrored right-facing one. She is still drawn both ways | 25 KB less, together with new colour numbers, and either can still be changed freely |
+| 2026-12-25 | The beast's leap goes for where she was when it crouched, not when it took off | It followed her up when she climbed away, which felt unfair |
+| 2026-12-25 | In the chase, the beast growls 2 seconds before it shows itself, then roars in view before it attacks | It often got to her brother before she could go back for him |
 
 ## Open
 
