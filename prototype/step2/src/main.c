@@ -941,7 +941,7 @@ static UWORD run(void) {                                       // returns 1 to s
 }
 
 __attribute__((used)) void game(void) {
-    take_over(); load_hints(!cfg.demo && !cfg.run && !cfg.hold && !cfg.bot); load_stage(); take_over();
+    UWORD someone = !cfg.demo && !cfg.run && !cfg.hold && !cfg.bot; take_over(); load_hints(someone); load_stage(someone); take_over();
     for (;;) {
         UWORD how = run(); if (how == 1) continue;
         hw.intena = 0x7fff; music_silence();

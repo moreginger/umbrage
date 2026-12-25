@@ -26,9 +26,15 @@ static SMALL void hint_tick(void) {
     }
     while (c != (UWORD *)HINT_LIST + 2 + 32) c = put_sprite(c, (UBYTE *)&hint->empty);
 }
-static SMALL void words(UWORD down, UWORD pitch, const char *s) {             // several lines of them
-    page_at = down; for (UWORD col = 0; *s; s++) if (*s == '\n') { page_at += pitch; col = 0; } else { char one[2] = { *s, 0 }; put(col++, one); }
+static SMALL void words(UWORD down, UWORD pitch, const char *s) {             // several lines of them, each centred
+    for (page_at = down; ; page_at += pitch) {
+        UWORD n = 0; while (s[n] && s[n] != '\n') n++;
+        for (UWORD i = 0; i < n; i++) { char one[2] = { s[i], 0 }; put((40 - n) / 2 + i, one); }
+        if (n & 1) for (UWORD y = 0; y < 8; y++) for (UWORD x = 39, q = (page_at + y) * 40; x; x--) page[q + x] = page[q + x] >> 4 | page[q + x - 1] << 4;      // half a letter to the right
+        s += n; if (!*s++) return;
+    }
 }
+static const char press_fire[] = "Press fire to start";
 static SMALL void show_hint(void) {
     static const UWORD earth[5] = { 0x859, 0x547, 0x436, 0x325, 0x224 };                                     // it fades out downwards
     hw.dmacon = 0x7fff; wipe(); words(48, 14, hint->words);
@@ -48,7 +54,7 @@ static void twice(UWORD down, UWORD col, const char *s) {          // twice the 
     for (; *s; s++, col += 2) for (UWORD y = 0; y < 16; y++) { UWORD b = font_bin[((UBYTE)*s - 32) * 8 + (y >> 1)], w = 0; for (UWORD i = 0; i < 8; i++) w = w << 2 | (b & 0x80 ? 3 : 0), b <<= 1; page[(down + y) * 40 + col] = w >> 8; page[(down + y) * 40 + col + 1] = w; }
 }
 static SMALL void title(void) {
-    wipe(); twice(72, 13, "UMBRAGE"); twice(96, 8, "OF THE BEAST"); page_at = 168; put(9, "Press fire to start"); asked = 0;
+    wipe(); twice(72, 13, "UMBRAGE"); twice(96, 8, "OF THE BEAST"); words(168, 0, press_fire); asked = 0;
 }
 static UWORD spinning;                                         // the disk's motor
 static SMALL UWORD front_pages(void) {                         // until fire is pressed. The title for 8 seconds, then the credits for 10. Gives a number that depends on when that was
@@ -57,7 +63,7 @@ static SMALL UWORD front_pages(void) {                         // until fire is 
         if (disk.busy) continue;
         if (spinning) { disk_off(); spinning = 0; unpack(packed + AT_CREDITS, (UBYTE *)HINT_AT); }
         if ((UWORD)(fields - since) < (credits ? 600 : 480)) continue;
-        since = fields; credits ^= 1; if (credits) { wipe(); words(10, 10, (char *)HINT_AT); asked = 0; } else title();
+        since = fields; credits ^= 1; if (credits) { wipe(); words(100, 14, (char *)HINT_AT); asked = 0; } else title();
     }
     UWORD chance = timer() >> 1; wipe(); asked = 0; return chance;
 }

@@ -8,30 +8,12 @@ import struct
 import numpy as np
 
 SURFACE = 146                                                                  # the line of the screen that they stand on: the same as in src/title.h
-CREDITS = """
-               CREDITS
-
-
-    Her brother's yell is from
-
-    "Warcry Yarghh! - British Male"
-    by theuncertainman
-    freesound.org/s/402645
-    Creative Commons Attribution 4.0
-    creativecommons.org/licenses/by/4.0
-
-    It was shortened, and raised to a
-    boy's pitch.
-
-
-    The other recordings are CC0 or
-    public domain, from Freesound,
-    OpenGameArt, itch.io and
-    Wikimedia Commons.
-"""
+# All that CC BY 4.0 asks for: who made it, that we changed it, the licence, and a link. The page behind the link has the title, and links to the licence itself
+CREDITS = """Yell by theuncertainman, modified
+CC BY 4.0, freesound.org/s/402645"""
 
 class Hint:
-    def __init__(s, words, sprites, edge=0): s.words = '\n'.join(q.center(40).rstrip() for q in words).encode()+b'\0'; s.sprites = sprites; s.edge = edge; s.pics = {}; s.blob = b''; s.steps = []
+    def __init__(s, words, sprites, edge=0): s.words = '\n'.join(words).encode()+b'\0'; s.sprites = sprites; s.edge = edge; s.pics = {}; s.blob = b''; s.steps = []
     def picture(s, key, a):
         """a: the numbers of the heroine's colours, 16, 32 or 48 pixels wide."""
         if key not in s.pics:

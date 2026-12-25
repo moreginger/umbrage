@@ -6,7 +6,7 @@ The heroine's movement and weapons, with her [new art](../../docs/7-prototype.md
 
 Start `umbrage-step2.adf` on an NTSC Amiga 500 with 512 KB of chip RAM, the 512 KB expansion and Kickstart 1.3, real or emulated. Or press F5 in VS Code and pick "Prototype step 2" ([setup](../step1/README.md#run-it)). It takes over the machine, so reset to leave.
 
-The title comes first, in turn with the credits, until fire is pressed. Then the stage's art and music load, which takes about 14 seconds, with a hint to look at. From VS Code, F5 puts `build/debug.adf` in the drive for this, so run `make` first.
+The title comes first, in turn with the credits, until fire is pressed. Then the stage's art and music load, which takes about 14 seconds, with a hint to look at, and fire starts it. From VS Code, F5 puts `build/debug.adf` in the drive for this, so run `make` first.
 
 The stage starts by itself when it has loaded. Press fire on the last page to try again. **Her hearts are at the bottom left. His torch shows how often he can still drive the beast off.** Use a joystick in port 2, or the arrow keys and the space bar.
 

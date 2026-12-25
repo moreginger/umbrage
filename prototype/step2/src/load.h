@@ -48,7 +48,7 @@ static void load_hints(UWORD pages) {                            // and the titl
 }
 static UWORD half_flip(UWORD x) { x = x >> 8 | x << 8; return (x >> 4 & 0x0f0f) | (x << 4 & 0xf0f0); }   // the beast and her brother are kept half flipped: see "Flipping" in Technical
 static void half_flip_all(UBYTE *d, ULONG bytes) { UWORD *p = (UWORD *)d; for (UWORD n = bytes >> 1; n; n--, p++) *p = half_flip(*p); }
-static void load_stage(void) {
+static void load_stage(UWORD asks) {                              // asks: waits for fire at the end
     UBYTE *work = packed + ((PACKED_2 + 1023) & ~511); UWORD start = fields; if (!spinning) disk_on();
     enum { FREE_TO = 0x80000 - SOUND_BYTES - BEAST_BYTES - 72, WORK = PACKED_AT + PACKED_2 + 1024 };   // the beast, the tiles, her brother, then the back layer: each is unpacked below the ones that are already in place
     _Static_assert(PACKED_AT + PACKED_1 + 1024 + ALL_LINES * 4UL <= 0x80000 - SOUND_BYTES - 8 && PACKED_AT + PACKED_1 + 1024 + UNSOUND_WORK <= 0x80000 - SOUND_BYTES - 8 && PACKED_2 < PACKED_1 && WORK + BEAST_BYTES <= FREE_TO && WORK + TILE_BYTES <= FREE_TO - TILE_BYTES, "no room to unpack");
@@ -68,6 +68,8 @@ static void load_stage(void) {
     unpack(packed + AT_MUSIC, music_bin);
     unpack(packed + AT_MAP, work); for (UWORD i = 0; i < MAP_WORDS; i++) map_bin[i] = work[i] << 8 | work[i + MAP_WORDS];
     while (disk.busy) {}
-    disk_off(); loading.ms = (ULONG)(UWORD)(fields - start) * 1000 / 60; loading.errors = disk.errors; hw.intena = 0x7fff; hw.intreq = 0x7fff;
+    disk_off(); loading.ms = (ULONG)(UWORD)(fields - start) * 1000 / 60; loading.errors = disk.errors;
+    if (asks) { words(192, 0, press_fire); fire_pressed(1); while (!fire_pressed(0)) {} }
+    hw.intena = 0x7fff; hw.intreq = 0x7fff;
     hw.dmacon = 0x7fff; for (UWORD i = 0; i < 8; i++) hw.spr[i].ctl = 0;   // no trace of the hint's sprites
 }

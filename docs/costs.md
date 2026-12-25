@@ -84,7 +84,7 @@ What switching one thing off saves, measured before her brother was redrawn:
 
 ## Program
 
-**143,028 bytes, of 176,128 at most.** The title, credits and loading screen take 1.4 KB of it. The boot block loads it in one piece at `0x54000`, below its own stack, so this is the limit on new code. Its tables count too. The lines of the beast's, her brother's and the flame's sprites used to be part of it, and are now loaded from the disk with the stage. It has only been tried in the emulator, with Kickstart 1.2, 1.3, 2 and 3.1. The boot block itself is 458 bytes, of 1,024 at most, with the [check for the wrong kind of Amiga](8-technical.md#the-wrong-kind-of-amiga).
+**143,208 bytes, of 176,128 at most.** The title, credits and loading screen take 1.6 KB of it. The boot block loads it in one piece at `0x54000`, below its own stack, so this is the limit on new code. Its tables count too. The lines of the beast's, her brother's and the flame's sprites used to be part of it, and are now loaded from the disk with the stage. It has only been tried in the emulator, with Kickstart 1.2, 1.3, 2 and 3.1. The boot block itself is 458 bytes, of 1,024 at most, with the [check for the wrong kind of Amiga](8-technical.md#the-wrong-kind-of-amiga).
 
 The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB further along the disk too, to make room (`STAGE_SECTOR` in `load.h`, and `tools/disk.py`).
 
@@ -129,7 +129,7 @@ The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB fu
 | **Used** | **458** |
 | **Spare** | **54** |
 
-**Started from VS Code, there is almost nothing spare.** AmigaDOS loads the program there, and takes some of the expansion for itself. A build of 458 KB (469,124 bytes, by `size build/a.elf`) starts. One of 460 KB (470,576) didn't: its variables ended up in chip RAM, were overwritten, and it hung while loading. The disk doesn't have this problem.
+**Started from VS Code, there is almost nothing spare.** AmigaDOS loads the program there, and takes some of the expansion for itself. A build of 458 KB (469,340 bytes, by `size build/a.elf`) starts. One of 460 KB (470,576) didn't: its variables ended up in chip RAM, were overwritten, and it hung while loading. The disk doesn't have this problem.
 
 ## Disk
 
