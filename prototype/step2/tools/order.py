@@ -26,7 +26,7 @@ if __name__ == '__main__':
             if min(tries)[0] >= best: return best, full(m)
             best, m = min(tries)
     def front_job(k):                                                        # every order there is
-        t = rd('tiles').reshape(-1, 16, 3, 2); tiles = [drawn(FRONT)[sum(np.unpackbits(t[:, :, p], axis=2).astype(int) << p for p in range(3))].reshape(-1, 16)]; pics = [figures('beast'), figures('brother'), tiles]
+        t = np.concatenate([rd('forest_tiles'), rd('village_tiles')]).reshape(-1, 16, 3, 2); tiles = [drawn(FRONT)[sum(np.unpackbits(t[:, :, p], axis=2).astype(int) << p for p in range(3))].reshape(-1, 16)]; pics = [figures('beast'), figures('brother'), tiles]
         return min((sum(size(x, 3, list(m)) for x in pics), list(m)) for m in itertools.islice(itertools.permutations(range(1, 8)), k, None, 16))
     with ProcessPoolExecutor(mp_context=multiprocessing.get_context('fork')) as pool: h = min(pool.map(heroine_job, range(8))); f = min(pool.map(front_job, range(16)))
     print('FRONT =', f[1]); print('HEROINE =', h[1]); print('sizes with zlib:', *f[:1], *h[:1], 'and now', size(heroine(), 4, HEROINE))

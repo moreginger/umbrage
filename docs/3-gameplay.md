@@ -164,7 +164,7 @@ Throwing stones is left out for now, to keep it simple.
 
 ## Stage 2: the village
 
-The outline was agreed on 2026-12-25. The details and all numbers are *(proposed)*. Nothing is built.
+The outline was agreed on 2026-12-25. The details and all numbers are *(proposed)*. [Prototype step 2](../prototype/step2/README.md) has the street, the sky and the forest's chase in it, 15 sections long. Nothing below is built yet except the red claws and the length.
 
 **Between the stages:** at the shrine, whoever takes the blow, her brother's torch burns the beast's throwing arm.
 

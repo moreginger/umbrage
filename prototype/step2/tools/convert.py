@@ -5,8 +5,8 @@ import math, os, struct, sys
 import numpy as np
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '../../..')
-sys.path[:0] = [os.path.join(ROOT, 'art/placeholder'), os.path.join(ROOT, 'art/heroine'), os.path.join(ROOT, 'art/forest')]
-import draw as d, dual as D, heroine as H, forest as W
+sys.path[:0] = [os.path.join(ROOT, 'art/placeholder'), os.path.join(ROOT, 'art/heroine'), os.path.join(ROOT, 'art/forest'), os.path.join(ROOT, 'art/village')]
+import draw as d, dual as D, heroine as H, forest as W, street
 from order import FRONT, HEROINE
 
 OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True)
@@ -29,10 +29,7 @@ d.flame = lambda f, p, *a, **k: tip.append(p)               # the flame is a spr
 # ---- the front layer's 7 colours, in the order forest.py numbers them -----
 ids = [I[n] for n in ('ink', 'fire1', 'hide2', 'hide3', 'hide1', 'wood1', 'leaf1')]                # fire1 is kept for the torch
 code = np.zeros(len(d.NAMES)+1, int); code[ids] = np.arange(1, 8)           # -1 lands on the last entry: transparent
-lines, seen = W.front_lines(); hexes = lambda t: [int(v, 16) for v in t]
-hdr.append('// colours 1 to 7 at the top of the picture, then one change for each line of the front layer: which colour register, and the new colour'); table('pal_front', renumber(hexes(W.FIXED.get(i) or W.STOPS[i][0][1] for i in range(1, 8)), FRONT))
 hdr.append('// the numbers of those colours\nenum { '+', '.join(f'C_{n}={FRONT[i]}' for i, n in enumerate(('INK', 'FIRE', 'TAN', 'PALE', 'BROWN', 'WOOD', 'LEAF'), 1))+' };')
-table('front_table', [v for r, c in lines for v in ((0x1fe, 0) if r in W.FIXED else (0x180+FRONT[r]*2, int(c, 16)))])
 
 # The beast and brother: what the blitter draws, and what each one's sprite draws over it, for either way they face. A line of the sprite is three words: high, the register for low, low
 sys.path[:0] = [os.path.join(ROOT, 'art/beast'), os.path.join(ROOT, 'art/brother'), os.path.join(ROOT, 'art/heroine'), os.path.dirname(os.path.abspath(__file__))]
@@ -164,28 +161,29 @@ pages = Q.hints(sprites, her_picture, shade, T.stick(4), [(q[0]//2, q[9]) for q 
 for i, q in enumerate(pages): write(f'hint{i}', q)
 write('credits', Q.CREDITS.lstrip('\n').encode()+b'\0'); hdr.append(f'enum {{ HINTS={len(pages)}, HINT_BYTES={max(map(len, pages))}, SURFACE={Q.SURFACE} }};   // the most that one takes, unpacked')
 
-# ---- forest: 16x16 tiles, and sections of 16 columns by 16 rows that can follow each other in any order --------------
-secs = W.sections(); uniq = {}; m = []; boxes = []; first = []
-for q in secs:
-    for x in range(0, W.SEC, 16):
-        for y in range(0, HGT, 16): m.append(uniq.setdefault(front(q.pic[y:y+16, x:x+16]), len(uniq)))
-    first.append(len(boxes)); boxes += q.boxes
-still = len(uniq); moves = []; starts = []                                    # tiles that move: the row and the tile for each pose, in order of column
-for cells in W.cells():
-    for x in range(W.SEC//16):
-        starts.append(len(moves))
-        for c, r, t in cells:
-            if c == x: moves.append((r, [uniq.setdefault(front(np.frombuffer(q, np.uint8).reshape(16, 16)), len(uniq))*96 for q in t]))
-starts.append(len(moves)); table('move_first', starts)
-hdr.append(f'struct Move {{ UWORD row, tile[{W.POSES}]; }}; static const struct Move moves[] = {{{",".join("{%d,{%s}}" % (r, ",".join(map(str, t))) for r, t in moves)}}};')
-n = len(uniq); print('forest tiles', still, 'and', n-still, 'more that move, in', len(moves), 'places'); assert n <= 682 and GROUND == W.GROUND
-write('tiles', b''.join(uniq)); write('map', struct.pack(f'>{len(m)}H', *[v*96 for v in m]))
-hdr.append(f'// left and right from the start of the section, top and bottom above the ground, and what it is: see forest.py\nstruct Box {{ WORD x0, x1, top, bottom; UWORD kind; }}; static const struct Box section_boxes[] = {{{",".join("{%d,%d,%d,%d,%d}" % b for b in boxes)}}};')
-table('rises', [e for q in secs for e in q.edges], 'BYTE'); hdr.append(f'enum {{ HIGHEST={max(max(q.edges) for q in secs)} }};   // the ground at the 17 edges of the columns of each section')
-table('section_first', first+[len(boxes)], 'UBYTE'); table('section_group', [q.group for q in secs], 'UBYTE')
-hdr.append(f'enum {{ LEDGE, SOLID, ROOTS, THORNS }}; enum {{ TILES={n}, SECTIONS={len(secs)}, SECTION_COLS=16, MAP_ROWS={HGT//16}, GROUND={GROUND}, MOST_BOXES={max(len(q.boxes) for q in secs)} }};')
+# ---- the stages --------------------------------------------------------------
+# What belongs to one stage is loaded with it: its tiles, back layer and map, and a block of tables. The tables of both stages have the same layout, "struct Tables", so the program finds them in the same place.
+hexes = lambda t: [int(v, 16) for v in t]
+def front_layer(name):
+    """16x16 tiles, and sections of 16 columns by 16 rows that can follow each other in any order. Gives the tables."""
+    lines, _ = W.front_lines(); secs = W.sections(); uniq = {}; m = []; boxes = []; first = []
+    for q in secs:
+        for x in range(0, W.SEC, 16):
+            for y in range(0, HGT, 16): m.append(uniq.setdefault(front(q.pic[y:y+16, x:x+16]), len(uniq)))
+        first.append(len(boxes)); boxes += q.boxes
+    still = len(uniq); moves = []; starts = []                                # tiles that move: the row and the tile for each pose, in order of column
+    for cells in W.cells():
+        for x in range(W.SEC//16):
+            starts.append(len(moves))
+            for c, r, t in cells:
+                if c == x: moves.append((r, [uniq.setdefault(front(np.frombuffer(q, np.uint8).reshape(16, 16)), len(uniq))*96 for q in t]))
+    starts.append(len(moves)); n = len(uniq); print(name, 'tiles', still, 'and', n-still, 'more that move, in', len(moves), 'places'); assert n <= 682 and GROUND == W.GROUND
+    write(name+'_tiles', b''.join(uniq)); write(name+'_map', struct.pack(f'>{len(m)}H', *[v*96 for v in m])); hdr.append(f'enum {{ {name.upper()}_TILES={n}, {name.upper()}_SECTIONS={len(secs)} }};')
+    return {'pal_front': renumber(hexes(W.FIXED.get(i) or W.STOPS[i][0][1] for i in range(1, 8)), FRONT), 'front_table': [v for r, c in lines for v in ((0x1fe, 0) if r in W.FIXED else (0x180+FRONT[r]*2, int(c, 16)))],
+            'section_boxes': [v for b in boxes for v in b], 'move_first': starts, 'tile_moves': [v for r, t in moves for v in (r, *t)], 'rises': [e for q in secs for e in q.edges], 'section_first': first+[len(boxes)], 'section_group': [q.group for q in secs]}, secs
+forest, secs = front_layer('forest'); most = [max(len(q.boxes) for q in secs)]; high = [max(max(q.edges) for q in secs)]
 
-# ---- grass: masked pieces laid over the tiles, at most one in each column. Three words a line, one for each plane --
+# grass: masked pieces laid over the tiles, at most one in each column. Three words a line, one for each plane. Only the forest has it
 G = b''; kinds = []
 for k in range(len(W.KINDS)):
     at = []
@@ -193,14 +191,13 @@ for k in range(len(W.KINDS)):
         if W.poses(k)[pose] != pose: at.append(None); continue
         up, a = W.grass(k, pose); at.append(len(G)); G += front(a)
     kinds.append((up, len(a), [at[W.poses(k)[i]] for i in range(4)]))
-write('grass', G); hdr.append('// how far each kind reaches above the ground, its height, and where each pose is. Then the kind and the top line for each column of each section')
-hdr.append(f'struct Kind {{ UWORD up, h, at[4]; }}; static const struct Kind grass_kinds[] = {{{",".join("{%d,%d,{%s}}" % (u, h, ",".join(map(str, a))) for u, h, a in kinds)}}}; enum {{ KINDS={len(kinds)}, GRASS_BYTES={len(G)}, BRAMBLE={W.BRAMBLE} }};')
-table('lawns', [(g[1]-kinds[g[0]][0])*256+g[0]+1 if g else 0 for q in secs for g in q.lawn]); print('grass', len(G)*2, 'bytes when it is laid out for the blitter')
+hdr.append(f'enum {{ KINDS={len(kinds)}, GRASS_BYTES={len(G)}, BRAMBLE={W.BRAMBLE} }};'); print('grass', len(G)*2, 'bytes when it is laid out for the blitter')
+forest['lawns'] = [(g[1]-kinds[g[0]][0])*256+g[0]+1 if g else 0 for q in secs for g in q.lawn]; forest['grass_kinds'] = [v for u, h, a in kinds for v in (u, h, *a)]; forest['grass_art_bin'] = list(struct.unpack(f'>{len(G)//2}H', G))
 
-# ---- back layer: repeating, 2 bitplanes, three copper colours a line. --
-reg = W.back(); write('back', planes(reg, 2)); hdr.append(f'enum {{ BACK_H={W.BACK_H}, BACK_W={W.BACK_W} }};')
-table('sky_table', [rgb4(c*17) for c in W.SKY[:240]]); # One of the three changes on each line, whichever is furthest from what it should be, or has waited longest
-SKY_ENDS = 165; hdr.append(f'enum {{ SKY_ENDS={SKY_ENDS} }};   // from here down there is no sky, moon or sun'); assert not (reg[SKY_ENDS-1:] == 0).any()
+# the forest's back layer: repeating, 2 bitplanes, three copper colours a line
+reg = W.back(); write('forest_back', planes(reg, 2)); SKY_ENDS = 165; assert not (reg[SKY_ENDS-1:] == 0).any()
+hdr.append(f'enum {{ FOREST_BACK_H={W.BACK_H}, BACK_W={W.BACK_W}, SKY_ENDS={SKY_ENDS} }};   // from here down there is no sky, moon or sun')
+forest['sky_table'] = [rgb4(c*17) for c in W.SKY[:240]]
 # The sun, drawn by the copper with the colour of the sky. For each line: the register value it waits for, and four colours one after another, the last of them the sky again.
 # The copper can't change a colour, wait, and change it again in less than 32 pixels, and the sun is narrower than that at the top. But it can change it again without waiting, 8 or 12 pixels on.
 # Which of the two depends on where it starts, because the picture takes one of its turns in every 16 pixels. The places were read from the emulator's record of the bus.
@@ -211,15 +208,46 @@ for y, row in zip(range(139, 164), rows):
     sun = np.array([np.interp(y, ys, cs[:, k]) for k in range(3)]); x, *tones = SUN_ROWS[row]; suns.append(0x3c+(x >> 1) | 1)
     for t in tones+[0]: c = W.SKY[y] if not t else np.floor(W.SKY[y]*.35+sun*.65+.5 if t == 1 else sun+(.75 if y % 2 else .25)).clip(0, 15).astype(int); suns.append(rgb4(c*17))
 suns += [0]*5
-table('sun_table', suns)
-now = [np.array(t[0]) for t in (W.BACK_A, W.BACK_B, W.BACK_C)]; hdr.append('static const UWORD back_top[3] = {%s};' % ','.join(str(rgb4(q*17)) for q in now)); pairs = []; since = [0]*3; off = 0
+forest['sun_table'] = suns
+# One of the three back colours changes on each line, whichever is furthest from what it should be, or has waited longest
+now = [np.array(t[0]) for t in (W.BACK_A, W.BACK_B, W.BACK_C)]; forest['back_top'] = [rgb4(q*17) for q in now]; pairs = []; since = [0]*3; off = 0
 for y in range(W.BACK_H):
     want = [np.array(t[y]) for t in (W.BACK_A, W.BACK_B, W.BACK_C)]; k = max(range(3), key=lambda k: (int((np.abs(want[k]-now[k])**2).sum()), y-since[k])); now[k] = want[k]; since[k] = y; pairs += [0x192+k*2, rgb4(want[k]*17)]
     far = [int(np.abs(p-q).max()) for p, q in zip(want, now)]; off += sum(far); assert max(far) <= 1
-table('back_table', pairs); print('back colours:', off, 'times one step off, in', W.BACK_H*3)
+forest['back_table'] = pairs; print('back colours:', off, 'times one step off, in', W.BACK_H*3)
+# the stars, moon and sun: two copper writes for each line of the screen. Then the stars that can twinkle: the line, and the 16 pixels
+heavens, _, stars = W.heavens(); forest['heavens_table'] = [v for q in heavens for w in q for v in w]; forest['stars'] = [v for q in stars for v in q]; hdr.append(f'enum {{ STARS={len(stars)} }};')
 
-H, _, stars = W.heavens(); hdr.append('// the stars, moon and sun: two copper writes for each line of the screen. Then the stars that can twinkle: the line, and the 16 pixels')
-table('heavens_table', [v for q in H for w in q for v in w]); table('stars', [v for q in stars for v in q]); hdr.append(f'enum {{ STARS={len(stars)} }};')
+# the village's front layer, then its sky and back layer: see art/village
+street.use(); village, secs = front_layer('village'); village['lawns'] = [0]*(len(secs)*16); most.append(max(len(q.boxes) for q in secs)); high.append(max(max(q.edges) for q in secs))
+import village as V
+reg = V.distance(); write('village_back', planes(reg[V.SPLIT:], 2)); assert not (reg[SKY_ENDS-1:] == 0).any() and V.BW == W.BACK_W
+hdr.append(f'enum {{ VILLAGE_BACK_H={W.BACK_H-V.SPLIT}, SPLIT={V.SPLIT}, TALL_AT={V.TALL_AT}, TOWER_FOOT={V.FOOT}, AHEAD_MOST={V.AHEAD}, BACK_FIRST={rgb4(V.A[V.FIRST]*17)}, BACK_SECOND={rgb4(V.B[V.FIRST]*17)} }};')
+village['sky_table'] = [rgb4(c*17) for c in V.SKY[:240]]; village['back_table'] = [v for k, c in V.colours() for v in (0x192+k*2, rgb4(np.array(c)*17))]; village['tower_table'] = [rgb4(c*17) for c in V.tower()]
+village['smoke_sway'], village['smoke_stretch'], village['smoke_sine'] = V.SWAY, V.STRETCH, V.SINE; village['ember_swing'] = [round(a*math.sin(2*math.pi*i/64)) for a in (2, 3, 5, 7) for i in range(64)]
+
+hdr.append(f"""enum {{ LEDGE, SOLID, ROOTS, THORNS }}; enum {{ SECTION_COLS=16, MAP_ROWS={HGT//16}, GROUND={GROUND}, MOST_BOXES={max(most)}, HIGHEST={max(high)} }};   // HIGHEST: how far the ground rises
+struct Box {{ WORD x0, x1, top, bottom; UWORD kind; }};              // left and right from the start of the section, top and bottom above the ground, and what it is: see forest.py
+struct Move {{ UWORD row, tile[{W.POSES}]; }};
+struct Kind {{ UWORD up, h, at[4]; }};                               // a kind of grass: how far it reaches above the ground, its height, and where each pose is""")
+EVERY = [('UWORD', 'pal_front', 'colours 1 to 7 at the top of the picture'), ('UWORD', 'front_table', 'then one change for each line of the front layer: which colour register, and the new colour'), ('UWORD', 'back_table', 'the same for the back layer'), ('UWORD', 'sky_table', 'the sky, for each line of the screen'),
+         ('struct Box', 'section_boxes', 'what can be stood on, and what is in the way'), ('UWORD', 'move_first', 'the first tile that moves in each column'), ('struct Move', 'tile_moves', 'its row, and the tile for each pose'), ('UWORD', 'lawns', 'the kind of grass and its top line for each column of each section'),
+         ('BYTE', 'rises', 'the ground at the 17 edges of the columns of each section'), ('UBYTE', 'section_first', 'the first box of each section'), ('UBYTE', 'section_group', 'which third of the stage it is for')]
+OWN = [[('UWORD', 'back_top', 'the three back colours at the top'), ('UWORD', 'heavens_table', 'two copper writes for each line'), ('UWORD', 'sun_table', ''), ('UWORD', 'stars', 'the line and the 16 pixels of each that can twinkle'), ('struct Kind', 'grass_kinds', ''), ('UWORD', 'grass_art_bin', 'the pictures, without their masks')],
+       [('UWORD', 'tower_table', ''), ('BYTE', 'smoke_sway', ''), ('BYTE', 'smoke_stretch', ''), ('BYTE', 'smoke_sine', ''), ('BYTE', 'ember_swing', '')]]
+SIZE = {'UWORD': (1, 'H'), 'BYTE': (1, 'b'), 'UBYTE': (1, 'B'), 'struct Box': (5, 'h'), 'struct Move': (1+W.POSES, 'H'), 'struct Kind': (6, 'H')}
+def member(t, n, note, *stages):
+    each, code = SIZE[t]; most = max(len(q[n]) for q in stages); most += most & 1 if code in 'bB' else 0; assert not most % each
+    return f'{t} {n}[{most//each}];'+(f'   // {note}' if note else ''), [struct.pack(f'>{most}{code}', *q[n], *[0]*(most-len(q[n]))) for q in stages]
+text = 'struct Tables {\n'; blobs = [b'', b'']
+for q in EVERY: line, data = member(*q, forest, village); text += f'    {line}\n'; blobs = [a+b for a, b in zip(blobs, data)]
+text += '    union {\n'
+for i, (q, own) in enumerate(zip((forest, village), OWN)):
+    text += '        struct {\n'
+    for t in own: line, data = member(*t, q); text += f'            {line}\n'; blobs[i] += data[0]
+    text += '        };\n'
+hdr.append(text+'    };\n};\n'+'\n'.join(f'#define {n} tables.{n}' for _, n, _ in EVERY+OWN[0]+OWN[1])+f'\nenum {{ TABLE_BYTES={max(map(len, blobs))} }};')
+for n, q in zip(('forest', 'village'), blobs): write(n+'_tables', q)
 
 # ---- small font for the results page --------------------------------------
 from PIL import ImageDraw, ImageFont
@@ -227,6 +255,6 @@ font = ImageFont.load_default_imagefont(); blob = b''
 for c in range(32, 128):
     im = Image.new('1', (8, 8)); ImageDraw.Draw(im).text((1, -2), chr(c), fill=1, font=font); blob += np.packbits(np.asarray(im).astype(np.uint8), axis=1).tobytes()
 write('font', blob)
-for nm in ('arrows', 'font', 'grass'):                                # the rest is loaded from the disk: see stage.py
+for nm in ('arrows', 'font'):                                 # the rest is loaded from the disk: see stage.py
     hdr.append(f'EMBED {nm}_bin[] = {{\n#embed "{os.path.abspath(OUT)}/{nm}.bin"\n}};')
 open(os.path.join(OUT, 'assets.h'), 'w').write('\n'.join(hdr)+'\n')

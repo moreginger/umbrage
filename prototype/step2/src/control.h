@@ -319,7 +319,7 @@ static void control(UWORD stick) {
 #define D STICK_DOWN
 #define B STICK_FIRE
 #define H STICK_HIT
-static const UBYTE demo[][2] = {
+static const UBYTE forest_demo[][2] = {
     // a fallen trunk: run, turn back and stop, up against the trunk, a hop, a full jump, then over the trunk
     { 30, 0 }, { 14, L }, { 12, R }, { 20, 0 }, { 48, R }, { 14, 0 }, { 13, L }, { 4, R }, { 24, 0 }, { 3, U }, { 24, 0 }, { 14, U }, { 20, 0 }, { 8, R | U }, { 18, R },
     // on top of it, back to the edge to pull her brother up: down, and the rest goes by itself
@@ -340,16 +340,30 @@ static const UBYTE demo[][2] = {
     // brambles again: she waits in them for the others, then cuts them
     { 24, R }, { 100, 0 }, { 3, B | R }, { 22, 0 }, { 63, R }, { 14, R | U }, { 27, R }, { 14, R | U }, { 28, R }, { 14, R | U }, { 22, R }, { 14, R | U }, { 39, R }, { 6, 0 },
 };
+// The village: through its five sections, and then the same again. Each step lasts until she passes a place, counted from the first section, or for a number of updates
+static const struct { WORD to; UBYTE n, stick; } village_demo[] = {
+    { 0, 24, 0 }, { 186, 0, R }, { 0, 12, R | U }, { 238, 0, R }, { 0, 14, R | U }, { 354, 0, R }, { 0, 14, R | U }, { 0, 30, U }, { 470, 0, R }, { 0, 16, 0 },   // the rick, the shed, and the roof of the house
+    { 0, 22, B | R }, { 0, 14, 0 }, { 650, 0, R }, { 0, 8, 0 }, { 0, 20, B | R }, { 0, 20, 0 },                                   // an arrow from the roof, and one in the street
+    { 0, 3, B | L }, { 0, 18, 0 }, { 0, 3, B | L }, { 0, 20, 0 }, { 0, 3, B | L }, { 0, 20, 0 }, { 0, 3, B | L }, { 0, 16, 0 },   // the sickle
+    { 920, 0, R }, { 0, 12, R | U }, { 1013, 0, R }, { 0, 14, R | U }, { 0, 34, U }, { 1106, 0, R }, { 0, 14, R | U }, { 1360, 0, R },    // up from the other rick, and over the hole in the roof
+    { 0, 12, 0 }, { 0, 22, B | L }, { 0, 255, 0 }, { 0, 255, 0 }, { 0, 255, 0 }
+};
 #undef R
 #undef L
 #undef U
 #undef D
 #undef B
 #undef H
-enum { DEMO = 1895, DEMO_NEAR = 1045, DEMO_ALONE = 380 };                                      // how long it all takes, when the beast comes close, and how long it stays away at first
+static const UWORD demo_times[STAGES][3] = { { 1895, 1045, 380 }, { 640, 250, 200 } };   // how long it all takes, when the beast comes close, and how long it stays away at first
+#define DEMO demo_times[stage][0]
+#define DEMO_NEAR demo_times[stage][1]
+#define DEMO_ALONE demo_times[stage][2]
 static UWORD demo_stick(UWORD t) {
     if (cfg.demo > 1) { static UWORD seed, now; if (!t) seed = cfg.demo; if (!(t & 7)) { seed = seed * 25173 + 13849; now = seed >> 8 & 31; return seed >> 13 ? now : now | STICK_HIT; } return now; }   // test scripts: anything at all
-    UWORD n = t % DEMO; for (UWORD i = 0; i < sizeof demo / 2; i++) { if (n < demo[i][0]) return demo[i][1]; n -= demo[i][0]; } return 0;
+    static UWORD at, n; static WORD from;
+    if (stage == FOREST) { n = t % DEMO; for (UWORD i = 0; i < sizeof forest_demo / 2; i++) { if (n < forest_demo[i][0]) return forest_demo[i][1]; n -= forest_demo[i][0]; } return 0; }
+    if (!(t % DEMO)) { at = n = 0; from = START * 256 + t / DEMO * 1280; }
+    if (village_demo[at].to ? (WORD)(her.x >> 4) - from >= village_demo[at].to : n >= village_demo[at].n) { at++; n = 0; } n++; return village_demo[at].stick;
 }
 
 #include "beast.h"

@@ -35,8 +35,10 @@ def changes(b, c): return (np.frombuffer(b, np.uint8) ^ np.frombuffer(c, np.uint
 # The biggest first, so that the disk is still busy while they are rebuilt, and little is left to do when it finishes.
 # Both of the heroine's directions are drawn on their own. The left one is stored as its changes from the mirrored right one, which are few
 right = heroine('hero')
-parts = {'samples': rd('samples')+rd('effects'), 'right': right, 'lines': b''.join(rd('lines')[k::4] for k in range(4)), 'guards': guards(rd('guards')), 'left': changes(heroine('hero_left'), mirrored(right)), 'beast': figures('beast'), 'tiles': tiles(rd('tiles')),
-         'brother': figures('brother'), 'back': picture(rd('back'), int(re.search(r'BACK_W=(\d+)', A)[1])//8, 2), 'music': rd('music'), 'map': rd('map')[0::2]+rd('map')[1::2]}
+parts = {'samples': rd('samples')+rd('effects'), 'right': right, 'lines': b''.join(rd('lines')[k::4] for k in range(4)), 'guards': guards(rd('guards')), 'left': changes(heroine('hero_left'), mirrored(right)), 'beast': figures('beast'),
+         'brother': figures('brother'), 'music': rd('music')}
+STAGES = 'forest', 'village'                                                   # then what belongs to one stage
+for n in STAGES: parts.update({n+'_tiles': tiles(rd(n+'_tiles')), n+'_back': picture(rd(n+'_back'), int(re.search(r'BACK_W=(\d+)', A)[1])//8, 2), n+'_tables': rd(n+'_tables'), n+'_map': rd(n+'_map')[0::2]+rd(n+'_map')[1::2]})
 def pack(n):
     f = f'{P}/{n}'; b = parts[n]; kind, tool = ('.sound', sound.__file__) if n == 'samples' else ('.zx5', PACKER)      # sound has a packer of its own: ../../sound
     if not (os.path.exists(f+kind) and os.path.getmtime(f+kind) > os.path.getmtime(tool) and os.path.exists(f+'.bin') and open(f+'.bin', 'rb').read() == b):
@@ -46,15 +48,17 @@ def pack(n):
     return open(f+kind, 'rb').read()
 first = [f'hint{i}' for i in range(int(re.search(r'HINTS=(\d+)', A)[1]))]+['credits']; parts.update((n, rd(n)) for n in first)    # these load before the stage: see src/title.h
 with ThreadPoolExecutor() as pool: packed = dict(zip(parts, pool.map(pack, parts)))
-blob = b''; h = '// made by tools/stage.py: where each part is in the packed file. It is loaded in two goes, and the second starts at a new sector\n'; second = 0
+h = '// made by tools/stage.py: where each part is in the packed file. It is loaded in goes, and each starts at a new sector: 1 and 2 are what all the stages share\n'
 pages = b''; at = []
 for n in first: at.append(len(pages)); pages += packed[n]; print(f'{n:8} {len(parts.pop(n)):7} {len(packed[n]):6}')
 h += f'#define PACKED_HINTS {len(pages)}\n#define AT_CREDITS {at.pop()}\nstatic const UWORD hint_at[] = {{{",".join(map(str, at))}}};\n'; pages += bytes(-len(pages) % 512); h += f'#define HINT_SECTORS {len(pages)//512}\n'
-for n in parts:
-    if n == 'beast': h += f'#define PACKED_1 {len(blob)}\n'; second = len(blob)+511 & ~511; h += f'#define SECOND_SECTOR {second//512}\n'; whole = blob.ljust(second, b'\0'); blob = b''
-    h += f'#define AT_{n.upper()} {len(blob)}\n'; blob += packed[n]+b'\0'*(len(packed[n]) & 1); print(f'{n:8} {len(parts[n]):7} {len(packed[n]):6}')
+goes = {'1': ['samples', 'right', 'lines', 'guards', 'left'], '2': ['beast', 'brother', 'music']}; goes.update((n.upper(), [k for k in parts if k.startswith(n+'_')]) for n in STAGES); blob = b''
+for go, names in goes.items():
+    blob += bytes(-len(blob) % 512); start = len(blob); h += f'#define SECTOR_{go} {start//512}\n'
+    for n in names: h += f'#define AT_{n.upper()} {len(blob)-start}\n'; blob += packed[n]+b'\0'*(len(packed[n]) & 1); print(f'{n:14} {len(parts[n]):7} {len(packed[n]):6}')
+    h += f'#define PACKED_{go} {len(blob)-start}\n'
 arr = lambda n, v: f'static const UBYTE {n}[] = {{{",".join(map(str, v))}}};\n'
 hero = [f[2] for f in frames('hero')]
-h += f'#define PACKED_2 {len(blob)}\n'; blob = whole+blob; h += f'#define FRAMES {len(hero)}\n#define TALLEST {max(hero)}\n'+arr('heights', hero)+arr('pairs', [f[1] for f in frames('hero')])+'#define PAIRS(f) pairs[f]\n'
+h += f'#define FRAMES {len(hero)}\n#define TALLEST {max(hero)}\n'+arr('heights', hero)+arr('pairs', [f[1] for f in frames('hero')])+'#define PAIRS(f) pairs[f]\n'
 for n in ('beast', 'brother'): h += arr(n+'_size', [v for f in frames(n) for v in f[1:3]])
 open(f'{B}/stage.h', 'w').write(h); open(f'{B}/stage.bin', 'wb').write(pages+blob); print('stage file', len(blob), 'bytes, from', sum(map(len, parts.values())))

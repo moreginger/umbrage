@@ -1,10 +1,11 @@
 // Unpacks art from the disk and puts it back in the game's order. unpack() waits by itself for what is still loading.
 // "heights", FRAMES and TALLEST describe the heroine: the script that packs the art writes them.
-static void unpack(const UBYTE *s, UBYTE *d) {
+// These two have to be inline: as functions of their own they would have the same names as the routines they call, and call themselves.
+INLINE void unpack(const UBYTE *s, UBYTE *d) {
     register const UBYTE *a0 ASM("a0") = s; register UBYTE *a1 ASM("a1") = d; register volatile void *a3 ASM("a3") = &disk.arrived;
     __asm volatile("jsr unpack" : "+a"(a0), "+a"(a1) : "a"(a3) : "d0", "d1", "cc", "memory");
 }
-static const UBYTE *down(const UBYTE *s, UBYTE *d, UWORD step, UWORD lines) {
+INLINE const UBYTE *down(const UBYTE *s, UBYTE *d, UWORD step, UWORD lines) {
     register const UBYTE *a0 ASM("a0") = s; register UBYTE *a1 ASM("a1") = d; register ULONG d0 ASM("d0") = lines, d1 ASM("d1") = step;
     __asm volatile("jsr down" : "+a"(a0), "+a"(a1), "+d"(d0), "+d"(d1) : : "cc", "memory"); return a0;
 }

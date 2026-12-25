@@ -1,6 +1,16 @@
-// Loads from the disk, in two parts: the hints and credits while the title is shown, then the stage's art and music, once. The loader is ../../loader/src/disk.h.
-// What the display, blitter and sound need goes to the top of chip memory and stays there. The rest goes in the expansion.
-enum { MAP_WORDS = SECTIONS * SECTION_COLS * MAP_ROWS, FIRST_SECTOR = 32 * 11, STAGE_SECTOR = FIRST_SECTOR + HINT_SECTORS, TILE_BYTES = TILES * 96, BACK_ROW = 92, BACK_BYTES = BACK_H * BACK_ROW * 2 };   // the back layer is widened to 92 bytes a row, so it can wrap
+// Loads from the disk, in goes: the hints and credits while the title is shown, then what all the stages share, once, and then what belongs to the stage. The loader is ../../loader/src/disk.h.
+// What the display, blitter and sound need goes to the top of chip memory and stays there: first what is shared, and the stage's below it. The rest goes in the expansion.
+enum { FOREST, VILLAGE, STAGES };
+#ifndef STAGE
+#define STAGE FOREST                                              // where the game starts. To try the other one: F7, or make EXTRA=-DSTAGE=1
+#endif
+static UWORD stage = STAGE;
+static const struct Place { UWORD sector, sections, tiles, back_h; ULONG packed, at_tiles, at_back, at_tables, at_map; } places[STAGES] = {
+    { SECTOR_FOREST, FOREST_SECTIONS, FOREST_TILES, FOREST_BACK_H, PACKED_FOREST, AT_FOREST_TILES, AT_FOREST_BACK, AT_FOREST_TABLES, AT_FOREST_MAP },
+    { SECTOR_VILLAGE, VILLAGE_SECTIONS, VILLAGE_TILES, VILLAGE_BACK_H, PACKED_VILLAGE, AT_VILLAGE_TILES, AT_VILLAGE_BACK, AT_VILLAGE_TABLES, AT_VILLAGE_MAP }
+};
+#define MOST(a, b) ((a) > (b) ? (a) : (b))
+enum { MAP_WORDS = MOST(FOREST_SECTIONS, VILLAGE_SECTIONS) * SECTION_COLS * MAP_ROWS, FIRST_SECTOR = 32 * 11, STAGE_SECTOR = FIRST_SECTOR + HINT_SECTORS, BACK_ROW = 92, SMOKE_ROW = 100, SMOKE_ROWS = 148, SMOKE_BYTES = SMOKE_ROW * SMOKE_ROWS, SMOKE_GAP = BACK_ROW * 4 };   // the back layer is widened to 92 bytes a row, so it can wrap. The gap is empty: the planes pass through it, see sky.h
 #define EVEN __attribute__((aligned(4)))
 enum { SOUND_BYTES = SAMPLE_BYTES + EFFECT_BYTES };                // the music, then the effects
 static UBYTE hero_bin[HERO_BYTES] EVEN, hero_left_bin[HERO_BYTES] EVEN, brother_mem[BROTHER_BYTES] EVEN, music_bin[MUSIC_BYTES] EVEN; static UWORD map_bin[MAP_WORDS], beast_accents[ALL_LINES * 2];   // the lines of sprites 6 and 7: the beast's, her brother's, then the flame's
@@ -10,9 +20,11 @@ static ULONG guard_bin[GUARD_BYTES / 4];                                   // wh
 static UBYTE soft_drums[DRUM_BYTES] EVEN;                                  // the drums at half the loudness, for the processor only. Made while loading
 static UBYTE *const chip_samples = (UBYTE *)(0x80000 - ((SOUND_BYTES + 7) & ~7));
 #define chip_beast (chip_samples - ((BEAST_BYTES + 7) & ~7))
-#define chip_tiles (chip_beast - TILE_BYTES)
-#define chip_back (chip_tiles - BACK_BYTES - 8)
-#define CHIP_END ((ULONG)chip_back)                            // chip() stops here
+// where the stage's own go: the tiles, the back layer, and in the village the smoke. That is in the same 64 KB as the back layer, so that the copper only changes half of each address
+#define TILES_AT(n) (0x80000 - ((SOUND_BYTES + 7) & ~7) - ((BEAST_BYTES + 7) & ~7) - (n) * 96UL)
+#define BACK_AT(n, h) (TILES_AT(n) - (h) * (BACK_ROW * 2UL) - 8)
+#define CHIP_SMOKE ((UBYTE *)(BACK_AT(VILLAGE_TILES, VILLAGE_BACK_H) - SMOKE_BYTES - SMOKE_GAP))
+static UBYTE *chip_tiles, *chip_back;
 
 // ---- a page of text, also used for the results ----
 static UBYTE *const page = (UBYTE *)0x400; static UWORD page_at;
@@ -35,12 +47,12 @@ __attribute__((used)) void blank_done(void) {                  // the vertical b
     hw.intreq = INTF_VERTB; hw.intreq = INTF_VERTB; fields++; if (showing.on) hint_tick(); disk_tick();
     if (disk.trouble != asked) { UWORD at = page_at; asked = disk.trouble; page_at = 220; put(4, asked ? "Is the Umbrage disk in the drive?" : "                                 "); page_at = at; }
 }
-static void load_hints(UWORD pages) {                            // and the title, if there is someone to see it
+static void load_hints(UWORD pages, UWORD n) {                   // and the title, if there is someone to see it. n: which hint comes up without it
     hw.dmacon = 0x7fff; if (pages) title(); else clear_page(); show_page(); disk_raw = (UBYTE *)0x4000;                  // chip memory that setup() will use later
     *(volatile APTR *)0x64 = (APTR)disk_int; *(volatile APTR *)0x6c = (APTR)blank_int; fields = 0; showing.on = 0;
     hw.intreq = 0x7fff; hw.intena = INTF_SETCLR | INTF_INTEN | INTF_VERTB | INTF_DSKBLK;
     disk_on(); spinning = 1; disk_start(FIRST_SECTOR, PACKED_HINTS, packed);
-    UWORD n = pages ? front_pages() : 0; while (disk.busy) {}
+    if (pages) n = front_pages(); while (disk.busy) {}
 #ifdef HINT
     n = HINT;                                                      // to look at one of them: make EXTRA=-DHINT=2
 #endif
@@ -48,27 +60,36 @@ static void load_hints(UWORD pages) {                            // and the titl
 }
 static UWORD half_flip(UWORD x) { x = x >> 8 | x << 8; return (x >> 4 & 0x0f0f) | (x << 4 & 0xf0f0); }   // the beast and her brother are kept half flipped: see "Flipping" in Technical
 static void half_flip_all(UBYTE *d, ULONG bytes) { UWORD *p = (UWORD *)d; for (UWORD n = bytes >> 1; n; n--, p++) *p = half_flip(*p); }
-static void load_stage(UWORD asks) {                              // asks: waits for fire at the end
-    UBYTE *work = packed + ((PACKED_2 + 1023) & ~511); UWORD start = fields; if (!spinning) disk_on();
-    enum { FREE_TO = 0x80000 - SOUND_BYTES - BEAST_BYTES - 72, WORK = PACKED_AT + PACKED_2 + 1024 };   // the beast, the tiles, her brother, then the back layer: each is unpacked below the ones that are already in place
-    _Static_assert(PACKED_AT + PACKED_1 + 1024 + ALL_LINES * 4UL <= 0x80000 - SOUND_BYTES - 8 && PACKED_AT + PACKED_1 + 1024 + UNSOUND_WORK <= 0x80000 - SOUND_BYTES - 8 && PACKED_2 < PACKED_1 && WORK + BEAST_BYTES <= FREE_TO && WORK + TILE_BYTES <= FREE_TO - TILE_BYTES, "no room to unpack");
-    _Static_assert(WORK + BROTHER_BYTES <= FREE_TO - TILE_BYTES && WORK + BACK_H * (BACK_W / 4) <= FREE_TO - TILE_BYTES - BACK_BYTES, "no room to unpack");
-    disk_start(STAGE_SECTOR, PACKED_1, packed);                                     // the sound, the heroine and the lines of the sprites. Then everything else, in the same place
+static void go(UWORD sector, ULONG bytes) { while (disk.busy) {} disk_start(STAGE_SECTOR + sector, bytes, packed); }   // one after another, all to the same place
+static SMALL void load_shared(void) {                           // the sound, the heroine, the beast, her brother and the music
+    UBYTE *work = packed + ((PACKED_2 + 1023) & ~511);
+    enum { FREE_TO = 0x80000 - SOUND_BYTES - BEAST_BYTES - 72, WORK = PACKED_AT + PACKED_2 + 1024 };
+    _Static_assert(PACKED_AT + PACKED_1 + 1024 + ALL_LINES * 4UL <= 0x80000 - SOUND_BYTES - 8 && PACKED_AT + PACKED_1 + 1024 + UNSOUND_WORK <= 0x80000 - SOUND_BYTES - 8 && PACKED_2 < PACKED_1 && WORK + BEAST_BYTES <= FREE_TO && WORK + BROTHER_BYTES <= FREE_TO, "no room to unpack");
+    go(SECTOR_1, PACKED_1);
     UBYTE *after = packed + ((PACKED_1 + 1023) & ~511);                    // free for now: the packed data ends before it, and the sound starts after it
     unsound(packed + AT_SAMPLES, chip_samples, SOUND_BYTES, after, (const UBYTE *volatile *)&disk.arrived); for (UWORD i = 0; i < DRUM_BYTES; i++) soft_drums[i] = (BYTE)chip_samples[DRUMS_AT + i] >> 1;
     unpack(packed + AT_RIGHT, hero_bin); heroine(hero_bin, 0, (ULONG *)after);
     { unpack(packed + AT_LINES, after); const UBYTE *s = after; UWORD *d = beast_accents; for (UWORD i = 0; i < ALL_LINES; i++, s++) { *d++ = *s << 8 | s[ALL_LINES]; *d++ = s[ALL_LINES * 2UL] << 8 | s[ALL_LINES * 3UL]; } }   // here, as the second part has no room to spare
     { unpack(packed + AT_GUARDS, after); UBYTE *d = (UBYTE *)guard_bin; for (UWORD i = 0; i < GUARD_BYTES / 4; i++) for (UWORD k = 0; k < 4; k++) *d++ = after[k * (GUARD_BYTES / 4) + i]; }
     unpack(packed + AT_LEFT, hero_left_bin);
-    while (disk.busy) {} disk_start(STAGE_SECTOR + SECOND_SECTOR, PACKED_2, packed); heroine(hero_left_bin, hero_bin, (ULONG *)after);
+    go(SECTOR_2, PACKED_2); heroine(hero_left_bin, hero_bin, (ULONG *)after);
     unpack(packed + AT_BEAST, work); figures(work, chip_beast, beast_size, BEAST_FRAMES); half_flip_all(chip_beast, BEAST_BYTES); half_flip_all(chip_beast + beast_frames[BF_STICK].ofs, beast_frames[BF_WHIRL + WHIRL_TURNS - 1].ofs + beast_frames[BF_WHIRL + WHIRL_TURNS - 1].words * beast_frames[BF_WHIRL + WHIRL_TURNS - 1].h * 6 - beast_frames[BF_STICK].ofs);   // but not what it throws: that is drawn as it is
-    unpack(packed + AT_TILES, work); { const UBYTE *s = work; for (UWORD p = 0; p < 3; p++) for (UWORD x = 0; x < 2; x++) s = down(s, chip_tiles + p * 2 + x, 6, TILES * 16); }
     unpack(packed + AT_BROTHER, work); figures(work, brother_mem, brother_size, BROTHER_FRAMES); half_flip_all(brother_mem, BROTHER_BYTES);
-    unpack(packed + AT_BACK, work); const UBYTE *s = work; for (UWORD x = 0; x < BACK_W / 8; x++) for (UWORD p = 0; p < 2; p++, s += BACK_H) for (UWORD at = x; at < BACK_ROW; at += BACK_W / 8) down(s, chip_back + 2 + p * BACK_ROW + at, BACK_ROW * 2, BACK_H);
     unpack(packed + AT_MUSIC, music_bin);
-    unpack(packed + AT_MAP, work); for (UWORD i = 0; i < MAP_WORDS; i++) map_bin[i] = work[i] << 8 | work[i + MAP_WORDS];
+}
+static SMALL void load_stage(UWORD first, UWORD asks) {          // first: what the stages share has to be loaded too. asks: waits for fire at the end
+    UWORD start = fields; if (!spinning) disk_on(); spinning = 1; if (first) load_shared();
+    const struct Place *p = &places[stage]; go(p->sector, p->packed); UWORD n = p->tiles, h = p->back_h; UBYTE *work = packed + ((p->packed + 1023) & ~511);
+    chip_tiles = (UBYTE *)TILES_AT(n); chip_back = (UBYTE *)BACK_AT(n, h);   // the tiles, then the back layer: each is unpacked below the ones that are already in place
+#define FITS(n, h, bytes, more) _Static_assert(PACKED_AT + bytes + 1024 + (n) * 96UL <= TILES_AT(n) && PACKED_AT + bytes + 1024 + (h) * (BACK_W / 4) <= BACK_AT(n, h) - (more), "no room to unpack")
+    FITS(FOREST_TILES, FOREST_BACK_H, PACKED_FOREST, 0); FITS(VILLAGE_TILES, VILLAGE_BACK_H, PACKED_VILLAGE, SMOKE_BYTES + SMOKE_GAP);
+    const UBYTE *s = work; unpack(packed + p->at_tiles, work); for (UWORD q = 0; q < 3; q++) for (UWORD x = 0; x < 2; x++) s = down(s, chip_tiles + q * 2 + x, 6, n * 16);
+    s = work; unpack(packed + p->at_back, work); for (UWORD x = 0; x < BACK_W / 8; x++) for (UWORD q = 0; q < 2; q++, s += h) for (UWORD at = x; at < BACK_ROW; at += BACK_W / 8) down(s, chip_back + 2 + q * BACK_ROW + at, BACK_ROW * 2, h);
+    if (stage == VILLAGE) memset(CHIP_SMOKE, 0, SMOKE_BYTES + SMOKE_GAP + 2);
+    unpack(packed + p->at_tables, (UBYTE *)&tables);
+    unpack(packed + p->at_map, work); n = p->sections * (SECTION_COLS * MAP_ROWS); for (UWORD i = 0; i < n; i++) map_bin[i] = work[i] << 8 | work[i + n];
     while (disk.busy) {}
-    disk_off(); loading.ms = (ULONG)(UWORD)(fields - start) * 1000 / 60; loading.errors = disk.errors;
+    disk_off(); spinning = 0; loading.ms = (ULONG)(UWORD)(fields - start) * 1000 / 60; loading.errors = disk.errors;
     if (asks) { words(192, 0, press_fire); fire_pressed(1); while (!fire_pressed(0)) {} }
     hw.intena = 0x7fff; hw.intreq = 0x7fff;
     hw.dmacon = 0x7fff; for (UWORD i = 0; i < 8; i++) hw.spr[i].ctl = 0;   // no trace of the hint's sprites

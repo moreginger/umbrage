@@ -1,14 +1,14 @@
 # Prototype step 2
 
-The heroine's movement and weapons, with her [new art](../../docs/7-prototype.md#the-heroines-art). It is now a whole first stage: bring her brother to the shrine, with the beast after them both ([the rules](../../docs/3-gameplay.md#winning-and-losing-a-stage)). Measurements are in [Technical](../../docs/8-technical.md#prototype-step-2).
+The heroine's movement and weapons, with her [new art](../../docs/7-prototype.md#the-heroines-art). It now has two stages: bring her brother to the shrine, then through the burnt village, with the beast after them both ([the rules](../../docs/3-gameplay.md#winning-and-losing-a-stage)). Measurements are in [Technical](../../docs/8-technical.md#prototype-step-2).
 
 ## Run it
 
-Start `umbrage-step2.adf` on an NTSC Amiga 500 with 512 KB of chip RAM, the 512 KB expansion and Kickstart 1.3, real or emulated. Or press F5 in VS Code and pick "Prototype step 2" ([setup](../step1/README.md#run-it)). It takes over the machine, so reset to leave.
+Start `umbrage-step2.adf` on an NTSC Amiga 500 with 512 KB of chip RAM, the 512 KB expansion and Kickstart 1.3, real or emulated. **Starting it from VS Code with F5 no longer works,** as the program is too big for what AmigaDOS leaves free ([why](../../docs/costs.md#expansion)). It takes over the machine, so reset to leave.
 
-The title comes first, in turn with the credits, until fire is pressed. Then the stage's art and music load, which takes about 14 seconds, with a hint to look at, and fire starts it. From VS Code, F5 puts `build/debug.adf` in the drive for this, so run `make` first.
+The title comes first, in turn with the credits, until fire is pressed. Then the stage's art and music load, which takes about 14 seconds, with a hint to look at, and fire starts it. Going on to the other stage takes only about 2 seconds, as what the stages share stays in memory.
 
-The stage starts by itself when it has loaded. Press fire on the last page to try again. **Her hearts are at the bottom left. His torch shows how often he can still drive the beast off.** Use a joystick in port 2, or the arrow keys and the space bar.
+The stage starts by itself when it has loaded. Press fire on the last page to go on to the next stage, or to try again if he is lost. After the village it starts again in the forest. **Her hearts are at the bottom left. His torch shows how often he can still drive the beast off.** Use a joystick in port 2, or the arrow keys and the space bar.
 
 | Input | Action |
 |---|---|
@@ -32,8 +32,11 @@ The stage starts by itself when it has loaded. Press fire on the last page to tr
 | F4 | Hits her, from the side the beast is on. For testing. She flickers once as she recovers, and can't be hit again for a second |
 | F5 | Asks the music for its next part, in the demo. It changes at the end of the four bars being played |
 | F6 | Music on or off |
+| F7 | Goes to the other stage |
 | Esc | Results page |
 | F10 | Start again |
+
+**The village has the basic elements so far:** the sky, five sections of the street and the same chase as in the forest, over 15 sections. The burnt frame is always first and last. Its gates, falling lamps, [fight at the gate](../../docs/3-gameplay.md#stage-2-the-village) and new moves for the beast are still to come, and it borrows the forest's music.
 
 The forest is 12 [sections](../../art/forest/sections-x2.png) that follow each other in a changing order, 12 to a stage, with the gentle slope always first and the shrine always last: branches, gentle slopes, fallen and hollow logs, rocks, a cave, walls and brambles. Each third of the stage has its own, except the cave, which is always the 8th, between two sections with trees. The demo goes through all of them in turn. The beast and her brother walk over the slopes, and pass in front of the scenery.
 
@@ -59,7 +62,8 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 | `src/beast.h` | How the beast moves and fights |
 | `src/brother.h` | What her brother does, and how she pulls him up |
 | `src/rules.h` | What wins and loses a stage, with its settings |
-| `src/journey.h` | The course of a stage: the last blow at the shrine, and the page after it |
+| `src/journey.h` | The course of a stage: the last blow at its end, and the page after it |
+| `src/sky.h` | The village's sky: smoke made as it goes, the tower that grows, and embers |
 | `src/title.h` | The title, the credits and the hints while loading |
 | `src/bot.h` | A test player, to measure how hard the stage is. Only in builds made with `EXTRA=-DBOT` |
 | `src/main.c` | The engine, cut down from step 1 to its recommended version, with small changes to the drawing order |
@@ -69,7 +73,7 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 | `src/music.h` | Plays the music |
 | `src/voices.h` | Plays the sound effects, and mixes them into the drums |
 | `src/impact.h` | Splinters, the star of a parry, and the flash of whoever is hurt |
-| `src/load.h` | Loads and unpacks the art and music, with the [loader](../loader/README.md) and the [sound packer](../sound/README.md) |
+| `src/load.h` | Loads and unpacks what the stages share, once, and then each stage's own tiles, back layer, map and tables, with the [loader](../loader/README.md) and the [sound packer](../sound/README.md) |
 | `src/fast.s`, `src/support` | The same as in step 1, plus the switch to our own stack |
 | `src/boot.s`, `src/link.ld` | The boot block, which first [checks that the game can run](../../docs/8-technical.md#the-wrong-kind-of-amiga), and where the program goes in memory |
 | `tools/convert.py` | Turns the art into Amiga data |
@@ -82,3 +86,4 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 | [`music/effects`](../../music/effects/effects.py) | Turns the chosen recordings into sound effects. [Sources and licences](../../music/effects/CREDITS.md) |
 | [`art/heroine/heroine.py`](../../art/heroine/heroine.py) | Draws the heroine |
 | [`art/forest/forest.py`](../../art/forest/forest.py) | Draws the forest, lays out its sections and sets its colours |
+| [`art/village`](../../art/village) | The same for the village: `street.py` for the front layer, and `village.py` for the back layer and the sky |

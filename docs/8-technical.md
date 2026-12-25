@@ -325,7 +325,7 @@ Reorder the art so it packs well, pack it with ZX5, and rebuild it after loading
 - **Sound packs to 104 KB from 158,** with [a packer of its own](../prototype/sound/README.md). It needs 12 KB to work in, borrowed from chip RAM that is still free then.
 - **Faults:** with a damaged sector, or no data for two seconds, it tried again and every byte came out right.
 - **It uses no timers,** so it doesn't clash with the music. Playing music while loading isn't tested.
-- **Each disk only needs the heroine once,** if she stays in memory between its stages. *(Proposed)*
+- **Each stage has its own tiles, back layer, map and tables,** and nothing else is loaded again. Going on to the next stage takes about 2 seconds of loading (2026-12-25). The heroine, the beast, her brother and the sound stay in memory.
 - **Hard drives aren't supported.** The loading code is separate, so that could be added later.
 - **Not tested:** a real Amiga, starting the motor from a standstill, and swapping disks.
 

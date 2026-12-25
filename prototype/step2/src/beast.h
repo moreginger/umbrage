@@ -129,7 +129,7 @@ static void beast_thinks(WORD me, UWORD hunting) {                        // eve
           if (rules.on && rules.fight != FIGHTING && rules.state == R_PLAY && !(prey.him && !rules.life) && o * dir > 0 && o * dir < NEAR_BY - 6 && far > o * dir && up > -REACH_DOWN && up < BODY_TALL) { mind.step = 0; if (hunting && !mind.rest && !(prey.him ? !rules.life || her.safe : lad_safe())) { prey.him ^= 1; go_to(B_CLAW); } break; } }
         if (!waits_for_him()) mind.over = 0;
         else if (!prey.him && to_her > -70 && to_her < 20) {              // she has fallen: right up to her, or over her on top of a log, for a roar, and then it stands over her until her brother comes
-            if (far <= OVER_HER + 4 || (x > CAVE_LEFT - 24 && x < CAVE_LEFT + CAVE_LONG + 24 && far < WATCH)) { if (mind.guards) mind.left = x > CAVE_LEFT; mind.over = 1; mind.step = 0; mind.edge = ROARS_OVER; go_to(B_ROAR); foe.frame = BF_ROAR; break; }
+            if (far <= OVER_HER + 4 || (stage == FOREST && x > CAVE_LEFT - 24 && x < CAVE_LEFT + CAVE_LONG + 24 && far < WATCH)) { if (mind.guards) mind.left = x > CAVE_LEFT; mind.over = 1; mind.step = 0; mind.edge = ROARS_OVER; go_to(B_ROAR); foe.frame = BF_ROAR; break; }
             hunting = 2;
         }
         if (mind.guards && far <= 12) { mind.left = x > CAVE_LEFT; mind.step = 0; break; }

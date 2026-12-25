@@ -166,6 +166,10 @@
 | 2026-12-25 | The village is smouldering and empty, with roofs, barred gates and lamps to shoot down. It is a bit longer than the forest | See [the plan](3-gameplay.md#stage-2-the-village) |
 | 2026-12-25 | The long fight in the village: her brother winds a gate open while she keeps the beast off him. Drawing it away must be easy | The opposite of the cave, but it mustn't get annoying |
 | 2026-12-25 | To try: the beast's claws are red in the village | Green suited the forest, but the village is different |
+| 2026-12-25 | Over the village, thin smoke is made by the program as it rises, and never repeats. The copper makes it sway and stretch, and draws a plain tower with one shaded side that grows as they get nearer. Red embers drift up | It looks alive for one bitplane of memory. The sprites that draw the stars and moon in the forest are free for the embers |
+| 2026-12-25 | Why the village burnt is only hinted at: her brother burned the beast's home, and now theirs is burnt | The link is right, but it is better left vague |
+| 2026-12-25 | Each stage loads its own tiles, back layer, map and tables. What the stages share stays in memory. Code of its own can come later | Memory, and the next stage loads in about 2 seconds |
+| 2026-12-25 | Efficiency comes before being able to start the game from VS Code | The program had outgrown what AmigaDOS leaves free |
 
 ## Open
 
@@ -174,8 +178,7 @@ In the order worth answering. Proposed answers are in the linked documents.
 | Question | Blocks | Where |
 |---|---|---|
 | Which tools generate the art and music, and who cleans up the results? | Final art | [Presentation](5-presentation.md#making-the-art-and-music) |
-| How should the smouldering village look? (Needs a prototype) | Stage 2 art | [World](4-world.md#the-state-of-the-village) |
 | What are the characters called? | Story | [World](4-world.md#characters) |
-| What do sprites 6 and 7 draw above the figures in the other stages? In the forest it is the stars and moon | Front layer's colours | [Technical](8-technical.md#figures) |
+| What do sprites 6 and 7 draw above the figures in the tower? In the forest it is the stars and moon, and in the village embers | Front layer's colours | [Technical](8-technical.md#figures) |
 | Work with 1 MB of chip RAM and no expansion, such as a later A500 or an A1200. Agreed, for later | Nothing | [Technical](8-technical.md#the-wrong-kind-of-amiga) |
 | Should it run on PAL machines that can't be switched to NTSC? | Release | [Technical](8-technical.md#still-open) |

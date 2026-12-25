@@ -12,7 +12,7 @@ enum {
     SWINGS = 6,                                                           // how many pictures the swing of the torch lasts
     KNOCKED = 130                                                         // after a blow, how long the beast leaves him alone
 };
-static UWORD lad_hidden(void) { WORD x = lad.x >> 4, in = doomed() ? 14 : -2; return rules.on && x > CAVE_LEFT + in && x < CAVE_LEFT + CAVE_LONG - in && lad.h < 40; }   // in the cave: the beast is too big for it. But it can reach into the mouth when he comes out to her without a light
+static UWORD lad_hidden(void) { WORD x = lad.x >> 4, in = doomed() ? 14 : -2; return rules.on && stage == FOREST && x > CAVE_LEFT + in && x < CAVE_LEFT + CAVE_LONG - in && lad.h < 40; }   // in the cave: the beast is too big for it. But it can reach into the mouth when he comes out to her without a light
 static UWORD lad_safe(void) { return lad.safe || lad_hidden(); }
 static UWORD lad_blocked(void) { return lad.blocked; }
 static void lad_starts(LONG x) { memset(&lad, 0, sizeof lad); lad.x = x; lad.h = floor_under(x >> 4, 127); for (UWORD i = 0; i < 4; i++) { lad.past_x[i] = x >> 4; lad.past_h[i] = lad.h; } bro.x = x; bro.h = lad.h; bro.frame = RF_IDLE; }
@@ -63,7 +63,7 @@ static void lad_thinks(void) {                                            // eve
         }
         UWORD back = waits_for_him(), late = back && rules.lies > LIES_LONG; if (!back) lad.blocked = 0;
         if (back) {                                                       // she has fallen: he steps in between her and the beast, and wards it off with the torch, if it still burns. If not, it takes him
-            WORD d = (WORD)(foe.x >> 4) - x, rise = foe.h - lad.h, spot = me + (d + x > me ? STANDS : -STANDS), high = rules.fight == FIGHTING || late ? 115 : 30, near, past; if (spot > CAVE_LEFT - 12 && spot < CAVE_LEFT + CAVE_LONG + 12) spot = me < CAVE_LEFT + CAVE_LONG / 2 ? CAVE_LEFT - 12 : CAVE_LEFT + CAVE_LONG + 12; spot -= x; near = spot < 5 && spot > -5 && up < high && up > -30; past = d + x > me ? x - me : me - x;
+            WORD d = (WORD)(foe.x >> 4) - x, rise = foe.h - lad.h, spot = me + (d + x > me ? STANDS : -STANDS), high = rules.fight == FIGHTING || late ? 115 : 30, near, past; if (stage == FOREST && spot > CAVE_LEFT - 12 && spot < CAVE_LEFT + CAVE_LONG + 12) spot = me < CAVE_LEFT + CAVE_LONG / 2 ? CAVE_LEFT - 12 : CAVE_LEFT + CAVE_LONG + 12; spot -= x; near = spot < 5 && spot > -5 && up < high && up > -30; past = d + x > me ? x - me : me - x;
             if (late || (!rules.torch && !lad_hidden() && (near || (d < BODY + 14 && d > -BODY - 14 && rise < 40 && rise > -40)))) { lad.blocked = 1; if (!rules.torch) lad.safe = 0; }   // now it comes for him
             if (lad.blocked && !rules.torch && !lad_hidden()) near = 1;
             UWORD waits = mind.over ? mind.over == 1 : rules.lies < (d < MEETS && d > -MEETS ? HANGS_LONG : HANGS_MOST); if (waits) lad.blocked = 0;   // he sets off almost at once, but only strikes when it has roared

@@ -1,4 +1,4 @@
-// The stage: sections that follow each other, in a new order each time, until the shrine. They are drawn and laid out in art/forest/forest.py.
+// The stage: sections that follow each other, in a new order each time, until the shrine. They are drawn and laid out in art/forest/forest.py and art/village/street.py.
 // The map is a loop of 64 columns. Columns are copied in from their section as the view comes near, so the stage can be any length.
 enum { BEHIND = 20, SLOTS = 128 };                  // BEHIND: columns kept to the left of the view
 static WORD ring_x; static UBYTE order[SLOTS]; static UWORD order_n, order_seed;   // order: which section is in each slot, decided when it is first needed
@@ -9,8 +9,11 @@ enum { ROCKS = 6, BRANCHES = 7, BIG_TREE = 10, RISE_ROCK = 2 };     // RISE_ROCK
 static UWORD section_at(UWORD slot) {
     if (slot >= SLOTS) slot = SLOTS - 1;
     while (order_n <= slot) {
-        UWORD n = (order_n + SECTIONS - START) % SECTIONS;                  // the demo goes through them in turn
-        if (cfg.demo != 1) { UWORD g = slot_third(order_n), was = order_n ? order[order_n - 1] : SECTIONS; do { order_seed = order_seed * 25173 + 13849; n = (UWORD)(order_seed >> 8) % (SECTIONS - 1); } while (section_group[n] != g || n == was || (n == BRANCHES && order_n == CAVE - 2)); if (order_n >= CAVE - 1 && order_n <= CAVE + 1) n = order_n == CAVE ? ROCKS : order_n < CAVE ? BRANCHES : BIG_TREE; if (order_n == START && !cfg.demo) n = RISE_ROCK; if (order_n == START + LENGTH - 1) n = SECTIONS - 1; }   // never the same one twice in a row. The last section is the shrine, and it is only at the end
+        UWORD many = places[stage].sections, n = (order_n + many * START - START) % many;   // the demo goes through them in turn
+        if (cfg.demo == 1) {}
+        else if (stage == VILLAGE) {                                    // never the same one twice in a row. The burnt frame stands at both ends of the village, so it comes first and last
+            UWORD was = order_n ? order[order_n - 1] : 0; do { order_seed = order_seed * 25173 + 13849; n = (UWORD)(order_seed >> 8) % many; } while (n == was || (order_n == START + LENGTH - 2 && !n)); if (order_n <= START || order_n >= START + LENGTH - 1) n = 0;
+        } else { UWORD g = slot_third(order_n), was = order_n ? order[order_n - 1] : many; do { order_seed = order_seed * 25173 + 13849; n = (UWORD)(order_seed >> 8) % (many - 1); } while (section_group[n] != g || n == was || (n == BRANCHES && order_n == CAVE - 2)); if (order_n >= CAVE - 1 && order_n <= CAVE + 1) n = order_n == CAVE ? ROCKS : order_n < CAVE ? BRANCHES : BIG_TREE; if (order_n == START && !cfg.demo) n = RISE_ROCK; if (order_n == START + LENGTH - 1) n = many - 1; }   // never the same one twice in a row. The last section is the shrine, and it is only at the end
         order[order_n++] = n;
     }
     return order[slot];

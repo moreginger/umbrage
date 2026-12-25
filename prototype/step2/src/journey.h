@@ -1,4 +1,4 @@
-// The course of a stage: how far along they are, the last blow at the shrine, and the page after it. The ones before are in title.h. The rules themselves are in rules.h.
+// The course of a stage: how far along they are, the last blow at its end, and the page after it. The ones before are in title.h. The rules themselves are in rules.h.
 #ifdef BOT
 #include "bot.h"
 #define BOT_OR(stick) (cfg.bot ? bot_stick() : (stick))
@@ -51,11 +51,11 @@ static void ending(void) {
     hw.dmacon = 0x7fff; wait_blit(); clear_page();
     if (rules.state == R_LOST) { page_line(60, 13, "HE IS LOST"); page_line(84, 5, "His torch was out when it came."); }
     else {
-        page_line(48, 9, "YOU REACHED THE SHRINE");
+        words(48, 0, stage ? "YOU GOT OUT OF THE VILLAGE" : "YOU REACHED THE SHRINE");
         if (rules.falls) { page_line(84, 4, "You had fallen, and were too slow."); page_line(96, 4, "He took the blow, and is wounded."); }
-        else { page_line(84, 4, "You never fell. You took the blow"); page_line(96, 4, "meant for him, and are wounded:"); page_line(108, 4, wound_name[0]); }
+        else { page_line(84, 4, "You never fell. You took the blow"); page_line(96, 4, "meant for him, and are wounded:"); page_line(108, 4, wound_name[stage]); }
     }
     page_line(140, 4, "Seconds"); num(30, rules.updates / 30); page_line(152, 4, "Torch left"); num(30, rules.torch); page_line(164, 4, "Times you drove it off"); num(30, rules.drove);
-    page_line(192, 11, "Press fire to try again" ); show_page();
+    words(192, 0, rules.state == R_LOST ? "Press fire to try again" : stage ? "Press fire to start again" : "Press fire to go on to the village"); show_page();
 }
 static void wait_fire(void) { fire_pressed(1); while (!fire_pressed(0)) if (cfg.over == 4) return; }
