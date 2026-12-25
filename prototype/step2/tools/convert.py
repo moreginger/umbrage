@@ -154,6 +154,16 @@ for k in range(16):
     recs.append((len(arrows), 1, 16, -8, -8)); arrows += front(a)
 write('arrows', arrows); hdr.append(f'enum {{ ARROW_BYTES={len(arrows)}, SMALLS={len(arrows)//96} }};   // 16 angles of the arrow')
 
+# ---- the loading screen's hints, and the credits: see hints.py ---------------
+import hints as Q
+def her_picture(name, i):
+    f = H.FRAMES[H.INDEX[name][0]+i][1]; x0, x1, y0, y1 = H.box(f); w = 32 if x1-x0 <= 32 else 48; a = np.full((y1-y0, w), -1); a[:, :x1-x0] = f[y0:y1, x0:x1]; return HEROINE[HMAP[lit(a)]+1], x0-H.OX, y0-H.OY
+far = lambda a, b: sum((3, 6, 1)[k]*((a >> 8-4*k & 15)-(b >> 8-4*k & 15))**2 for k in range(3))   # the eye sees green best
+shade = np.array([0]+[1+min(range(15), key=lambda k: far(renumber(PH, HEROINE)[k], int(W.FIXED.get(i) or W.STOPS[i][0][1], 16))) for i in range(1, 8)])       # her colour nearest to each of the front layer's
+pages = Q.hints(sprites, her_picture, shade, T.stick(4), [(q[0]//2, q[9]) for q in RB.PULL])
+for i, q in enumerate(pages): write(f'hint{i}', q)
+write('credits', Q.CREDITS.lstrip('\n').encode()+b'\0'); hdr.append(f'enum {{ HINTS={len(pages)}, HINT_BYTES={max(map(len, pages))}, SURFACE={Q.SURFACE} }};   // the most that one takes, unpacked')
+
 # ---- forest: 16x16 tiles, and sections of 16 columns by 16 rows that can follow each other in any order --------------
 secs = W.sections(); uniq = {}; m = []; boxes = []; first = []
 for q in secs:

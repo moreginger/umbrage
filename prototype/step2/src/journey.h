@@ -1,4 +1,4 @@
-// The course of a stage: how far along they are, the last blow at the shrine, and the pages before and after. The rules themselves are in rules.h.
+// The course of a stage: how far along they are, the last blow at the shrine, and the page after it. The ones before are in title.h. The rules themselves are in rules.h.
 #ifdef BOT
 #include "bot.h"
 #define BOT_OR(stick) (cfg.bot ? bot_stick() : (stick))
@@ -47,10 +47,6 @@ static UWORD rules_step(void) {                                 // every update.
 
 // ---- the pages ----
 static void page_line(UWORD down, UWORD col, const char *s) { page_at = down; put(col, s); }
-static void title(void) {
-    hw.dmacon = 0x7fff; clear_page();
-    page_line(112, 18, "RUN!"); show_page();
-}
 static void ending(void) {
     hw.dmacon = 0x7fff; wait_blit(); clear_page();
     if (rules.state == R_LOST) { page_line(60, 13, "HE IS LOST"); page_line(84, 5, "His torch was out when it came."); }
@@ -62,10 +58,4 @@ static void ending(void) {
     page_line(140, 4, "Seconds"); num(30, rules.updates / 30); page_line(152, 4, "Torch left"); num(30, rules.torch); page_line(164, 4, "Times you drove it off"); num(30, rules.drove);
     page_line(192, 11, "Press fire to try again" ); show_page();
 }
-static void wait_fire(void) {                                   // let go first, then pressed
-    UWORD was = 1; key_down = 0; for (;;) {
-#ifdef BOT
-        { static UWORD n; if (cfg.bot & 64 && !(++n & 63)) return; }   // presses it by itself
-#endif
-        UWORD l = beam(); while (beam() == l) {} while (beam() != l) {} UWORD k = key(); (void)k; UWORD f = joystick() & STICK_FIRE; if (f && !was) return; was = f != 0; if (cfg.over == 4) return; }
-}
+static void wait_fire(void) { fire_pressed(1); while (!fire_pressed(0)) if (cfg.over == 4) return; }

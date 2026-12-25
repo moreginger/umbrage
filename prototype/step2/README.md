@@ -6,9 +6,9 @@ The heroine's movement and weapons, with her [new art](../../docs/7-prototype.md
 
 Start `umbrage-step2.adf` on an NTSC Amiga 500 with 512 KB of chip RAM, the 512 KB expansion and Kickstart 1.3, real or emulated. Or press F5 in VS Code and pick "Prototype step 2" ([setup](../step1/README.md#run-it)). It takes over the machine, so reset to leave.
 
-It loads its art and music from the disk first, which takes about 14 seconds. From VS Code, F5 puts `build/debug.adf` in the drive for this, so run `make` first.
+The title comes first, in turn with the credits, until fire is pressed. Then the stage's art and music load, which takes about 14 seconds, with a hint to look at. From VS Code, F5 puts `build/debug.adf` in the drive for this, so run `make` first.
 
-Press fire on the first page to start, and on the last to try again. **Her hearts are at the bottom left. His torch shows how often he can still drive the beast off.** Use a joystick in port 2, or the arrow keys and the space bar.
+The stage starts by itself when it has loaded. Press fire on the last page to try again. **Her hearts are at the bottom left. His torch shows how often he can still drive the beast off.** Use a joystick in port 2, or the arrow keys and the space bar.
 
 | Input | Action |
 |---|---|
@@ -59,7 +59,8 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 | `src/beast.h` | How the beast moves and fights |
 | `src/brother.h` | What her brother does, and how she pulls him up |
 | `src/rules.h` | What wins and loses a stage, with its settings |
-| `src/journey.h` | The course of a stage: the last blow at the shrine, and the pages before and after |
+| `src/journey.h` | The course of a stage: the last blow at the shrine, and the page after it |
+| `src/title.h` | The title, the credits and the hints while loading |
 | `src/bot.h` | A test player, to measure how hard the stage is. Only in builds made with `EXTRA=-DBOT` |
 | `src/main.c` | The engine, cut down from step 1 to its recommended version, with small changes to the drawing order |
 | `src/sections.h` | Puts the sections of the stage in order, and the grass on them |
@@ -73,6 +74,7 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 | `src/boot.s`, `src/link.ld` | The boot block, which first [checks that the game can run](../../docs/8-technical.md#the-wrong-kind-of-amiga), and where the program goes in memory |
 | `tools/convert.py` | Turns the art into Amiga data |
 | `tools/order.py` | Which number each colour gets, so that the art packs well. It can also look for a better order: do that after big changes to the art |
+| `tools/hints.py` | The loading screen's hints and the words of the credits |
 | `tools/accents.py` | Splits the beast and brother between the blitter and their sprites |
 | `tools/stage.py` | Packs the art and music |
 | `tools/flat.py`, `tools/disk.py` | Make the disk image |

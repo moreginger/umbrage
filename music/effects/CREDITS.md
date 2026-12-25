@@ -4,7 +4,7 @@ Every effect in the game is cut from the recordings below, filtered, mostly slow
 
 ## Must be credited
 
-- **"Warcry Yarghh! - British Male" by theuncertainman**, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), https://freesound.org/s/402645/. Raised to a boy's pitch and shortened, for her brother warding off the beast. *(The game has no credits page yet. It needs one before release, with this on it.)*
+- **"Warcry Yarghh! - British Male" by theuncertainman**, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), https://freesound.org/s/402645/. Raised to a boy's pitch and shortened, for her brother warding off the beast. It is on the game's credits page, whose words are in [`hints.py`](../../prototype/step2/tools/hints.py).
 
 ## CC0 or public domain, no credit needed
 

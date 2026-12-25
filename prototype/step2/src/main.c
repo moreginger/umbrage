@@ -670,6 +670,13 @@ static UWORD key(void) {                                       // a newly presse
 static UWORD joystick(void) {
     UWORD d = hw.joy1dat; return (d >> 1 & 1) | (d >> 9 & 1) << 1 | ((d >> 9 ^ d >> 8) & 1) << 2 | ((d >> 1 ^ d) & 1) << 3 | (CIAA(0) & 0x80 ? 0 : STICK_FIRE) | key_down;
 }
+static SMALL UWORD fire_pressed(UWORD afresh) {                  // it has to be let go first. It looks once a picture. afresh: start again, as if it were held
+    static UWORD was; if (afresh) { was = 1; key_down = 0; return 0; }
+#ifdef BOT
+    { static UWORD n; if (cfg.bot & 64 && !(++n & 63)) return 1; }   // presses it by itself
+#endif
+    while (beam() >= 128) {} while (beam() < 128) {} key(); UWORD f = joystick() & STICK_FIRE, now = f && !was; was = f; return now;
+}
 
 // ---- start-up -------------------------------------------------------------------------------------------
 static __attribute__((interrupt)) void vblank(void) { hw.intreq = INTF_VERTB; hw.intreq = INTF_VERTB; fields++; }
@@ -934,7 +941,7 @@ static UWORD run(void) {                                       // returns 1 to s
 }
 
 __attribute__((used)) void game(void) {
-    take_over(); load_stage(); take_over(); if (!cfg.demo && !cfg.run && !cfg.hold && !cfg.bot) { title(); wait_fire(); }
+    take_over(); load_hints(!cfg.demo && !cfg.run && !cfg.hold && !cfg.bot); load_stage(); take_over();
     for (;;) {
         UWORD how = run(); if (how == 1) continue;
         hw.intena = 0x7fff; music_silence();

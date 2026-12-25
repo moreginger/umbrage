@@ -9,10 +9,10 @@ Where the time, memory, disk space, sprites and colours go in [prototype step 2]
 |---|---|---|---|---|
 | [Time](#time), on average | 100% of an update | 57% | 12% for the beast's thinking | **31%.** Moving leaves fill about 10% of it, and give way to anything else |
 | [Time](#time), in the busiest updates | Shown on time | About 1 in 14,000 is late, at the cave or when a whirl is about | 20,000 cycles for the beast's thinking | **None** |
-| [Program](#program) | 172 KB | 138 KB | None | **34 KB** |
+| [Program](#program) | 172 KB | 139 KB | None | **33 KB** |
 | [Chip RAM](#chip-ram) | 512 KB | 475 KB | 21 KB: 9 for the beast's poses, 2 for sound, 10 for loading | **16 KB** |
-| [Expansion](#expansion) | 512 KB | 457 KB | None | **55 KB** from the disk, but only **a few KB** [when started from VS Code](#expansion) |
-| [Disk](#disk) | 880 KB | 413 KB, with one stage | About 430 KB for three more stages, as an estimate | **About 37 KB** |
+| [Expansion](#expansion) | 512 KB | 458 KB | None | **54 KB** from the disk, but only **a few KB** [when started from VS Code](#expansion) |
+| [Disk](#disk) | 880 KB | 420 KB, with one stage | About 430 KB for three more stages, as an estimate | **About 30 KB** |
 | [Sprites](#sprites) | 8 | 8 | None | **None** on the same lines |
 | [Front layer's colours](#colours) | 7 | 7 | 3 of them are for each stage to choose | **None** |
 
@@ -84,7 +84,7 @@ What switching one thing off saves, measured before her brother was redrawn:
 
 ## Program
 
-**141,520 bytes, of 176,128 at most.** The boot block loads it in one piece at `0x54000`, below its own stack, so this is the limit on new code. Its tables count too. The lines of the beast's, her brother's and the flame's sprites used to be part of it, and are now loaded from the disk with the stage. It has only been tried in the emulator, with Kickstart 1.2, 1.3, 2 and 3.1. The boot block itself is 458 bytes, of 1,024 at most, with the [check for the wrong kind of Amiga](8-technical.md#the-wrong-kind-of-amiga).
+**143,036 bytes, of 176,128 at most.** The title, credits and loading screen take 1.4 KB of it. The boot block loads it in one piece at `0x54000`, below its own stack, so this is the limit on new code. Its tables count too. The lines of the beast's, her brother's and the flame's sprites used to be part of it, and are now loaded from the disk with the stage. It has only been tried in the emulator, with Kickstart 1.2, 1.3, 2 and 3.1. The boot block itself is 458 bytes, of 1,024 at most, with the [check for the wrong kind of Amiga](8-technical.md#the-wrong-kind-of-amiga).
 
 The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB further along the disk too, to make room (`STAGE_SECTOR` in `load.h`, and `tools/disk.py`).
 
@@ -112,30 +112,31 @@ The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB fu
 | Set aside for loading, which needs 13 KB as built now | 10 |
 | **Spare** | **16** |
 
-**There is almost no room left for more sound.** A new effect or longer music has to come out of what is spare. While loading, the beast is unpacked before the scenery, as the stage no longer fitted the other way round. That leaves about 47 KB free at the tightest moment. The 12 KB of tables for unpacking the sound are needed earlier, when far more is free.
+**There is almost no room left for more sound.** A new effect or longer music has to come out of what is spare. The loading screen takes 5 KB more, only while loading, and the game uses all of that memory afterwards. While loading, the beast is unpacked before the scenery, as the stage no longer fitted the other way round. That left about 47 KB free, before the loading screen, at the tightest moment. The 12 KB of tables for unpacking the sound are needed earlier, when far more is free.
 
 ## Expansion
 
 | Contents | KB |
 |---|---|
 | Heroine, facing both ways. Most of her 130 frames are stored 32 pixels wide, the rest 48 | 192 |
-| Program, with its tables | 138 |
+| Program, with its tables | 139 |
 | Lines of the beast's sprite, her brother's and the flame's | 35 |
 | What her sprites draw of her brother: 5 pictures for each way he faces | 4 |
 | Working data | 16 |
 | Brother, 41 pictures for each way he faces, as the sun is always on the right | 39 |
 | Music score and map | 12 |
 | The drums at half loudness, to mix with | 21 |
-| **Used** | **457** |
-| **Spare** | **55** |
+| **Used** | **458** |
+| **Spare** | **54** |
 
-**Started from VS Code, there is almost nothing spare.** AmigaDOS loads the program there, and takes some of the expansion for itself. A build of 457 KB starts. One of 460 KB didn't: its variables ended up in chip RAM, were overwritten, and it hung while loading. The disk doesn't have this problem.
+**Started from VS Code, there is almost nothing spare.** AmigaDOS loads the program there, and takes some of the expansion for itself. A build of 458 KB (469,124 bytes, by `size build/a.elf`) starts. One of 460 KB (470,576) didn't: its variables ended up in chip RAM, were overwritten, and it hung while loading. The disk doesn't have this problem.
 
 ## Disk
 
 | Contents | KB packed | Another stage |
 |---|---|---|
-| Boot block and program, with room to grow by 34 KB | 176 | Shared |
+| Boot block and program, with room to grow by 33 KB | 176 | Shared |
+| Hints for the loading screen, with their own copies of her pictures, and the credits | 6.5 | Shared |
 | Heroine, facing both ways | 46 | Shared |
 | What her sprites draw of her brother | 1 | Shared |
 | Sound effects | 47 | Shared |
@@ -145,13 +146,13 @@ The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB fu
 | Beast and brother | 35 | 35, as their wounds change |
 | Lines of their sprites | 11 | 11 |
 | Music score and map | 4 | 4 |
-| **Used, with one stage** | **413** | |
+| **Used, with one stage** | **420** | |
 | Set aside for three more stages like this one, about 143 each | 430 | |
-| **Spare** | **37** | |
+| **Spare** | **30** | |
 
 **It was 83 KB too much until 2026-12-25,** when the art got [ZX5 and better preparation](8-technical.md#packing-the-art), and the sound [a packer of its own](../prototype/sound/README.md).
 
-**More room can be made.** The program is 34 KB shorter than the space kept for it. Moving the stage up to 12 KB behind it would free about 22 KB. Storing the poses that don't change with a wound only once would free more. Neither is done.
+**More room can be made.** The program is 33 KB shorter than the space kept for it. Moving the stage up to 12 KB behind it would free about 22 KB. Storing the poses that don't change with a wound only once would free more. Neither is done.
 
 **The three more stages are an estimate.** They also have to have about as much art and sound as this one, that packs as well. It counts on the shared parts being stored only once, so the effects would have to be packed apart from the forest's music. They are packed together now, and would be slightly smaller apart.
 

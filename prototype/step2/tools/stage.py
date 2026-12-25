@@ -44,8 +44,12 @@ def pack(n):
         if n == 'samples': p = sound.pack(b); open(f+kind, 'wb').write(p)
         else: subprocess.run([PACKER, f+'.bin', f+kind], check=True, stdout=subprocess.DEVNULL)
     return open(f+kind, 'rb').read()
+first = [f'hint{i}' for i in range(int(re.search(r'HINTS=(\d+)', A)[1]))]+['credits']; parts.update((n, rd(n)) for n in first)    # these load before the stage: see src/title.h
 with ThreadPoolExecutor() as pool: packed = dict(zip(parts, pool.map(pack, parts)))
 blob = b''; h = '// made by tools/stage.py: where each part is in the packed file. It is loaded in two goes, and the second starts at a new sector\n'; second = 0
+pages = b''; at = []
+for n in first: at.append(len(pages)); pages += packed[n]; print(f'{n:8} {len(parts.pop(n)):7} {len(packed[n]):6}')
+h += f'#define PACKED_HINTS {len(pages)}\n#define AT_CREDITS {at.pop()}\nstatic const UWORD hint_at[] = {{{",".join(map(str, at))}}};\n'; pages += bytes(-len(pages) % 512); h += f'#define HINT_SECTORS {len(pages)//512}\n'
 for n in parts:
     if n == 'beast': h += f'#define PACKED_1 {len(blob)}\n'; second = len(blob)+511 & ~511; h += f'#define SECOND_SECTOR {second//512}\n'; whole = blob.ljust(second, b'\0'); blob = b''
     h += f'#define AT_{n.upper()} {len(blob)}\n'; blob += packed[n]+b'\0'*(len(packed[n]) & 1); print(f'{n:8} {len(parts[n]):7} {len(packed[n]):6}')
@@ -53,4 +57,4 @@ arr = lambda n, v: f'static const UBYTE {n}[] = {{{",".join(map(str, v))}}};\n'
 hero = [f[2] for f in frames('hero')]
 h += f'#define PACKED_2 {len(blob)}\n'; blob = whole+blob; h += f'#define FRAMES {len(hero)}\n#define TALLEST {max(hero)}\n'+arr('heights', hero)+arr('pairs', [f[1] for f in frames('hero')])+'#define PAIRS(f) pairs[f]\n'
 for n in ('beast', 'brother'): h += arr(n+'_size', [v for f in frames(n) for v in f[1:3]])
-open(f'{B}/stage.h', 'w').write(h); open(f'{B}/stage.bin', 'wb').write(blob); print('stage file', len(blob), 'bytes, from', sum(map(len, parts.values())))
+open(f'{B}/stage.h', 'w').write(h); open(f'{B}/stage.bin', 'wb').write(pages+blob); print('stage file', len(blob), 'bytes, from', sum(map(len, parts.values())))

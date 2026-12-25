@@ -12,9 +12,15 @@ static struct Pose burst_pose[BURSTS * BURST_FRAMES]; static UBYTE *star_chip; s
 static void bursts(UWORD kind, WORD x, WORD h) { burst.kind = kind; burst.x = x; burst.h = h; burst.left = BURST_FOR; burst.along = kind == SPARKS ? 0 : kind == BITS_LEFT ? -4 : 4; burst.up = kind == SPARKS ? 0 : 5; }
 static void star_at(WORD x, WORD h) { star.x = x; star.h = h; star.left = STARRY; }
 
-static __attribute__((noinline, optimize("Os"))) void burst_dot(UWORD *p, WORD x, WORD y, UWORD colour) {            // the picture, then the mask with all three planes in it
-    if (x < 0 || x > 31 || y < 0 || y > 31) return; UWORD bit = 0x8000 >> (x & 15), *q = p + y * 6 + (x >> 4), *m = q + BURST_BYTES / 2;
-    for (UWORD i = 0; i < 3; i++, q += 2, m += 2) { *m |= bit; if (colour >> i & 1) *q |= bit; else *q &= ~bit; }
+// They are drawn with a byte for each pixel first, which is much quicker: what is lit covers what isn't, so the higher number stays, unless it has DOT_OVER. This used to take a second before every stage.
+enum { DOT_INK = 1, DOT_BROWN, DOT_WOOD, DOT_TAN, DOT_OVER = 8 }; static UBYTE *dots;
+static __attribute__((noinline)) void burst_dot(WORD x, WORD y, UWORD how) { if ((UWORD)x < 32 && (UWORD)y < 32) { UBYTE *q = dots + (y << 5) + x; if (*q < how || how & DOT_OVER) *q = how; } }
+static __attribute__((noinline)) void burst_done(UWORD *p) {               // to the picture, then the mask with all three planes in it
+    static const UBYTE colour[] = { 0, C_INK, C_BROWN, C_WOOD, C_TAN }; const UBYTE *q = dots;
+    for (UWORD y = 0; y < 32; y++, p += 4) for (UWORD x = 0; x < 2; x++, p++) {
+        UWORD a = 0, b = 0, c = 0, m = 0; for (UWORD bit = 0x8000; bit; bit >>= 1) { UWORD how = *q++; if (how) { UWORD k = colour[how & 7]; m |= bit; if (k & 1) a |= bit; if (k & 2) b |= bit; if (k & 4) c |= bit; } }
+        p[0] = a; p[2] = b; p[4] = c; UWORD *n = p + BURST_BYTES / 2; n[0] = n[2] = n[4] = m;
+    }
 }
 static struct Pose thrown_pose[STICK_WAYS + WHIRL_TURNS];                 // what the beast throws. The pictures were loaded with its own, and each needs a mask
 static __attribute__((noinline, optimize("Os"))) void thrown_setup(void) {
@@ -31,28 +37,31 @@ static __attribute__((optimize("Os"))) void impact_setup(void) {
     thrown_setup();
     struct Pose *q = burst_pose; burst.left = star.left = her_flash = foe_flash = lad_flash = 0;
     for (UWORD k = 0; k < BURSTS; k++) for (UWORD f = 0; f < BURST_FRAMES; f++, q++) {
-        UWORD *p = chip(BURST_BYTES * 2); memset(p, 0, BURST_BYTES * 2); WORD t = f + 1;
+        UWORD *p = chip(BURST_BYTES * 2); dots = (UBYTE *)chip_next; memset(dots, 0, 1024); WORD t = f + 1;
         q->planes = (UBYTE *)p; q->mask3 = (UBYTE *)p + BURST_BYTES; q->x = q->y = -16; q->w = 2; q->h = 32;
         // Splinters: thin wedges, lit along the edge that faces up and dark below, with no outline. At first they are all in one place, like a flash.
-        // The dark sides are drawn first, so that they never cover a lit edge.
-        if (k != SPARKS) for (UWORD pass = 0; pass < 3; pass++) for (UWORD i = 0; i < SHARDS; i++) {
+        // The dark sides never cover a lit edge.
+        if (k != SPARKS) for (UWORD i = 0; i < SHARDS; i++) {
             const BYTE *d = shard[i]; WORD a = d[0], spin = d[4], len = d[2], x, y; if (f == BURST_FRAMES - 1) { if (i % 3 == 2) continue; len -= len >> 2; }
             if (k == BITS_LEFT) { a = 16 - a; spin = -spin; }
             x = 256 + (part(a + 8) * d[1] * t >> 3); y = 256 - (part(a) * d[1] * t >> 3) + t * t * 5;   // its middle, in 16ths of a pixel
-            WORD c = part(a + spin * f + 8), s = part(a + spin * f), side = c < 0 ? -1 : 1;
-            for (WORD n = 0; n < len * 2; n++) { WORD u = n - len, wide = divuw(d[3] * (2 * len - n), 2 * len);   // from the thick end to the point
-                for (WORD v = 0; v <= wide; v += 2) {
-                    UWORD lit = (v == 0 && n >= len >> 1) || (v == 2 && wide >= 10), mid = v == 0 || v <= wide - 4 || wide < 6;
-                    if ((lit ? 2 : mid ? 1 : 0) == pass) burst_dot(p, (x + (c * u >> 1) + (s * side * v >> 2)) >> 4, (y - (s * u >> 1) + (c * side * v >> 2)) >> 4, lit ? C_TAN : mid ? C_WOOD : C_BROWN);
+            WORD c = part(a + spin * f + 8), s = part(a + spin * f), side = c < 0 ? -1 : 1, acrossx = s * 2, acrossy = c * 2; if (side < 0) { acrossx = -acrossx; acrossy = -acrossy; }
+            WORD alongx = -mulsw(c, len), alongy = -mulsw(s, len); UWORD all = len * 2, thick = d[3] * all;   // from here on only sums, as this used to be most of the wait before a stage starts
+            for (UWORD n = 0; n < all; n++, alongx += c, alongy += s, thick -= d[3]) { UWORD wide = divuw(thick, all);   // from the thick end to the point
+                WORD px = x + (alongx >> 1), py = y - (alongy >> 1), ax = 0, ay = 0;
+                for (UWORD v = 0; v <= wide; v += 2, ax += acrossx, ay += acrossy) {
+                    UWORD how = (v == 0 && n >= (UWORD)len >> 1) || (v == 2 && wide >= 10) ? DOT_TAN : v == 0 || v + 4 <= wide || wide < 6 ? DOT_WOOD : DOT_BROWN;
+                    burst_dot((px + (ax >> 2)) >> 4, (py + (ay >> 2)) >> 4, how);
                 } }
         }
         else for (UWORD i = 0; i < BIT_COUNT; i++) {
             if (f == BURST_FRAMES - 1 && i & 1) continue;                  // half of them are gone by the last picture
             WORD vx = way[i][0], vy = way[i][1], x = 16 + (vx * t >> 3), y = 16 - (vy * t >> 3) + (t * t * 2 >> 3), dx = vx > 6 ? -1 : vx < -6, dy = vy > 6 ? 1 : vy < -6 ? -1 : 0, far = f > 2 ? 2 : 4;   // a spark has a tail
             for (UWORD pass = 0; pass < 2; pass++) for (WORD n = 0; n < far; n++) {   // dark all round, so it shows against anything, then tan
-                WORD px = x + dx * n, py = y + dy * n; if (pass) burst_dot(p, px, py, C_TAN); else for (WORD v = -1; v <= 1; v++) for (WORD u = -1; u <= 1; u++) burst_dot(p, px + u, py + v, C_INK);
+                WORD px = x + dx * n, py = y + dy * n; if (pass) burst_dot(px, py, DOT_TAN | DOT_OVER); else for (WORD v = -1; v <= 1; v++) for (WORD u = -1; u <= 1; u++) burst_dot(px + u, py + v, DOT_INK | DOT_OVER);
             }
         }
+        burst_done(p);
     }
     star_chip = chip(STAR_BYTES * STARRY); memset(star_chip, 0, STAR_BYTES * STARRY); static const UBYTE size[STARRY] = { 5, 8, 4 };
     for (UWORD f = 0; f < STARRY; f++) for (WORD y = 0; y < STAR_HIGH; y++) for (WORD x = 0; x < 15; x++) {   // two sprites together: the first has the low two bits of the colour
