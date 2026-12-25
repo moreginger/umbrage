@@ -1,6 +1,6 @@
 # Packing test
 
-Finds out how small step 2's art can get on disk, and how long an A500 takes to unpack it. It is a measuring tool: nothing here is in the game yet. The recommendation is in [Technical](../../docs/8-technical.md#packing-the-art).
+Finds out how small step 2's art can get on disk, and how long an A500 takes to unpack it. It is a measuring tool: nothing here is in the game, which now uses [ZX5](../loader/zx5.c) and a [sound packer](../sound/README.md). Its `prepare.py` was written for the art of 2026-12-22, and doesn't work with today's. What was chosen is in [Technical](../../docs/8-technical.md#packing-the-art).
 
 ## Run it
 

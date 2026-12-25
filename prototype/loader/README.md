@@ -14,35 +14,35 @@ Start `umbrage-loader.adf` on an NTSC Amiga 500 with 512 KB of chip RAM, the 512
 4. **It never gives up.** After a second without data, or nine failures, `disk.trouble` is set so the game can ask for the right disk.
 5. **It uses no timers,** because the music needs both of CIA B's. It uses the disk and vertical blank interrupts.
 
-## How the heroine is stored
+## How the art is packed
 
-She is two complete sets of pictures, one facing each way, with the sunlit edge drawn in. Nothing about one depends on the other, so either can be changed freely.
+With [ZX5](https://github.com/einar-saukas/ZX5), by our own packer, `zx5.c`. The official unpacker reads its files with `dzx5 -c`, for version 1 of the format.
+
+The heroine is two complete sets of pictures, one facing each way, with the sunlit edge drawn in. The left-facing set is stored as what differs from the mirror image of the other, so it takes little room, but can still be changed freely.
 
 ## Results
 
-On the emulated A500, with the motor already running:
+On the emulated A500 on 2026-12-25, with the first stage's art and the motor already running:
 
 | | Seconds since the start |
 |---|---|
-| Heroine ready, facing right | 2.4 |
-| Disk finished (77,246 bytes) | 3.5 |
-| Heroine ready, facing left | 4.0 |
-| Everything ready (298 KB) | 4.7 |
+| Heroine ready, facing right | 2.3 |
+| Heroine ready, facing left | 4.3 |
+| Disk finished (120,524 bytes) | 5.3 |
+| Everything ready (392 KB) | 7.4 |
 
 | Pretend fault | Everything ready | Result |
 |---|---|---|
-| One sector damaged, read again once | 5.0 | Every byte right |
-| One sector damaged, read again five times | 6.2 | Every byte right |
-| The last track damaged once | 4.8 | Every byte right |
-| No data for two seconds | 6.8 | Every byte right |
-
-An earlier version stored her once and made both directions while loading. It used 50 KB of disk instead of 75, and took 4.8 seconds.
+| One sector damaged, read again once | 7.7 | Every byte right |
+| One sector damaged, read again five times | 8.9 | Every byte right |
+| The last track damaged once | 7.5 | Every byte right |
+| No data for two seconds | 9.4 | Every byte right |
 
 **Not tested:** a real Amiga or a real drive, starting the motor from a standstill, swapping disks, and music playing while it loads.
 
 ## Build it
 
-As in [step 2](../step2/README.md#build-it), which must be built first. `make` takes about five minutes when the art changes, because the packer is simple, not fast. `make test KICKSTART=file` runs the tests, with a Kickstart 1.3 file.
+As in [step 2](../step2/README.md#build-it), which must be built first. It takes the art that step 2 packed. `make test KICKSTART=file` runs the tests, with a Kickstart 1.3 file.
 
 | File | Contents |
 |---|---|
@@ -51,6 +51,7 @@ As in [step 2](../step2/README.md#build-it), which must be built first. `make` t
 | `src/disk.s` | Decoding, unpacking and reordering, in assembly |
 | `src/main.c` | The test |
 | `src/boot.s`, `src/start.s`, `src/link.ld` | The boot block, the first thing the program does, and where it goes in memory |
-| `prepare.py`, `disk.py` | Pack the art, and make the disk image |
+| `zx5.c` | The packer. Step 2 uses it too |
+| `prepare.py`, `disk.py` | Put the packed art in one file, and make the disk image |
 | `check.py` | Stops the build if the compiler makes a mistake we ran into with copying loops |
 | `test.py`, `run.sh` | Run it in the emulator |

@@ -428,6 +428,7 @@ static void later_figure(struct Layer *l, const struct Big *b, const struct Patc
 }
 #include "../../loader/src/disk.h"
 #include "../../loader/src/art.h"
+#include "../../sound/src/unsound.h"
 #include "load.h"
 #include "music.h"
 enum { START = 4 };                                            // the section she starts in

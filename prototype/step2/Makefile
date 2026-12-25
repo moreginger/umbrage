@@ -4,7 +4,8 @@ TOOLS ?= $(lastword $(sort $(wildcard $(HOME)/.vscode/extensions/bartmanabyss.am
 B := build
 CC := $(TOOLS)/opt/bin/m68k-amiga-elf-gcc
 LOADER := ../loader
-OBJ := $(addprefix $(B)/,main.o fast.o disk.o c_support.o a_support.o)
+SOUND := ../sound
+OBJ := $(addprefix $(B)/,main.o fast.o disk.o unsound.o c_support.o a_support.o)
 EXTRA ?=
 FLAGS := $(EXTRA) -g -m68000 -O2 -nostdlib -Wall -Wextra -Wno-unused-function -Wno-array-bounds -Wno-misleading-indentation -Wno-volatile-register-var --param=min-pagesize=0 -fomit-frame-pointer -fno-tree-loop-distribution -ffunction-sections -fdata-sections -Isrc -I$(B)
 export PATH := $(TOOLS)/opt/bin:$(PATH)
@@ -24,27 +25,29 @@ $(B)/a.exe: $(B)/a.elf
 	$(TOOLS)/elf2hunk $< $@
 $(B)/a.elf: $(OBJ)
 	$(CC) $(FLAGS) -Wl,--emit-relocs,--gc-sections,-Ttext=0,-Map=$(B)/a.map $^ -o $@
-$(B)/main.o: src/main.c src/control.h src/beast.h src/brother.h src/music.h src/voices.h src/sections.h src/breeze.h src/pips.h src/rules.h src/impact.h src/journey.h src/bot.h src/load.h $(LOADER)/src/disk.h $(LOADER)/src/art.h $(B)/assets.h $(B)/forest.h $(B)/effects.h $(B)/stage.h
+$(B)/main.o: src/main.c src/control.h src/beast.h src/brother.h src/music.h src/voices.h src/sections.h src/breeze.h src/pips.h src/rules.h src/impact.h src/journey.h src/bot.h src/load.h $(LOADER)/src/disk.h $(LOADER)/src/art.h $(SOUND)/src/unsound.h $(B)/assets.h $(B)/forest.h $(B)/effects.h $(B)/stage.h
 	$(CC) $(FLAGS) -c $< -o $@
 $(B)/fast.o: src/fast.s
 	$(CC) $(FLAGS) -c $< -o $@
 $(B)/disk.o $(B)/start.o: $(B)/%.o: $(LOADER)/src/%.s
 	$(CC) $(FLAGS) -c $< -o $@
+$(B)/unsound.o: $(SOUND)/src/unsound.s
+	$(CC) $(FLAGS) -c $< -o $@
 $(B)/c_support.o: src/support/gcc8_c_support.c src/support/gcc8_c_support.h
 	$(CC) $(FLAGS) -c $< -o $@
 $(B)/a_support.o: src/support/gcc8_a_support.s
 	$(CC) $(FLAGS) -Wa,--register-prefix-optional -c $< -o $@
-$(B)/assets.h: tools/convert.py tools/accents.py $(wildcard ../../art/placeholder/*.py ../../art/beast/*.py ../../art/brother/*.py) ../../art/heroine/heroine.py ../../art/forest/forest.py
+$(B)/assets.h: tools/convert.py tools/order.py tools/accents.py $(wildcard ../../art/placeholder/*.py ../../art/beast/*.py ../../art/brother/*.py) ../../art/heroine/heroine.py ../../art/forest/forest.py
 	python3 tools/convert.py $(B)
 $(B)/forest.h: $(wildcard ../../music/forest/*.py ../../music/placeholder/*.py)
 	python3 ../../music/forest/forest.py $(B)
 $(B)/effects.h: ../../music/effects/effects.py $(wildcard ../../music/effects/research/*/*.wav)
 	python3 ../../music/effects/effects.py $(B)
-# packs the art and music. Slow, but only for what has changed
-$(B)/stage.h: tools/stage.py $(B)/pack $(B)/assets.h $(B)/forest.h $(B)/effects.h
-	python3 tools/stage.py $(B) $(B)/pack
-$(B)/pack: ../packing/pack.c
-	gcc -O3 -march=native -w -o $@ $<
+# packs the art and music. It takes about a minute, but only does what has changed
+$(B)/stage.h: tools/stage.py $(SOUND)/sound.py $(B)/zx5 $(B)/assets.h $(B)/forest.h $(B)/effects.h
+	python3 tools/stage.py $(B) $(B)/zx5
+$(B)/zx5: $(LOADER)/zx5.c
+	gcc -O3 -march=native -o $@ $<
 clean:
 	rm -rf $(B)
 .PHONY: all clean

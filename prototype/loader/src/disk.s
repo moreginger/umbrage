@@ -1,6 +1,6 @@
 # The parts of the loader that need to be fast. Registers are set up in art.h and disk.h.
     .text
-    .globl sector_data, sector_head, unpack, down, down4, disk_int, blank_int, sum
+    .globl sector_data, sector_head, unpack, down, down4, down4_mirror, disk_int, blank_int, sum
     .extern disk_done, blank_done
 disk_int:
     movem.l %d0-%d7/%a0-%a6,-(%sp)
@@ -72,7 +72,8 @@ sector_data:
     movem.l (%sp)+,%d2-%d4
     rts
 
-# ---- Unpacking, while the rest may still be loading. a0 = packed, a1 = out, a3 = where to find how far the disk has got ----
+# ---- Unpacking ZX5 files (version 1 of the format, see ../zx5.c), while the rest may still be loading. a0 = packed, a1 = out, a3 = where to find how far the disk has got
+# d0 = the bits, with a 1 after the last of them. d2, d5, d6 = the three offsets used last, as negative numbers. d1 = a length
     .macro getbit
     add.b   %d0,%d0
     bne.s   9f
@@ -102,53 +103,66 @@ sector_data:
 8:
     .endm
 unpack:
-    movem.l %d2-%d4/%a2,-(%sp)
+    movem.l %d2-%d6/%a2,-(%sp)
     moveq   #-128,%d0
     moveq   #-1,%d2
-zlit:
+    moveq   #-1,%d5
+    moveq   #-1,%d6
+literals:
     arrived %a0
     bsr     gamma
     lea     (%a0,%d1.l),%a2
     arrived %a2
     copyrun %a0
     getbit
-    bcs.s   zneu
+    bcs.s   other
+again:
     bsr     gamma
     lea     (%a1,%d2.l),%a2
     copyrun %a2
     getbit
-    bcc     zlit
-zneu:
+    bcc     literals
+other:
+    getbit
+    bcs.s   fresh
+    getbit
+    bcs.s   1f
+    exg     %d2,%d5
+    bra.s   again
+1:  move.l  %d6,%d4
+    move.l  %d5,%d6
+    move.l  %d2,%d5
+    move.l  %d4,%d2
+    bra.s   again
+fresh:
     arrived %a0
+    getbit
+    scs     %d4
     bsr     gamma
     cmp.w   #256,%d1
-    beq.s   zend
+    beq     over
+    move.l  %d5,%d6
+    move.l  %d2,%d5
     neg.w   %d1
     ext.l   %d1
-    lsl.l   #7,%d1
-    moveq   #0,%d4
-    move.b  (%a0)+,%d4
-    lsr.b   #1,%d4
-    bcs.s   2f
-    add.l   %d4,%d1
+    lsl.l   #8,%d1
+    move.b  (%a0)+,%d1
     move.l  %d1,%d2
     moveq   #1,%d1
+    tst.b   %d4
+    bne.s   3f
 1:  getbit
     addx.w  %d1,%d1
     getbit
     bcc.s   1b
-    bra.s   3f
-2:  add.l   %d4,%d1
-    move.l  %d1,%d2
-    moveq   #1,%d1
 3:  addq.w  #1,%d1
     lea     (%a1,%d2.l),%a2
     copyrun %a2
     getbit
-    bcs     zneu
-    bra     zlit
-zend:
-    movem.l (%sp)+,%d2-%d4/%a2
+    bcs     other
+    bra     literals
+over:
+    movem.l (%sp)+,%d2-%d6/%a2
     rts
 gamma:
     moveq   #1,%d1
@@ -191,5 +205,23 @@ sum:
 2:  add.l   %d1,%d0
     subq.l  #1,%d2
     bne.s   1b
+    movem.l (%sp)+,%d2-%d3
+    rts
+
+# like down4, but the data is what differs from the mirror image of a2. a3 = table of mirrored bytes
+down4_mirror:
+    movem.l %d2-%d3,-(%sp)
+    moveq   #0,%d1
+    subq.w  #1,%d0
+1:  .irp k,0,4,8,12
+    move.b  \k(%a2),%d1
+    move.b  (%a3,%d1.w),%d2
+    move.b  (%a0)+,%d3
+    eor.b   %d3,%d2
+    move.b  %d2,\k(%a1)
+    .endr
+    lea     16(%a1),%a1
+    lea     16(%a2),%a2
+    dbra    %d0,1b
     movem.l (%sp)+,%d2-%d3
     rts

@@ -287,22 +287,24 @@ Only the processor can reach it, so it works as a store. Data is copied to chip 
 
 ### Packing the art
 
-Reorder the art so it packs well, pack it in a ZX0-style format, and rebuild it after loading. **Measured** with step 2's placeholder art, 298 KB raw ([test and full results](../prototype/packing/README.md)):
+Reorder the art so it packs well, pack it with ZX5, and rebuild it after loading. Sound has [its own packer](../prototype/sound/README.md). **Measured on 2026-12-25** with the whole first stage, 594 KB raw, in the emulator:
 
-| Method | On disk | Unpacking |
+| Method | On disk | Loaded after |
 |---|---|---|
-| ZX0-style, art as it is | 89 KB | Not measured |
-| ZX0-style, art prepared, light added by a rule | 42 KB | 1.2 s, plus 1.9 s to rebuild the heroine |
-| **ZX0-style, art prepared, heroine stored whole facing both ways, chosen** | **75 KB** | **See [the loader](#the-disk-loader)** |
-| LZ4-style, art prepared | 47 KB | About half of ZX0's, plus the same 1.9 s |
-| Shrinkler, art prepared | 39 KB | About 14 s (estimated from the beast) |
+| ZX0-style, as it was until then | 293 KB | 15.5 s |
+| ZX5 instead | 289 KB | 15.6 s |
+| ZX0-style, with the art prepared better and the first version of the sound packer | 246 KB | 13.7 s |
+| Our own art packer, with the same | 232 KB | 14.9 s |
+| **ZX5, with the same and the sound packer as it is now, chosen** | **237 KB** | **13.6 s** |
 
-- **The heroine is stored whole, facing each way,** so either set can be changed freely, light included. The two take 63 KB. Making one from the other while loading would save up to 34 KB, but ties them together.
-- **If a disk runs out of room,** store one direction as changes to the mirror image of the other. Both could still be drawn freely, and she would take 47 KB with the current art.
-- **Colours can be renumbered** so similar shades share bitplanes. It costs nothing while playing and saves about 7 KB, but new art needs a new search. Step 2 doesn't do it yet, as its art is still changing.
-- **Loading time:** 4.7 seconds for this art in the separate test. See the loader below.
-- **Final art will probably pack less well,** because placeholder art is simple. Don't plan on one disk yet.
-- **Tools:** our own packer, which is slow but only runs when the art changes. [Salvador](https://github.com/emmanuel-marty/salvador) makes real ZX0 files much like ours, if we ever need a faster one.
+- **[ZX5](https://github.com/einar-saukas/ZX5)** is a known format, needs no memory to work in, and is a little smaller than ZX0. Our own art packer was smaller still, but slower to unpack, and it needed 5 KB.
+- **Our ZX5 packer** is [`zx5.c`](../prototype/loader/zx5.c). The official one takes minutes to hours and gigabytes for our bigger files, and came out the same to within 2% on the six we compared. The official unpacker reads our files, as version 1 of the format.
+- **Bytes are stored down each column,** plane by plane, so similar ones sit together.
+- **The colours are renumbered** so that similar shades share bitplanes. That costs nothing while playing. [`order.py`](../prototype/step2/tools/order.py) holds the order. It is good for the art as it is now, so look for a new one after big changes and for each stage: it does that too.
+- **The heroine is drawn facing each way,** so either set can be changed freely, light included. On disk, the left-facing one is stored as its changes from the mirror image of the right-facing one. The two take 46 KB instead of 71. That gets worse if they are drawn very differently.
+- **Her brother isn't stored that way,** as he came out bigger.
+
+**Earlier test,** on 2026-12-21 and 22, with 298 KB of placeholder art ([full results](../prototype/packing/README.md)): LZ4-style was 47 KB against ZX0's 42, and about twice as fast. Shrinkler was 39 KB, but would have taken about 14 seconds.
 
 **How *Dread* and *Grind* do it.** Both are recent first-person shooters for the A500. *Dread*'s [source from 2022](https://github.com/Krzysiek-K/Dread-source-drop) is public. *Grind*, its successor, isn't, but there is a [public unpacker](https://github.com/temisu/ancient/blob/master/src/GRNDDecompressor.cpp) for a "Grind" format.
 
@@ -315,11 +317,11 @@ Reorder the art so it packs well, pack it in a ZX0-style format, and rebuild it 
 
 [Prototype step 2](../prototype/step2/README.md) loads this way. The loader was first built and tested [on its own](../prototype/loader/README.md). It reads the disk from interrupts while the main program unpacks what has arrived. **Measured** in the emulator:
 
-- **Speed:** the disk delivers about 22 KB a second. Step 2's art and music, 390 KB, takes up 152 KB of the disk and is ready in 8.5 seconds. The art alone took 4.7 in the separate test.
-- **From switching on,** the game is running after about 14 seconds. It took about 41 when AmigaDOS loaded it as one big file.
+- **Speed:** the disk delivers about 22 KB a second. The first stage, 594 KB of art and sound, takes up 237 KB of the disk and is ready in 13.6 seconds (2026-12-25). The art alone, 392 KB, takes 7.4 in the separate test.
+- **From switching on,** the game was running after about 14 seconds with the art of 2026-12-22, against 41 when AmigaDOS loaded it as one big file. It takes longer now that there is more to load.
 - **The expansion holds one copy of everything.** What the display, blitter and sound use is unpacked straight into chip RAM, so step 2 needs 140 KB less of the expansion.
 - **The program has its own stack** and never calls the system. Before, a program about 7 KB bigger crashed at start-up, because its stack ended up in chip RAM that the game was using.
-- **Music samples pack to 68 KB from 86,** stored as the change from each sample to the next.
+- **Sound packs to 104 KB from 158,** with [a packer of its own](../prototype/sound/README.md). It needs 12 KB to work in, borrowed from chip RAM that is still free then.
 - **Faults:** with a damaged sector, or no data for two seconds, it tried again and every byte came out right.
 - **It uses no timers,** so it doesn't clash with the music. Playing music while loading isn't tested.
 - **Each disk only needs the heroine once,** if she stays in memory between its stages. *(Proposed)*

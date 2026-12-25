@@ -154,6 +154,9 @@
 | 2026-12-24 | The disk switches a PAL Amiga to NTSC if it can. If not, or if memory is missing, it stops with one short message | On PAL the heroine can't be seen |
 | 2026-12-24 | The switch assumes that the screen can show 60 Hz, with no question first | Most modern setups can |
 | 2026-12-24 | The stick is now three shards of wood that don't spin, and the whirl is a wind with leaves in it. Both are shaded, with no outlines | The stick looked like a grey bone, and outlines didn't match the rest of the game |
+| 2026-12-25 | The art is packed with ZX5 instead of our ZX0-style format | It saves little by itself, but it is a known format and needs no memory. An art packer of our own saved 11 KB more a stage, but was slower and needed 5 KB |
+| 2026-12-25 | Sound gets a packer of our own | 104 KB instead of 124 for the first stage. Nothing ready-made was found that a 68000 can unpack quickly |
+| 2026-12-25 | On disk, the left-facing heroine is stored as changes to the mirrored right-facing one. She is still drawn both ways | 25 KB less, together with new colour numbers, and either can still be changed freely |
 
 ## Open
 

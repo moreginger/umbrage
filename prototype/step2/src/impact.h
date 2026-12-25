@@ -43,14 +43,14 @@ static __attribute__((optimize("Os"))) void impact_setup(void) {
             for (WORD n = 0; n < len * 2; n++) { WORD u = n - len, wide = divuw(d[3] * (2 * len - n), 2 * len);   // from the thick end to the point
                 for (WORD v = 0; v <= wide; v += 2) {
                     UWORD lit = (v == 0 && n >= len >> 1) || (v == 2 && wide >= 10), mid = v == 0 || v <= wide - 4 || wide < 6;
-                    if ((lit ? 2 : mid ? 1 : 0) == pass) burst_dot(p, (x + (c * u >> 1) + (s * side * v >> 2)) >> 4, (y - (s * u >> 1) + (c * side * v >> 2)) >> 4, lit ? 3 : mid ? 6 : 5);
+                    if ((lit ? 2 : mid ? 1 : 0) == pass) burst_dot(p, (x + (c * u >> 1) + (s * side * v >> 2)) >> 4, (y - (s * u >> 1) + (c * side * v >> 2)) >> 4, lit ? C_TAN : mid ? C_WOOD : C_BROWN);
                 } }
         }
         else for (UWORD i = 0; i < BIT_COUNT; i++) {
             if (f == BURST_FRAMES - 1 && i & 1) continue;                  // half of them are gone by the last picture
             WORD vx = way[i][0], vy = way[i][1], x = 16 + (vx * t >> 3), y = 16 - (vy * t >> 3) + (t * t * 2 >> 3), dx = vx > 6 ? -1 : vx < -6, dy = vy > 6 ? 1 : vy < -6 ? -1 : 0, far = f > 2 ? 2 : 4;   // a spark has a tail
             for (UWORD pass = 0; pass < 2; pass++) for (WORD n = 0; n < far; n++) {   // dark all round, so it shows against anything, then tan
-                WORD px = x + dx * n, py = y + dy * n; if (pass) burst_dot(p, px, py, 3); else for (WORD v = -1; v <= 1; v++) for (WORD u = -1; u <= 1; u++) burst_dot(p, px + u, py + v, 1);
+                WORD px = x + dx * n, py = y + dy * n; if (pass) burst_dot(p, px, py, C_TAN); else for (WORD v = -1; v <= 1; v++) for (WORD u = -1; u <= 1; u++) burst_dot(p, px + u, py + v, C_INK);
             }
         }
     }
@@ -60,7 +60,7 @@ static __attribute__((optimize("Os"))) void impact_setup(void) {
         UWORD c = v > size[f] + 4 ? 13 : v > size[f] ? 14 : 15, *q = (UWORD *)(star_chip + f * STAR_BYTES + 4) + y * 2, *r = q + STAR_BYTES / 4, bit = 0x8000 >> x;
         if (c & 1) q[0] |= bit; if (c & 2) q[1] |= bit; r[0] |= bit; r[1] |= bit;
     }
-    flat_chip = chip(96); for (UWORD i = 0; i < 48; i++) flat_chip[i] = i < 16 || i >> 3 == 4 ? 0xffff : 0;   // three rows, one for each plane: tan. Then the same for orange
+    flat_chip = chip(96); for (UWORD i = 0; i < 48; i++) flat_chip[i] = i < 24 ? -(C_TAN >> (i >> 3) & 1) : -(C_FIRE >> ((i >> 3) - 3) & 1);   // three rows, one for each plane: tan. Then the same for orange
 }
 static const struct Pose *burst_now(void) { UWORD age = BURST_FOR - burst.left; return burst_pose + burst.kind * BURST_FRAMES + (age < 2 ? age : age < 4 ? 2 : age < 7 ? 3 : 4); }
 static void impact_step(void) { if (burst.left) { burst.left--; burst.x += burst.along; burst.h += burst.up; if (burst.kind != SPARKS) burst.up--; }   // the whole burst flies too, so it covers more ground than its picture

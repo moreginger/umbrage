@@ -18,7 +18,8 @@ __attribute__((section(".data"))) volatile struct { ULONG magic; UWORD over, bad
 // memory, all fixed: nothing else is running
 #define CHIP(a) ((UBYTE *)(a))
 enum { STAGE_SECTOR = 40 * 2 * 11 };
-static UBYTE *const screen = CHIP(0x10000), *const raw = CHIP(0x14000), *const beast = CHIP(0x28000), *const brother = CHIP(0x2d000), *const tiles = CHIP(0x30000), *const back = CHIP(0x38000), *const map = CHIP(0x3c000), *const work = CHIP(0x40000);
+static UBYTE *const screen = CHIP(0x10000), *const raw = CHIP(0x14000), *const beast = CHIP(0x18000), *const tiles = CHIP(0x2a000), *const brother = CHIP(0x3a000), *const back = CHIP(0x44000), *const map = CHIP(0x4a000), *const work = CHIP(0x4c000);
+_Static_assert(OUT_BEAST <= 0x12000 && OUT_TILES <= 0x10000 && OUT_BROTHER <= 0xa000 && OUT_BACK <= 0x6000 && OUT_MAP <= 0x2000 && OUT_RIGHT + OUT_LEFT + PACKED < 0x7e000, "the art has outgrown its places");
 static UBYTE *const right = (UBYTE *)0xc00000, *const left = (UBYTE *)0xc00000 + OUT_RIGHT, *const packed = (UBYTE *)0xc00000 + OUT_RIGHT + OUT_LEFT;
 static volatile ULONG disk_time; static ULONG started;
 
@@ -53,9 +54,9 @@ int main(void) {
         disk_time = 1; res.bad = 0; disk.errors = disk.timeouts = 0; disk.fail_track = res.fail_track; disk.fail_times = res.fail_times; disk.fail_dead = res.fail_dead;
         for (UBYTE *p = right; p < packed + PACKED; p += 4) *(ULONG *)p = 0xdeadbeef;                   // so nothing is left from the last run
         fields = 0; started = clock(); disk_on(); mark(T_MOTOR); disk_start(STAGE_SECTOR, PACKED, packed); disk_time = 0;
-        unpack(packed + AT_RIGHT, right); heroine(right); mark(T_RIGHT); unpack(packed + AT_LEFT, left); heroine(left); mark(T_LEFT);
+        unpack(packed + AT_RIGHT, right); heroine(right, 0, (ULONG *)work); mark(T_RIGHT); unpack(packed + AT_LEFT, left); heroine(left, right, (ULONG *)work); mark(T_LEFT);
         unpack(packed + AT_BEAST, work); figures(work, beast, beast_size, BEASTS); unpack(packed + AT_BROTHER, work); figures(work, brother, brother_size, BROTHERS);
-        unpack(packed + AT_BACK, work); picture(work, back, 30, 2, BACK_H); unpack(packed + AT_MAP, work); for (UWORD i = 0; i < SIZE_MAP; i++) ((UWORD *)map)[i] = work[i] * 96;
+        unpack(packed + AT_BACK, work); picture(work, back, BACK_W / 8, 2, BACK_H); unpack(packed + AT_MAP, work); for (UWORD i = 0; i < OUT_MAP / 2; i++) ((UWORD *)map)[i] = work[i] << 8 | work[i + OUT_MAP / 2];
         unpack(packed + AT_TILES, work); const UBYTE *s = work; for (UWORD p = 0; p < 3; p++) for (UWORD x = 0; x < 2; x++) s = down(s, tiles + p * 2 + x, 6, TILES * 16);
         mark(T_REST); while (!disk_time) {} res.ms[T_DISK] = ms(disk_time - started); disk_off(); res.errors = disk.errors; res.timeouts = disk.timeouts;
         text(2, "          "); check("Heroine, right", right, OUT_RIGHT, SUM_RIGHT); check("Heroine, left", left, OUT_LEFT, SUM_LEFT); check("Beast", beast, OUT_BEAST, SUM_BEAST); check("Brother", brother, OUT_BROTHER, SUM_BROTHER);

@@ -3,7 +3,10 @@
 python3 stage.py BUILD PACKER      (writes BUILD/stage.bin and stage.h, from the files convert.py and forest.py made)
 Packing is slow, so each part is kept in BUILD/packed and only done again when it changes."""
 import os, re, subprocess, sys
+import numpy as np
 from concurrent.futures import ThreadPoolExecutor
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../sound'))
+import sound
 B, PACKER = sys.argv[1:]; P = f'{B}/packed'; os.makedirs(P, exist_ok=True)
 def rd(n): return open(f'{B}/{n}.bin', 'rb').read()
 A = open(f'{B}/assets.h').read()
@@ -21,17 +24,26 @@ def heroine(n):
     return out
 def guards(b): return b[0::4]+b[1::4]+b[2::4]+b[3::4]
 def tiles(b): return b''.join(b[p*2+x::6] for p in range(3) for x in range(2))
-def differences(b): return bytes((v-w) & 255 for v, w in zip(b, b'\0'+b))     # sound packs better as the change from one sample to the next
+def mirrored(b):
+    """What the heroine's pictures would be if she were only the mirror image of these."""
+    b = np.frombuffer(b, np.uint8); out = []; at = 0
+    for _, w, h, _, _ in frames('hero'): out.append(BACKWARDS[b[at:at+8*w*h].reshape(w*2, -1)[::-1]].tobytes()); at += 8*w*h
+    return b''.join(out)
+BACKWARDS = np.array([int(f'{i:08b}'[::-1], 2) for i in range(256)], np.uint8)
+def changes(b, c): return (np.frombuffer(b, np.uint8) ^ np.frombuffer(c, np.uint8)).tobytes()
 
-# The biggest first, so that the disk is still busy while they are rebuilt, and little is left to do when it finishes
-parts = {'samples': differences(rd('samples')+rd('effects')), 'right': heroine('hero'), 'lines': b''.join(rd('lines')[k::4] for k in range(4)), 'guards': guards(rd('guards')), 'left': heroine('hero_left'), 'beast': figures('beast'), 'tiles': tiles(rd('tiles')),
+# The biggest first, so that the disk is still busy while they are rebuilt, and little is left to do when it finishes.
+# Both of the heroine's directions are drawn on their own. The left one is stored as its changes from the mirrored right one, which are few
+right = heroine('hero')
+parts = {'samples': rd('samples')+rd('effects'), 'right': right, 'lines': b''.join(rd('lines')[k::4] for k in range(4)), 'guards': guards(rd('guards')), 'left': changes(heroine('hero_left'), mirrored(right)), 'beast': figures('beast'), 'tiles': tiles(rd('tiles')),
          'brother': figures('brother'), 'back': picture(rd('back'), int(re.search(r'BACK_W=(\d+)', A)[1])//8, 2), 'music': rd('music'), 'map': rd('map')[0::2]+rd('map')[1::2]}
 def pack(n):
-    raw, z = f'{P}/{n}.bin', f'{P}/{n}.z'
-    if not (os.path.exists(raw) and os.path.exists(z) and open(raw, 'rb').read() == parts[n]):
-        if os.path.exists(z): os.remove(z)
-        open(raw, 'wb').write(parts[n]); subprocess.run([PACKER, 'z', raw, z+'.new'], check=True, stdout=subprocess.DEVNULL); os.rename(z+'.new', z)
-    return open(z, 'rb').read()
+    f = f'{P}/{n}'; b = parts[n]; kind, tool = ('.sound', sound.__file__) if n == 'samples' else ('.zx5', PACKER)      # sound has a packer of its own: ../../sound
+    if not (os.path.exists(f+kind) and os.path.getmtime(f+kind) > os.path.getmtime(tool) and os.path.exists(f+'.bin') and open(f+'.bin', 'rb').read() == b):
+        open(f+'.bin', 'wb').write(b)
+        if n == 'samples': p = sound.pack(b); open(f+kind, 'wb').write(p)
+        else: subprocess.run([PACKER, f+'.bin', f+kind], check=True, stdout=subprocess.DEVNULL)
+    return open(f+kind, 'rb').read()
 with ThreadPoolExecutor() as pool: packed = dict(zip(parts, pool.map(pack, parts)))
 blob = b''; h = '// made by tools/stage.py: where each part is in the packed file. It is loaded in two goes, and the second starts at a new sector\n'; second = 0
 for n in parts:

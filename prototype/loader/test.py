@@ -30,8 +30,6 @@ class Emulator:
     def run(s, seconds): s.send(b'vCont;c'); time.sleep(seconds); s.s.sendall(b'\x03'); s.reply(5)
     def close(s): os.killpg(s.p.pid, signal.SIGTERM)
 
-dump = subprocess.run(['m68k-amiga-elf-objdump', '-t', HERE+'/build/loader.elf'], capture_output=True, text=True).stdout
-AT = int(re.search(r'^(\w{8}) .* res$', dump, re.M)[1], 16)
 def results(e):
     for _ in range(40):
         e.run(1); v = struct.unpack(FORM, e.read(AT, struct.calcsize(FORM)))
@@ -50,5 +48,6 @@ def case(i):
     finally: e.close()
 
 if __name__ == '__main__':
+    AT = int(re.search(r'^(\w{8}) .* res$', subprocess.run(['m68k-amiga-elf-objdump', '-t', HERE+'/build/loader.elf'], capture_output=True, text=True).stdout, re.M)[1], 16)
     with ThreadPoolExecutor() as pool: ok = [report(*r) for r in pool.map(case, range(len(CASES)))]
     sys.exit(not all(ok))

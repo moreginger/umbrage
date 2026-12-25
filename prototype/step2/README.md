@@ -6,7 +6,7 @@ The heroine's movement and weapons, with her [new art](../../docs/7-prototype.md
 
 Start `umbrage-step2.adf` on an NTSC Amiga 500 with 512 KB of chip RAM, the 512 KB expansion and Kickstart 1.3, real or emulated. Or press F5 in VS Code and pick "Prototype step 2" ([setup](../step1/README.md#run-it)). It takes over the machine, so reset to leave.
 
-It loads its art and music from the disk first, which takes about 10 seconds. From VS Code, F5 puts `build/debug.adf` in the drive for this, so run `make` first.
+It loads its art and music from the disk first, which takes about 14 seconds. From VS Code, F5 puts `build/debug.adf` in the drive for this, so run `make` first.
 
 Press fire on the first page to start, and on the last to try again. **Her hearts are at the bottom left. His torch shows how often he can still drive the beast off.** Use a joystick in port 2, or the arrow keys and the space bar.
 
@@ -51,7 +51,7 @@ Her brother limps along at 60 pixels a second, a little slower than the beast wa
 
 ## Build it
 
-As in [step 1](../step1/README.md#build-it). Converting the art takes about a minute, and packing it can take two more. Both only happen when the art or music changes, and only the changed parts are packed again.
+As in [step 1](../step1/README.md#build-it). Converting the art takes about a minute, and packing it another. Both only happen when the art or music changes, and only the changed parts are packed again.
 
 | File | Contents |
 |---|---|
@@ -68,10 +68,11 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 | `src/music.h` | Plays the music |
 | `src/voices.h` | Plays the sound effects, and mixes them into the drums |
 | `src/impact.h` | Splinters, the star of a parry, and the flash of whoever is hurt |
-| `src/load.h` | Loads and unpacks the art and music, with the [loader](../loader/README.md) |
+| `src/load.h` | Loads and unpacks the art and music, with the [loader](../loader/README.md) and the [sound packer](../sound/README.md) |
 | `src/fast.s`, `src/support` | The same as in step 1, plus the switch to our own stack |
 | `src/boot.s`, `src/link.ld` | The boot block, which first [checks that the game can run](../../docs/8-technical.md#the-wrong-kind-of-amiga), and where the program goes in memory |
 | `tools/convert.py` | Turns the art into Amiga data |
+| `tools/order.py` | Which number each colour gets, so that the art packs well. It can also look for a better order: do that after big changes to the art |
 | `tools/accents.py` | Splits the beast and brother between the blitter and their sprites |
 | `tools/stage.py` | Packs the art and music |
 | `tools/flat.py`, `tools/disk.py` | Make the disk image |

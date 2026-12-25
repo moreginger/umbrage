@@ -7,6 +7,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '../../..')
 sys.path[:0] = [os.path.join(ROOT, 'art/placeholder'), os.path.join(ROOT, 'art/heroine'), os.path.join(ROOT, 'art/forest')]
 import draw as d, dual as D, heroine as H, forest as W
+from order import FRONT, HEROINE
 
 OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True)
 HGT = 256; GROUND = HGT-28; hdr = []; I = d.IDX
@@ -17,6 +18,10 @@ def planes(a, n):
     """Rows of interleaved bitplanes. a holds colour numbers and its width is a multiple of 16."""
     return np.packbits(np.stack([(a >> p) & 1 for p in range(n)], 1).astype(np.uint8), axis=2).tobytes()
 
+FRONT = np.array([0]+FRONT); HEROINE = np.array([0]+HEROINE)                    # the numbers that colours have on the Amiga: see order.py
+def front(a): return planes(FRONT[a], 3)
+def renumber(pal, order): return [pal[list(order[1:]).index(i)] for i in range(1, len(pal)+1)]
+
 # ---- figures -------------------------------------------------------------
 tip = []
 d.flame = lambda f, p, *a, **k: tip.append(p)               # the flame is a sprite, so only note where it goes
@@ -25,8 +30,9 @@ d.flame = lambda f, p, *a, **k: tip.append(p)               # the flame is a spr
 ids = [I[n] for n in ('ink', 'fire1', 'hide2', 'hide3', 'hide1', 'wood1', 'leaf1')]                # fire1 is kept for the torch
 code = np.zeros(len(d.NAMES)+1, int); code[ids] = np.arange(1, 8)           # -1 lands on the last entry: transparent
 lines, seen = W.front_lines(); hexes = lambda t: [int(v, 16) for v in t]
-hdr.append('// colours 1 to 7 at the top of the picture, then one change for each line of the front layer: which colour register, and the new colour'); table('pal_front', hexes(W.FIXED.get(i) or W.STOPS[i][0][1] for i in range(1, 8)))
-table('front_table', [v for r, c in lines for v in ((0x1fe, 0) if r in W.FIXED else (0x180+r*2, int(c, 16)))])
+hdr.append('// colours 1 to 7 at the top of the picture, then one change for each line of the front layer: which colour register, and the new colour'); table('pal_front', renumber(hexes(W.FIXED.get(i) or W.STOPS[i][0][1] for i in range(1, 8)), FRONT))
+hdr.append('// the numbers of those colours\nenum { '+', '.join(f'C_{n}={FRONT[i]}' for i, n in enumerate(('INK', 'FIRE', 'TAN', 'PALE', 'BROWN', 'WOOD', 'LEAF'), 1))+' };')
+table('front_table', [v for r, c in lines for v in ((0x1fe, 0) if r in W.FIXED else (0x180+FRONT[r]*2, int(c, 16)))])
 
 # The beast and brother: what the blitter draws, and what each one's sprite draws over it, for either way they face. A line of the sprite is three words: high, the register for low, low
 sys.path[:0] = [os.path.join(ROOT, 'art/beast'), os.path.join(ROOT, 'art/brother'), os.path.join(ROOT, 'art/heroine'), os.path.dirname(os.path.abspath(__file__))]
@@ -38,7 +44,7 @@ def figure2(name, arts, OX=S.OX, OY=S.OY, sides=None):
     recs = []; blob = b''; spr = []; low = 0x17c if name == 'beast' else 0x174
     for k, (b, sp) in enumerate(arts):
         ys, xs = np.where(b > 0); x0, x1, y0, y1 = xs.min(), xs.max()+1, ys.min(), ys.max()+1; a = b[y0:y1, x0:x1]; w = (x1-x0+15)//16
-        a = np.pad(a, ((0, 0), (0, w*16-(x1-x0)))); recs.append((len(blob), w, y1-y0, x0-OX, y0-OY)); blob += planes(a, 3)
+        a = np.pad(a, ((0, 0), (0, w*16-(x1-x0)))); recs.append((len(blob), w, y1-y0, x0-OX, y0-OY)); blob += front(a)
         if not (sp > 0).any(): spr += [None, None]; continue                  # nothing for a sprite to do
         xsr = M.path((sp > 0)*1.); rows = np.where(sp.any(1))[0]; r0, r1 = rows[0], rows[-1]+1
         for left in (0, 1):
@@ -82,7 +88,7 @@ hdr.append('// the pull-up, from the corner of the ledge: how many pictures each
 
 # ---- the heroine: 48 pixels wide, or 32 where that is enough: two or three pairs of sprites, 15 colours ------
 # her last three, colours 13 to 15, are also the beast's and brother's sprites: orange, gold and cream. The orange is the torch flame's, so it is redder than in her own drawing: it is only the brightest of her hair. Gold takes the place of her dullest linen, which is drawn as tan
-PH = [rgb4(c) for c in H.PALETTE]; PH[10], PH[12], PH[13] = PH[13], 0xf51, 0xeb6; HMAP = np.array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 2, 11, 12, 10, 14, 13, -1]); table('pal_hero', PH)
+PH = [rgb4(c) for c in H.PALETTE]; PH[10], PH[12], PH[13] = PH[13], 0xf51, 0xeb6; HMAP = np.array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 2, 11, 12, 10, 14, 13, -1]); table('pal_hero', renumber(PH, HEROINE))
 CLOTH = [H.NAMES.index(q) for q in ('blue0', 'blue1', 'blue2', 'blue3', 'linen0', 'linen1', 'white')]
 def lit(a, left=False): t = H.sunlit(a, left); return np.where((t == H.NAMES.index('light')) & np.isin(a, CLOTH), 15, t)     # the sun is gold on her clothes, and peach on her skin and hair
 recs = []; blob = b''; left = b''
@@ -96,7 +102,7 @@ for _, f in H.FRAMES:
     x0, x1, y0, y1 = H.box(f); assert x1-x0 <= 48
     h = (y1-y0+3)//4*4; a = np.full((h, 48), -1); a[h-(y1-y0):, :x1-x0] = f[y0:y1, x0:x1]                 # padded at the top to a multiple of 4 lines
     w = 2 if x1-x0 <= 32 else 3; recs.append((len(blob), w, h, x0-H.OX, y1-h-H.OY))
-    blob += sprites(HMAP[lit(a)[:, :w*16]]+1); left += sprites(HMAP[lit(a, True)[:, 48-w*16:]]+1)      # facing left isn't just the mirror image: the sun stays on the right
+    blob += sprites(HEROINE[HMAP[lit(a)[:, :w*16]]+1]); left += sprites(HEROINE[HMAP[lit(a, True)[:, 48-w*16:]]+1])      # facing left isn't just the mirror image: the sun stays on the right
 write('hero', blob); write('hero_left', left)
 hdr.append(f'static const struct Frame hero_frames[] = {{{",".join("{%d,%d,%d,%d,%d}" % r for r in recs)}}};')
 hdr.append(f'static const BYTE hero_point[][2] = {{{",".join("{%d,%d}" % p for p in H.POINT)}}};   // where an arrow or the edge of the sickle is, from her feet')
@@ -145,21 +151,21 @@ for k in range(16):
     a = np.zeros((16, 16), int); dx, dy = math.cos(k*math.pi/8), -math.sin(k*math.pi/8); at = lambda t, u=0: (min(15, max(0, round(7.5+dy*t+dx*u))), min(15, max(0, round(7.5+dx*t-dy*u))))
     for t in np.arange(-7, 7.1, .5): a[at(t)] = light
     for u in (-1, 1): a[at(5, u)] = light; a[at(-6, u)] = light2; a[at(-5, u)] = light2
-    recs.append((len(arrows), 1, 16, -8, -8)); arrows += planes(a, 3)
+    recs.append((len(arrows), 1, 16, -8, -8)); arrows += front(a)
 write('arrows', arrows); hdr.append(f'enum {{ ARROW_BYTES={len(arrows)}, SMALLS={len(arrows)//96} }};   // 16 angles of the arrow')
 
 # ---- forest: 16x16 tiles, and sections of 16 columns by 16 rows that can follow each other in any order --------------
 secs = W.sections(); uniq = {}; m = []; boxes = []; first = []
 for q in secs:
     for x in range(0, W.SEC, 16):
-        for y in range(0, HGT, 16): m.append(uniq.setdefault(planes(q.pic[y:y+16, x:x+16], 3), len(uniq)))
+        for y in range(0, HGT, 16): m.append(uniq.setdefault(front(q.pic[y:y+16, x:x+16]), len(uniq)))
     first.append(len(boxes)); boxes += q.boxes
 still = len(uniq); moves = []; starts = []                                    # tiles that move: the row and the tile for each pose, in order of column
 for cells in W.cells():
     for x in range(W.SEC//16):
         starts.append(len(moves))
         for c, r, t in cells:
-            if c == x: moves.append((r, [uniq.setdefault(planes(np.frombuffer(q, np.uint8).reshape(16, 16), 3), len(uniq))*96 for q in t]))
+            if c == x: moves.append((r, [uniq.setdefault(front(np.frombuffer(q, np.uint8).reshape(16, 16)), len(uniq))*96 for q in t]))
 starts.append(len(moves)); table('move_first', starts)
 hdr.append(f'struct Move {{ UWORD row, tile[{W.POSES}]; }}; static const struct Move moves[] = {{{",".join("{%d,{%s}}" % (r, ",".join(map(str, t))) for r, t in moves)}}};')
 n = len(uniq); print('forest tiles', still, 'and', n-still, 'more that move, in', len(moves), 'places'); assert n <= 682 and GROUND == W.GROUND
@@ -175,7 +181,7 @@ for k in range(len(W.KINDS)):
     at = []
     for pose in range(4):
         if W.poses(k)[pose] != pose: at.append(None); continue
-        up, a = W.grass(k, pose); at.append(len(G)); G += b''.join(np.packbits(row >> k & 1).tobytes() for row in a for k in range(3))
+        up, a = W.grass(k, pose); at.append(len(G)); G += front(a)
     kinds.append((up, len(a), [at[W.poses(k)[i]] for i in range(4)]))
 write('grass', G); hdr.append('// how far each kind reaches above the ground, its height, and where each pose is. Then the kind and the top line for each column of each section')
 hdr.append(f'struct Kind {{ UWORD up, h, at[4]; }}; static const struct Kind grass_kinds[] = {{{",".join("{%d,%d,{%s}}" % (u, h, ",".join(map(str, a))) for u, h, a in kinds)}}}; enum {{ KINDS={len(kinds)}, GRASS_BYTES={len(G)}, BRAMBLE={W.BRAMBLE} }};')
