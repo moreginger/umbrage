@@ -15,7 +15,7 @@ Items marked *(Proposed)* are suggestions, not yet agreed.
 | Who | What they have | When it runs out |
 |---|---|---|
 | Brother | A torch that drives the beast off 3 times. It burns lower each time. He takes a fresh one in each stage | The next attack that reaches him loses the stage |
-| Heroine | 4 hearts | She is knocked to the ground, out of a tree if she is in one. The beast comes up to her and roars, and her brother is there almost at once. He steps in between her and the beast and drives it off with a swing of the torch, which uses up one of its 3 times. She can't get up until the beast has been driven off, and he stays until she is up. If the torch is out, she doesn't get up: he comes to her all the same, and the beast takes him. She gets up with 1 heart, and the other 3 stay broken |
+| Heroine | 4 hearts | She is knocked to the ground, out of a tree if she is in one. The beast comes up to her and roars, and her brother is there almost at once. He steps in between her and the beast and drives it off with a swing of the torch, which uses up one of its 3 times. She can't get up until the beast has been driven off, and he stays until she is up. If the torch is out, she doesn't get up: he comes to her all the same, and the beast takes him. She gets up with 2 hearts, and the other 2 stay broken |
 | Beast | Its nerve: 4 points at every visit. A swipe or a quick arrow takes 1, a full arrow 2. A parry takes nothing | It runs away for 8 to 11 seconds, less in each third |
 
 **The beast is there from the start.** It is behind them, roaring at the sky for almost 2 seconds, which is their head start. The first section is always the same, so that it has open sky behind it.
@@ -42,7 +42,7 @@ The beast goes for whichever of the two is nearer. If she stands out of its reac
 
 **About 60% of the way through, always in the same place, the chase stops for a longer fight.** Her brother crawls into a cave and stays there, and she can't go on without him. The beast is too big for the cave, and what it throws breaks on the rocks, so nothing can hurt him in it. He doesn't leave until the beast is driven off.
 
-- **She gets her breath back first,** so she starts it with at least 3 hearts.
+- **She starts it with the hearts she has left.** Nothing is refilled, so playing the chase well pays off here.
 - **She can't get away just by running.** The arena is the cave and the trees on both sides of it. The view scrolls with her, but only as far as keeps her brother in the picture.
 - **The cave is open at both ends,** so she can run through it and come out behind the beast. If she stays in there, the beast waits outside the nearer end.
 - **It takes 14 blows to drive the beast off.** Each counts as one, whichever weapon it is.

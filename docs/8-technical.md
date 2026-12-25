@@ -554,14 +554,14 @@ Attacks, hits, real AI, linked sections, disk loading, music and final art.
 
 The heroine's movement and weapons, on step 1's single screen: [program and instructions](../prototype/step2/README.md). The settings that decide the feel are together at the top of [`control.h`](../prototype/step2/src/control.h).
 
-**The whole first stage, played by a scripted test player in the emulator on 2026-12-24,** 24 games at each skill. The fight at the cave takes 14 blows, a parry does no damage, and she stays down once the torch is out. Measured again on 2026-12-25, with the leap aimed at where she was as it crouched, and more notice in the chase. 11 of 215,757 updates were late, by up to 31% of an update. Each shows the picture before it for 1/30 of a second longer.
+**The whole first stage, played by a scripted test player in the emulator on 2026-12-24,** 24 games at each skill. The fight at the cave takes 14 blows, a parry does no damage, and she stays down once the torch is out. Measured again on 2026-12-25, with the leap aimed at where she was as it crouched, and more notice in the chase. Played again the same day, when she got up with 2 hearts and the cave stopped refilling them. 13 of 234,344 updates were late, by up to 30% of an update. Each shows the picture before it for 1/30 of a second longer.
 
-| Test player | Stages won | Won the fight at the cave, of those who reached it | Stages won, and fights, before those two changes |
+| Test player | Stages won | Won the fight at the cave, of those who reached it | The same with 1 heart, and at least 3 at the cave |
 |---|---|---|---|
-| Good: parries most blows and shards, ducks the high lunge, jumps or runs from the low one, climbs away from the whirl | 2 | 8 of 22 | 4, and 5 of 23 fights |
-| Average: misses about half its parries | 0 | 0 of 14 | Not run |
+| Good: parries most blows and shards, ducks the high lunge, jumps or runs from the low one, climbs away from the whirl | 7 | 11 of 23 | 2, and 8 of 22 fights |
+| Average: misses about half its parries | 0 | 0 of 19 | 0, and 0 of 14 fights |
 
-- **The fight takes** 61 seconds, in the middle case. The good player was hit by 41 of 182 lunges and leaps, and 3 of 24 whirls.
+- **The fight takes** 69 seconds, in the middle case. The good player was hit by 41 of 186 lunges and leaps, and 6 of 28 whirls.
 - **Climbing as soon as it crouches** now works: 2 of 103 leaps hit a test player that did so, where it was 49 of 64.
 - **The torch decides it.** Nearly every lost stage ended with her fourth fall, or her third if the beast had got to him as well.
 - **Her falls were tested in 13 places** in and around the cave and on both sides of it, on each branch, on the roof and on the ground, with the torch out and low. With it out, the stage was lost within 9 seconds. Otherwise he got her up within 6.

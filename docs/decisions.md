@@ -159,6 +159,7 @@
 | 2026-12-25 | On disk, the left-facing heroine is stored as changes to the mirrored right-facing one. She is still drawn both ways | 25 KB less, together with new colour numbers, and either can still be changed freely |
 | 2026-12-25 | The beast's leap goes for where she was when it crouched, not when it took off | It followed her up when she climbed away, which felt unfair |
 | 2026-12-25 | In the chase, the beast growls 2 seconds before it shows itself, then roars in view before it attacks | It often got to her brother before she could go back for him |
+| 2026-12-25 | She gets up with 2 hearts, not 1, and the fight at the cave no longer gives her any back. This replaces both rules of 2026-12-23 | One heart was too little to recover with, and a refill made the chase before it matter less |
 
 ## Open
 
