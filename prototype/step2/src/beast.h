@@ -153,7 +153,7 @@ static void beast_thinks(WORD me, UWORD hunting) {                        // eve
         if (mind.lunges && i < 3 && far > NEAR_BY - 8) { WORD to = x + dir * LUNGES, f = floor_under(to, mind.h + 6); if (f > mind.h - 6 && !in_its_way(x, mind.h, dir, 14)) { mind.x = (LONG)to << 4; mind.h = f; } }
         if (i == 3) mind.lunges = 0, foe.tough = 0;                       // from here on it is open
         if (i == 3) { const struct Box *b = in_thorns(x + dir * 20, mind.h, 24); if (b) { cue(C_BRAMBLES); cut_bramble(b); } }
-        if (i == 3 && !mind.struck) { mind.struck = 1; cue(C_BEAST_SWING); if (!cfg.demo && far < NEAR_ENOUGH && (d < 0) == mind.left && to_her > -REACH_DOWN && to_her < 56) { if (rules.on && !prey.him && !her.air && (her.mode == M_CROUCH || her.mode == M_SLIDE)) { mind.ducked++; break; } mind.ducked = 0; strikes(x); if (mind.scared) { mind.struck = 0; go_to(B_GO); } } }   // the picture before this one, with the claws out, is on show by now
+        if (i == 3 && !mind.struck) { mind.struck = 1; cue(C_BEAST_SWING); if (!cfg.demo && !mind.guards && far < NEAR_ENOUGH && (d < 0) == mind.left && to_her > -REACH_DOWN && to_her < 56) { if (rules.on && !prey.him && !her.air && (her.mode == M_CROUCH || her.mode == M_SLIDE)) { mind.ducked++; break; } mind.ducked = 0; strikes(x); if (mind.scared) { mind.struck = 0; go_to(B_GO); } } }   // the picture before this one, with the claws out, is on show by now
         break;
     case B_HURT:
         for (i = 0; i < 3 && mind.at >= hurt_ends[i]; i++) {}
@@ -188,7 +188,7 @@ static void beast_thinks(WORD me, UWORD hunting) {                        // eve
         WORD f = floor_under(x, mind.h + 12); const struct Box *b = in_its_way(x, mind.h, dir, 14); if (b && !(rules.on && mind.state == B_LEAP)) mind.along = 0;
         if (mind.rise < 0 && mind.h <= f) { WORD fell = mind.top - f; mind.h = f; mind.spring = !mind.back ? LEAP_REST : mind.turn == 2 ? 0 : 16; if (mind.back && mind.turn == 1 && rules.fight == FIGHTING) mind.waves = 1; if (mind.state == B_LEAP || fell > 14) { go_to(B_LAND); cue(C_BEAST_LAND); foe.frame = BF_LAND; } else { go_to(B_GO); foe.frame = BF_STAND; } break; }
         foe.frame = mind.state == B_FALL ? BF_DROP : BF_LEAP + (mind.at++ < 1 ? 1 : 2);
-        if (mind.state == B_LEAP && !mind.struck && !cfg.demo && far < 26 && to_her > (rules.state == R_LAST ? -70 : -40) && to_her < (rules.state == R_LAST ? 50 : 26)) { mind.struck = 1;
+        if (mind.state == B_LEAP && !mind.struck && !mind.guards && !cfg.demo && far < 26 && to_her > (rules.state == R_LAST ? -70 : -40) && to_her < (rules.state == R_LAST ? 50 : 26)) { mind.struck = 1;
 #ifdef BOT
             { volatile WORD *q = leap_log[rules.landed < 24 ? rules.landed : 23]; q[0] = leap_from[0]; q[1] = leap_from[1]; q[2] = leap_from[2]; q[3] = leap_from[3]; q[4] = mind.at * 2; q[5] = her.mode; q[6] = her.vx; q[7] = (WORD)(her.x >> 4) - CAVE * 256; }
 #endif

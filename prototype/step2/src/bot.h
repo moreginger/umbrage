@@ -16,6 +16,11 @@ static UWORD bot_stick(void) {
     if (cfg.bot & 4 && cfg.spare >> 4) {                               // shows one attack over and over, from the same place each time, to film it: 1 claws, 2 a stick, 3 a whirl, 4 a leap, 5 a high lunge, 6 a low one
         UWORD n = show_n, k = cfg.spare >> 4; const LONG at = CAVE * 256L; if (rules.fight != FIGHTING) return 0; rules.life = rules.most; rules.nerve = FIGHT_HITS; her.safe = 0; mind.spring = mind.throws = 90; mind.rest = 90; mind.turn = 0;
         if (n == 0) { her.x = PX(1) * (at + 60); her.h = 0; her.vx = her.vy = her.air = 0; her.mode = M_MOVE; her.left = 1; mind_starts(PX(1) * (at + (k == 1 ? 14 : -60))); gale.life = sticks[0].life = sticks[1].life = 0; }
+        if (k == 7) {                                                      // the beast on the right leaps at her outside the cave, and she runs and slides in to the left. Nothing should hit her in there
+            if (n == 0) { her.x = PX(1) * (at + 262 + cfg.seed * 4); her.left = 1; mind_starts(PX(1) * (at + 262 + cfg.seed * 4 + 90 + (cfg.seed & 3) * 20)); mind.left = foe.left = 1; }
+            if (n == 24) { mind.how = 0; go_to(B_COIL); }
+            show_n = n > 98 ? 0 : n + 1; return n < 26 || n > 90 ? 0 : her.x > PX(1) * (at + 236) ? STICK_LEFT : STICK_LEFT | STICK_DOWN;
+        }
         if (n == 24) { mind.at = 0; if (k == 1) go_to(B_CLAW); else if (k < 4) { mind.flings = k - 1; mind.volley = 1; go_to(B_THROW); } else { mind.how = k - 4; go_to(B_COIL); } }
         show_n = n > 98 ? 0 : n + 1; return 0;
     }
