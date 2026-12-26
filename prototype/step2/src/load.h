@@ -10,7 +10,7 @@ static const struct Place { UWORD sector, sections, tiles, back_h; ULONG packed,
     { SECTOR_VILLAGE, VILLAGE_SECTIONS, VILLAGE_TILES, VILLAGE_BACK_H, PACKED_VILLAGE, AT_VILLAGE_TILES, AT_VILLAGE_BACK, AT_VILLAGE_TABLES, AT_VILLAGE_MAP }
 };
 #define MOST(a, b) ((a) > (b) ? (a) : (b))
-enum { MAP_WORDS = MOST(FOREST_SECTIONS, VILLAGE_SECTIONS) * SECTION_COLS * MAP_ROWS, FIRST_SECTOR = 32 * 11, STAGE_SECTOR = FIRST_SECTOR + HINT_SECTORS, BACK_ROW = 92, SMOKE_ROW = 100, SMOKE_ROWS = 148, SMOKE_BYTES = SMOKE_ROW * SMOKE_ROWS, SMOKE_GAP = BACK_ROW * 4 };   // the back layer is widened to 92 bytes a row, so it can wrap. The gap is empty: the planes pass through it, see sky.h
+enum { MAP_WORDS = MOST(FOREST_SECTIONS, VILLAGE_SECTIONS) * SECTION_COLS * MAP_ROWS, FIRST_SECTOR = 32 * 11, STAGE_SECTOR = FIRST_SECTOR + HINT_SECTORS + TITLE_SECTORS, BACK_ROW = 92, SMOKE_ROW = 100, SMOKE_ROWS = 148, SMOKE_BYTES = SMOKE_ROW * SMOKE_ROWS, SMOKE_GAP = BACK_ROW * 4 };   // the back layer is widened to 92 bytes a row, so it can wrap. The gap is empty: the planes pass through it, see sky.h
 #define EVEN __attribute__((aligned(4)))
 enum { SOUND_BYTES = SAMPLE_BYTES + EFFECT_BYTES };                // the music, then the effects
 static UBYTE hero_bin[HERO_BYTES] EVEN, hero_left_bin[HERO_BYTES] EVEN, brother_mem[BROTHER_BYTES] EVEN, music_bin[MUSIC_BYTES] EVEN; static UWORD map_bin[MAP_WORDS], beast_accents[ALL_LINES * 2];   // the lines of sprites 6 and 7: the beast's, her brother's, then the flame's
@@ -48,10 +48,10 @@ __attribute__((used)) void blank_done(void) {                  // the vertical b
     if (disk.trouble != asked) { UWORD at = page_at; asked = disk.trouble; page_at = 220; put(4, asked ? "Is the Umbrage disk in the drive?" : "                                 "); page_at = at; }
 }
 static void load_hints(UWORD pages, UWORD n) {                   // and the title, if there is someone to see it. n: which hint comes up without it
-    hw.dmacon = 0x7fff; if (pages) title(); else clear_page(); show_page(); disk_raw = (UBYTE *)0x4000;                  // chip memory that setup() will use later
+    hw.dmacon = 0x7fff; clear_page(); show_page(); if (pages) hw.color[0] = 0; asked = 0; disk_raw = (UBYTE *)0x4000;                  // chip memory that setup() will use later
     *(volatile APTR *)0x64 = (APTR)disk_int; *(volatile APTR *)0x6c = (APTR)blank_int; fields = 0; showing.on = 0;
     hw.intreq = 0x7fff; hw.intena = INTF_SETCLR | INTF_INTEN | INTF_VERTB | INTF_DSKBLK;
-    disk_on(); spinning = 1; disk_start(FIRST_SECTOR, PACKED_HINTS, packed);
+    disk_on(); spinning = 1; disk_start(FIRST_SECTOR, pages ? HINT_SECTORS * 512UL + PACKED_TITLE : PACKED_HINTS, packed);   // the picture is only needed with the title
     if (pages) n = front_pages(); while (disk.busy) {}
 #ifdef HINT
     n = HINT;                                                      // to look at one of them: make EXTRA=-DHINT=2

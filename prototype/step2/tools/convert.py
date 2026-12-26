@@ -249,6 +249,10 @@ for i, (q, own) in enumerate(zip((forest, village), OWN)):
 hdr.append(text+'    };\n};\n'+'\n'.join(f'#define {n} tables.{n}' for _, n, _ in EVERY+OWN[0]+OWN[1])+f'\nenum {{ TABLE_BYTES={max(map(len, blobs))} }};')
 for n, q in zip(('forest', 'village'), blobs): write(n+'_tables', q)
 
+# ---- the title's picture: see art/title/title.py. Two bitplanes, high resolution, stored down each column ----
+im = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../art/title/title.png')); a = np.asarray(im); pal = np.array(im.getpalette()[:12]).reshape(4, 3)//17; assert a.shape == (240, 704) and a.max() < 4
+write('title', b''.join(np.packbits(a >> k & 1, axis=1).T.tobytes() for k in (0, 1))); hdr.append('static const UWORD pal_title[4] = {'+','.join(f'0x{r:x}{g:x}{b:x}' for r, g, b in pal)+'};')
+
 # ---- small font for the results page --------------------------------------
 from PIL import ImageDraw, ImageFont
 font = ImageFont.load_default_imagefont(); blob = b''

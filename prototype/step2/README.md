@@ -6,7 +6,7 @@ The heroine's movement and weapons, with her [new art](../../docs/7-prototype.md
 
 Start `umbrage-step2.adf` on an NTSC Amiga 500 with 512 KB of chip RAM, the 512 KB expansion and Kickstart 1.3, real or emulated. Starting it from VS Code with F5 only just fits in the memory, and may stop working when something is added ([why](../../docs/costs.md#expansion)). It takes over the machine, so reset to leave.
 
-The title comes first, in turn with the credits, until fire is pressed. Then the stage's art and music load, which takes about 14 seconds, with a hint to look at, and fire starts it. Going on to the other stage takes only about 2 seconds, as what the stages share stays in memory.
+The title comes first, over [its picture](../../art/title/title.py), in turn with the credits, until fire is pressed. Then the stage's art and music load, which takes about 14 seconds, with a hint to look at, and fire starts it. Going on to the other stage takes only about 2 seconds, as what the stages share stays in memory.
 
 The stage starts by itself when it has loaded. Press fire on the last page to go on to the next stage, or to try again if he is lost. After the village it starts again in the forest. **Her hearts are at the bottom left. His torch shows how often he can still drive the beast off.** Use a joystick in port 2, or the arrow keys and the space bar.
 

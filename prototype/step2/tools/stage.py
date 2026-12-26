@@ -46,12 +46,13 @@ def pack(n):
         if n == 'samples': p = sound.pack(b); open(f+kind, 'wb').write(p)
         else: subprocess.run([PACKER, f+'.bin', f+kind], check=True, stdout=subprocess.DEVNULL)
     return open(f+kind, 'rb').read()
-first = [f'hint{i}' for i in range(int(re.search(r'HINTS=(\d+)', A)[1]))]+['credits']; parts.update((n, rd(n)) for n in first)    # these load before the stage: see src/title.h
+first = [f'hint{i}' for i in range(int(re.search(r'HINTS=(\d+)', A)[1]))]+['credits', 'title']; parts.update((n, rd(n)) for n in first)    # these load before the stage: see src/title.h
 with ThreadPoolExecutor() as pool: packed = dict(zip(parts, pool.map(pack, parts)))
 h = '// made by tools/stage.py: where each part is in the packed file. It is loaded in goes, and each starts at a new sector: 1 and 2 are what all the stages share\n'
 pages = b''; at = []
-for n in first: at.append(len(pages)); pages += packed[n]; print(f'{n:8} {len(parts.pop(n)):7} {len(packed[n]):6}')
+for n in first[:-1]: at.append(len(pages)); pages += packed[n]; print(f'{n:8} {len(parts.pop(n)):7} {len(packed[n]):6}')
 h += f'#define PACKED_HINTS {len(pages)}\n#define AT_CREDITS {at.pop()}\nstatic const UWORD hint_at[] = {{{",".join(map(str, at))}}};\n'; pages += bytes(-len(pages) % 512); h += f'#define HINT_SECTORS {len(pages)//512}\n'
+n = 'title'; print(f'{n:8} {len(parts.pop(n)):7} {len(packed[n]):6}'); pages += packed[n]; h += f'#define PACKED_TITLE {len(packed[n])}\n#define TITLE_SECTORS {-(-len(packed[n])//512)}\n'; pages += bytes(-len(pages) % 512)      # the picture comes after them
 goes = {'1': ['samples', 'right', 'lines', 'guards', 'left'], '2': ['beast', 'brother', 'music']}; goes.update((n.upper(), [k for k in parts if k.startswith(n+'_')]) for n in STAGES); blob = b''
 for go, names in goes.items():
     blob += bytes(-len(blob) % 512); start = len(blob); h += f'#define SECTOR_{go} {start//512}\n'
