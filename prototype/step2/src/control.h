@@ -360,9 +360,8 @@ static const UWORD demo_times[STAGES][3] = { { 1895, 1045, 380 }, { 640, 250, 20
 #define DEMO_ALONE demo_times[stage][2]
 static UWORD demo_stick(UWORD t) {
     if (cfg.demo > 1) { static UWORD seed, now; if (!t) seed = cfg.demo; if (!(t & 7)) { seed = seed * 25173 + 13849; now = seed >> 8 & 31; return seed >> 13 ? now : now | STICK_HIT; } return now; }   // test scripts: anything at all
-    static UWORD at, n; static WORD from;
-    if (stage == FOREST) { n = t % DEMO; for (UWORD i = 0; i < sizeof forest_demo / 2; i++) { if (n < forest_demo[i][0]) return forest_demo[i][1]; n -= forest_demo[i][0]; } return 0; }
-    if (!(t % DEMO)) { at = n = 0; from = START * 256 + t / DEMO * 1280; }
+    static UWORD at, n; static WORD from; if (!(t % DEMO)) { at = n = 0; from = START * 256 + t / DEMO * 1280; }
+    if (stage == FOREST) { if (at < sizeof forest_demo / 2 && n >= forest_demo[at][0]) { at++; n = 0; } n++; return at < sizeof forest_demo / 2 ? forest_demo[at][1] : 0; }
     if (village_demo[at].to ? (WORD)(her.x >> 4) - from >= village_demo[at].to : n >= village_demo[at].n) { at++; n = 0; } n++; return village_demo[at].stick;
 }
 

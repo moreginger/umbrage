@@ -1,6 +1,6 @@
 # Time-critical routines. Called from C with registers set up in hw.h.
     .text
-    .globl enter, flip_rows, copy_fast, flip_hero, ai_load
+    .globl enter, copy_fast, ai_load
 
 # Takes the machine from the system, whoever started us, and goes to game() with its own stack
 enter:
@@ -30,78 +30,24 @@ ai_load:
     dbra    %d0,1b
     rts
 
-# a0 = source, a1 = target, d0 = longwords. Copies 32 bytes at a time, then the rest.
+# a0 = source, a1 = target, d0 = longwords, less than 65536. Copies 48 bytes at a time, then the rest.
     .balign 4
 copy_fast:
-    movem.l %d2-%d7/%a2-%a3,-(%sp)
-    move.w  %d0,-(%sp)
-    lsr.w   #3,%d0
-    beq.s   2f
-    subq.w  #1,%d0
-    move.w  %d0,%a3
-1:  movem.l (%a0)+,%d0-%d7
-    movem.l %d0-%d7,(%a1)
-    lea     32(%a1),%a1
-    move.w  %a3,%d0
-    subq.w  #1,%a3
-    tst.w   %d0
-    bne.s   1b
-2:  move.w  (%sp)+,%d0
-    and.w   #7,%d0
-    beq.s   4f
-    subq.w  #1,%d0
-3:  move.l  (%a0)+,(%a1)+
-    dbra    %d0,3b
-4:  movem.l (%sp)+,%d2-%d7/%a2-%a3
-    rts
-
-# Mirrors rows of bitplane data. a0 = source, a1 = target, a2 = table of mirrored bytes, d0 = rows, d1 = words a row (1 to 8)
-    .balign 4
-flip_rows:
-    movem.l %d2-%d4/%a3,-(%sp)
-    move.w  %d1,%d2
-    add.w   %d2,%d2                 | bytes a row
-    moveq   #8,%d3
-    sub.w   %d1,%d3
-    lsl.w   #2,%d3
-    move.w  %d3,%d4
-    add.w   %d3,%d3
-    add.w   %d4,%d3                 | 12 bytes of code a word: skip the ones not needed
-    lea     2f(%pc,%d3.w),%a3
-    moveq   #0,%d1
-    subq.w  #1,%d0
-    move.w  %d2,%d4
-    add.w   %d4,%d4
-    add.w   %d2,%a1
-    jmp     (%a3)
-1:  jmp     (%a3)
-2:  .rept 8
-    move.b  (%a0)+,%d1
-    move.b  (%a2,%d1.w),-(%a1)
-    move.b  (%a0)+,%d1
-    move.b  (%a2,%d1.w),-(%a1)
+    sub.w   #12,%d0
+    bcs.s   2f
+    movem.l %d2-%d7/%a2-%a6,-(%sp)
+1:  movem.l (%a0)+,%d1-%d7/%a2-%a6
+    movem.l %d1-%d7/%a2-%a6,(%a1)
+    lea     48(%a1),%a1
+    sub.w   #12,%d0
+    bcc.s   1b
+    movem.l (%sp)+,%d2-%d7/%a2-%a6
+2:  not.w   %d0                     | how many of the 11 below to leave out
+    add.w   %d0,%d0
+    jmp     3f(%pc,%d0.w)
+3:  .rept 11
+    move.l  (%a0)+,(%a1)+
     .endr
-    add.w   %d4,%a1
-    dbra    %d0,1b
-    movem.l (%sp)+,%d2-%d4/%a3
-    rts
-
-# Mirrors one sprite of the heroine. a0 = source, a1 = target, a2 = table, d0 = groups of 4 lines
-    .balign 4
-flip_hero:
-    subq.w  #1,%d0
-    moveq   #0,%d1
-1:
-    .set    k,0
-    .rept 8
-    move.b  (%a0)+,%d1
-    move.b  (%a2,%d1.w),k+1(%a1)
-    move.b  (%a0)+,%d1
-    move.b  (%a2,%d1.w),k(%a1)
-    .set    k,k+2
-    .endr
-    lea     16(%a1),%a1
-    dbra    %d0,1b
     rts
 
 # play_op: a0 = struct Op (main.c), a1 = the field counter. Starts its blits, one or three, and notes where the beam was at the start of the last.

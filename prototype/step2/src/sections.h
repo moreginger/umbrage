@@ -6,8 +6,7 @@ static struct Box boxes[MOST_BOXES * 3], *boxes_end; static WORD boxes_at;
 static UBYTE thorn[SLOTS];                          // whether the brambles in each slot have been cut. One blow clears them
 static WORD mend_x; static UWORD mend;              // brambles that have to be drawn again: the first column, and a bit for each of the three: see breeze.h
 enum { ROCKS = 6, BRANCHES = 7, BIG_TREE = 10, RISE_ROCK = 2 };     // RISE_ROCK: where it starts, as the beast has open sky behind it there. The cave, and the sections on either side of it. They are always in the same place, for the long fight
-static UWORD section_at(UWORD slot) {
-    if (slot >= SLOTS) slot = SLOTS - 1;
+static __attribute__((noinline)) void order_up_to(UWORD slot) {
     while (order_n <= slot) {
         UWORD many = places[stage].sections, n = (order_n + many * START - START) % many;   // the demo goes through them in turn
         if (cfg.demo == 1) {}
@@ -16,8 +15,8 @@ static UWORD section_at(UWORD slot) {
         } else { UWORD g = slot_third(order_n), was = order_n ? order[order_n - 1] : many; do { order_seed = order_seed * 25173 + 13849; n = (UWORD)(order_seed >> 8) % (many - 1); } while (section_group[n] != g || n == was || (n == BRANCHES && order_n == CAVE - 2)); if (order_n >= CAVE - 1 && order_n <= CAVE + 1) n = order_n == CAVE ? ROCKS : order_n < CAVE ? BRANCHES : BIG_TREE; if (order_n == START && !cfg.demo) n = RISE_ROCK; if (order_n == START + LENGTH - 1) n = many - 1; }   // never the same one twice in a row. The last section is the shrine, and it is only at the end
         order[order_n++] = n;
     }
-    return order[slot];
 }
+INLINE UWORD section_at(UWORD slot) { if (slot >= SLOTS) slot = SLOTS - 1; if (order_n <= slot) order_up_to(slot); return order[slot]; }
 static void ring_column(WORD x) {
     const ULONG *s = (const ULONG *)map_bin + (section_at((UWORD)x >> 4) * (SECTION_COLS * MAP_ROWS / 2)) + (x & 15) * (MAP_ROWS / 2); ULONG *d = (ULONG *)(ring + (x & (RING - 1)) * MAP_ROWS);
     for (UWORD i = 0; i < MAP_ROWS / 2; i++) d[i] = s[i];

@@ -63,7 +63,10 @@ INLINE UWORD *back_slot(struct CopList *l, UWORD y) { return line_at(l, y) + 4; 
 INLINE UWORD *step_slot(struct CopList *l, UWORD y) { return line_at(l, y) + (y < B_AT ? 17 : 25); }
 INLINE const UWORD *steps_in(UWORD *d, const UWORD *s, UWORD n, UWORD size) { do { d[0] = *s++; d[size] = *s++; d[size * 2] = *s++; d[size * 3] = *s++; d += size * 4; } while (--n); return s; }
 // The scroll of the back layer is the high half of the low byte, so adding to it goes round by itself
-INLINE const UBYTE *sways_in(UBYTE *d, const UBYTE *s, UWORD n, UWORD size, UBYTE add) { do { UBYTE a = *s++; a += add; d[0] = a; a = *s++; a += add; d[size * 2] = a; d += size * 4; } while (--n); return s; }
+INLINE const UBYTE *sways_in(UBYTE *d, const UBYTE *s, UWORD n, UWORD size, UBYTE add) {
+#define SWAY(i) a = *s++; a += add; d[size * 2 * i] = a;
+    UBYTE a; for (; n >= 4; n -= 4, d += size * 16) { SWAY(0) SWAY(1) SWAY(2) SWAY(3) SWAY(4) SWAY(5) SWAY(6) SWAY(7) } for (; n; n--, d += size * 4) { SWAY(0) SWAY(1) } return s;
+}
 static void patch_back(struct CopList *l, const struct View *v) {
     WORD bw = ((v->back_x + 15) >> 4) - 1; UWORD front = -v->x & 15, d = -v->back_x & 15; UBYTE add = d << 4 | front;
     UWORD *t = line_at(l, TALL_AT), *b = line_at(l, B_AT); struct Moved *m = l->steps;

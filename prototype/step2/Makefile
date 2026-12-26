@@ -7,7 +7,9 @@ LOADER := ../loader
 SOUND := ../sound
 OBJ := $(addprefix $(B)/,main.o fast.o disk.o unsound.o c_support.o a_support.o)
 EXTRA ?=
-FLAGS := $(EXTRA) -g -m68000 -O2 -nostdlib -Wall -Wextra -Wno-unused-function -Wno-array-bounds -Wno-misleading-indentation -Wno-volatile-register-var --param=min-pagesize=0 -fomit-frame-pointer -fno-tree-loop-distribution -ffunction-sections -fdata-sections -Isrc -I$(B)
+# LEAN makes the program 17 KB smaller, and no slower: without it GCC copies code around to save jumps, which cost a 68000 next to nothing
+LEAN := -freorder-blocks-algorithm=simple -fno-tree-pre -fno-tree-dominator-opts
+FLAGS := $(EXTRA) -g -m68000 -O2 $(LEAN) -nostdlib -Wall -Wextra -Wno-unused-function -Wno-array-bounds -Wno-misleading-indentation -Wno-volatile-register-var --param=min-pagesize=0 -fomit-frame-pointer -fno-tree-loop-distribution -ffunction-sections -fdata-sections -Isrc -I$(B)
 export PATH := $(TOOLS)/opt/bin:$(PATH)
 
 all: umbrage-step2.adf $(B)/a.exe

@@ -19,10 +19,11 @@ static void mend_part(struct Layer *l, WORD x, WORD y, WORD h, const struct Rect
     }
     column(spot(l, x, y - l->y), l->split - (y - l->y), LINE, TOTAL, x, y, h);
 }
+static UWORD mended;                                             // a clean patch has changed, so its figure has to be drawn again
 static void mend_bramble(struct Layer *l) {                     // one column. Only when everything else has been drawn
     UWORD n = mend & 1 ? 0 : mend & 2 ? 1 : 2; WORD x = mend_x + n; if (x < ring_x || x >= ring_x + RING) { mend &= ~(1 << n); return; }
     UWORD i = x & (RING - 1), g = lawn[i]; const struct Kind *k = grass_kinds + (g & 255) - 1; WORD y = g >> 8; lean[i] = thorn[(UWORD)x >> 4 & (SLOTS - 1)];
-    for (UWORD j = 0; j < 2; j++) { struct Patch *p = &behind[j]; if (x >= p->x && x < p->x + (WORD)p->w) patch_column(p, x); }
+    for (UWORD j = 0; j < 2; j++) { struct Patch *p = &behind[j]; if (x >= p->x && x < p->x + (WORD)p->w) { patch_column(p, x); mended = 1; } }
     if (x >= l->x && x < l->x + COLS && x < stale_x) {
         for (const struct Rect *r = l->rect, *e = r + l->rects; r != e; r++) if (!r->who && in_box(x, y, k->h, r->x, r->y, r->w, r->h)) n = 9;   // something small has saved what was there, and will put it back: so again next time
         mend_part(l, x, y, k->h, l->rect);

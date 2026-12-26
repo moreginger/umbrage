@@ -4,7 +4,7 @@ The heroine's movement and weapons, with her [new art](../../docs/7-prototype.md
 
 ## Run it
 
-Start `umbrage-step2.adf` on an NTSC Amiga 500 with 512 KB of chip RAM, the 512 KB expansion and Kickstart 1.3, real or emulated. **Starting it from VS Code with F5 no longer works,** as the program is too big for what AmigaDOS leaves free ([why](../../docs/costs.md#expansion)). It takes over the machine, so reset to leave.
+Start `umbrage-step2.adf` on an NTSC Amiga 500 with 512 KB of chip RAM, the 512 KB expansion and Kickstart 1.3, real or emulated. Starting it from VS Code with F5 only just fits in the memory, and may stop working when something is added ([why](../../docs/costs.md#expansion)). It takes over the machine, so reset to leave.
 
 The title comes first, in turn with the credits, until fire is pressed. Then the stage's art and music load, which takes about 14 seconds, with a hint to look at, and fire starts it. Going on to the other stage takes only about 2 seconds, as what the stages share stays in memory.
 

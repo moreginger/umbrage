@@ -38,8 +38,9 @@ INLINE UWORD timer(void) {                                   // counts up, wraps
     UBYTE h, l; do { h = CIAA(7); l = CIAA(6); } while (h != CIAA(7));
     return ~(h << 8 | l);
 }
-static void job(UWORD j) {
-    UWORD t = timer(); acc[job_now] += t - job_last; job_last = t; job_now = j;
+static UWORD *job_acc = acc;                                 // where the time goes for the job that is running
+static void job(UWORD j) {                                   // called about 30 times an update, so it is kept short
+    UWORD t = timer(); *job_acc += t - job_last; job_last = t; job_now = j; job_acc = acc + j;
     if (cfg.bars) hw.color[0] = job_col[j];
 }
 INLINE UWORD beam(void) { return (*(volatile ULONG *)0xdff004 >> 8) & 0x1ff; }
@@ -57,11 +58,13 @@ static void copy(void *d, const void *s, ULONG bytes) {
 }
 
 // ---- blitter -------------------------------------------------------------------------------------
-INLINE void wait_blit(void) { (void)hw.dmaconr; while (hw.dmaconr & DMAF_BLTDONE) {} }
+// Addresses counted from a register make shorter and faster code than whole ones, so the blitter's are given as "chips->"
+#define TWO(r) (*(volatile ULONG *)&chips->r)                     // two registers at once
+INLINE volatile struct Custom *wait_blit(void) { volatile struct Custom *chips; __asm("lea 0xdff000,%0" : "=a"(chips)); (void)chips->dmaconr; while (*(volatile UBYTE *)&chips->dmaconr & DMAF_BLTDONE >> 8) {} return chips; }
 static void copy_longs(ULONG *d, const ULONG *s, UWORD n) { for (; n; n--) *d++ = *s++; }
 INLINE void blit_copy(void *d, const void *s, UWORD words, UWORD rows, WORD dmod, WORD smod) {
-    wait_blit(); hw.bltcon0 = 0x09f0; hw.bltcon1 = 0; hw.bltafwm = hw.bltalwm = 0xffff;
-    hw.bltapt = (APTR)s; hw.bltdpt = d; hw.bltamod = smod; hw.bltdmod = dmod; hw.bltsize = rows << 6 | words;
+    volatile struct Custom *chips = wait_blit(); TWO(bltcon0) = 0x09f00000; TWO(bltafwm) = ~0UL;
+    chips->bltapt = (APTR)s; chips->bltdpt = d; chips->bltamod = smod; chips->bltdmod = dmod; chips->bltsize = rows << 6 | words;
 }
 
 // ---- the front layer -------------------------------------------------------------------------------
@@ -80,8 +83,9 @@ static UWORD set_split(struct Layer *l) {                     // the first line 
 INLINE UBYTE *spot(const struct Layer *l, WORD x, WORD rel) {
     LONG o = (LONG)l->start + line_ofs[rel] + ((x - l->x) << 1); if (rel >= l->split) o -= TOTAL; return l->mem + o;
 }
-INLINE void tile_setup(void) { wait_blit(); hw.bltcon0 = 0x09f0; hw.bltcon1 = 0; hw.bltafwm = hw.bltalwm = 0xffff; hw.bltamod = 0; hw.bltdmod = ROW - 2; }
-INLINE void tile_part(UBYTE *d, const UBYTE *s, UWORD lines) { wait_blit(); hw.bltapt = (APTR)s; hw.bltdpt = d; hw.bltsize = (lines * 3) << 6 | 1; }
+INLINE void copy_setup(UWORD dmod) { volatile struct Custom *chips = wait_blit(); TWO(bltcon0) = 0x09f00000; TWO(bltafwm) = ~0UL; TWO(bltamod) = dmod; }   // for tile_part()
+INLINE void tile_setup(void) { copy_setup(ROW - 2); }
+INLINE void tile_part(UBYTE *d, const UBYTE *s, UWORD lines) { volatile struct Custom *chips = wait_blit(); chips->bltapt = (APTR)s; chips->bltdpt = d; chips->bltsize = (lines * 3) << 6 | 1; }
 // Grass is laid over the tiles whenever a column of them is drawn, so it covers the foot of whatever stands behind it.
 enum { RING = 64 };                                            // the map is a loop of this many columns: see sections.h
 static UWORD ring[RING * MAP_ROWS], lawn[RING]; static UBYTE lean[RING];   // lawn: the top line and the kind of grass in each column, or 0. lean: the pose it is in
@@ -89,8 +93,8 @@ static UBYTE *grass_art; static UWORD to_list;                 // to_list: scene
 static void later_grass(UBYTE *d, const UBYTE *mask, const UBYTE *art, UWORD lines, WORD dmod);
 INLINE void grass_part(UBYTE *d, const UBYTE *mask, const UBYTE *art, UWORD lines, WORD dmod) {
     if (to_list) { later_grass(d, mask, art, lines, dmod); return; }
-    wait_blit(); hw.bltcon0 = 0x0fca; hw.bltcon1 = 0; hw.bltafwm = hw.bltalwm = 0xffff; hw.bltamod = hw.bltbmod = 0; hw.bltcmod = hw.bltdmod = dmod;
-    hw.bltapt = (APTR)mask; hw.bltbpt = (APTR)art; hw.bltcpt = d; hw.bltdpt = d; hw.bltsize = (lines * 3) << 6 | 1;
+    volatile struct Custom *chips = wait_blit(); TWO(bltcon0) = 0x0fca0000; TWO(bltafwm) = ~0UL; TWO(bltamod) = (UWORD)dmod; TWO(bltcmod) = (ULONG)(UWORD)dmod << 16;
+    chips->bltapt = (APTR)mask; chips->bltbpt = (APTR)art; chips->bltcpt = d; chips->bltdpt = d; chips->bltsize = (lines * 3) << 6 | 1;
 }
 // Lays the grass of one column on lines y to y + h, which start at d. The memory is a loop: "left" lines before it goes back by "total".
 static void lay_grass(UBYTE *d, WORD left, UWORD line, UWORD total, WORD x, WORD y, WORD h) {
@@ -147,28 +151,24 @@ struct Figure {
 };
 enum { SMALL_ONES = 5 };                                       // small things: two arrows, two sticks or a whirl, and a burst
 static struct Figure beast, brother; static struct Pose arrow[SMALLS]; static UBYTE *small_save[SMALL_ONES];
-static UBYTE mirror[256];
 
 // Mirroring with the blitter. Each pass swaps neighbouring groups of bits: 8 at a time, then 4, 2 and 1. One pass does
 // both directions at once: channel B runs a word ahead, so shifting it right by 16-n is the same as shifting left by n.
 static const UWORD swap_mask[9] = { 0, 0x5555, 0x3333, 0, 0x0f0f, 0, 0, 0, 0x00ff };
-INLINE void swap_setup(UWORD n) { wait_blit(); hw.bltcon0 = n << 12 | 0x0de4; hw.bltcon1 = (16 - n) << 12; hw.bltcdat = swap_mask[n]; hw.bltafwm = hw.bltalwm = 0xffff; }
+INLINE volatile struct Custom *swap_setup(UWORD n) { volatile struct Custom *chips = wait_blit(); chips->bltcon0 = n << 12 | 0x0de4; chips->bltcon1 = (16 - n) << 12; chips->bltcdat = swap_mask[n]; TWO(bltafwm) = ~0UL; return chips; }
 static void swap_bits_to(UBYTE *d, const UBYTE *p, UWORD words, UWORD n) {   // needs a spare word before, and up to 63 after
-    swap_setup(n); hw.bltamod = hw.bltbmod = hw.bltdmod = 0; hw.bltapt = (APTR)(p - 2); hw.bltbpt = (APTR)p; hw.bltdpt = d - 2;
-    UWORD w = 32, r = (words + 32) >> 5; hw.bltsize = r << 6 | w;
+    volatile struct Custom *chips = swap_setup(n); TWO(bltamod) = 0; chips->bltbmod = 0; chips->bltapt = (APTR)(p - 2); chips->bltbpt = (APTR)p; chips->bltdpt = d - 2;
+    chips->bltsize = (words + 32) >> 5 << 6 | 32;
 }
 static void swap_bits(UBYTE *p, UWORD words, UWORD n) { swap_bits_to(p, p, words, n); }
 static void swap_columns(UBYTE *d, const UBYTE *s, UWORD w, UWORD rows, UWORD n) {   // one pass that reverses the word order as well
-    WORD m = w * 2 - 2; swap_setup(n); hw.bltamod = hw.bltbmod = hw.bltdmod = m;
-    for (UWORD i = 0; i < w; i++) {
-        const UBYTE *a = s + i * 2; UBYTE *b = d + m - i * 2;
-        wait_blit(); hw.bltapt = (APTR)(a - w * 2); hw.bltbpt = (APTR)a; hw.bltdpt = b - w * 2; hw.bltsize = (rows + 1) << 6 | 1;
-    }
+    WORD m = w * 2 - 2; UWORD size = (rows + 1) << 6 | 1; volatile struct Custom *chips = swap_setup(n); chips->bltamod = chips->bltbmod = chips->bltdmod = m;
+    for (d -= 2; w; w--, s += 2, d -= 2) { wait_blit(); chips->bltapt = (APTR)(s - m - 2); chips->bltbpt = (APTR)s; chips->bltdpt = d; chips->bltsize = size; }   // it starts a row early
 }
 static void make_mask(UBYTE *m, const UBYTE *p, UWORD w, UWORD h) {
-    wait_blit(); hw.bltcon0 = 0x0ffe; hw.bltcon1 = 0; hw.bltafwm = hw.bltalwm = 0xffff;
-    hw.bltapt = (APTR)p; hw.bltbpt = (APTR)(p + w * 2); hw.bltcpt = (APTR)(p + w * 4); hw.bltdpt = m;
-    hw.bltamod = hw.bltbmod = hw.bltcmod = w * 4; hw.bltdmod = 0; hw.bltsize = h << 6 | w;
+    volatile struct Custom *chips = wait_blit(); UWORD two = w * 2; TWO(bltcon0) = 0x0ffe0000; TWO(bltafwm) = ~0UL;
+    chips->bltapt = (APTR)p; chips->bltbpt = (APTR)(p += two); chips->bltcpt = (APTR)(p + two); chips->bltdpt = m;
+    chips->bltamod = chips->bltbmod = chips->bltcmod = two * 2; chips->bltdmod = 0; chips->bltsize = h << 6 | w;
 }
 // A new pose is prepared over two updates and shown on the next. Each update does some of these stages.
 enum { S_COPY = 1, S_ONE = 2, S_TWO = 4, S_MASK = 8 };
@@ -221,11 +221,11 @@ static void later_grass(UBYTE *d, const UBYTE *mask, const UBYTE *art, UWORD lin
 }
 INLINE void column_part(UBYTE *d, const UBYTE *s, UWORD lines, UWORD con, WORD dmod) {
     if (to_list) { later_copy(d, s, 1, lines * 3, dmod, 0); op_end[-1].con = (ULONG)con << 16; return; }
-    wait_blit(); hw.bltcon0 = con; hw.bltapt = (APTR)s; hw.bltdpt = d; hw.bltsize = (lines * 3) << 6 | 1; }
+    volatile struct Custom *chips = wait_blit(); chips->bltcon0 = con; chips->bltapt = (APTR)s; chips->bltdpt = d; chips->bltsize = (lines * 3) << 6 | 1; }
 // Draws h lines of one column of scenery. The memory is a loop: "left" lines before it goes back by "total". Tiles that follow each other in memory go in one blit.
 static void column(UBYTE *d, WORD left, UWORD line, UWORD total, WORD x, WORD y, UWORD h) {
     UWORD c = (UWORD)x % map_cols, r = (UWORD)(y >> 4) % map_rows, skip = y & 15; const UWORD *m = map + muluw(c, map_rows), *end = m + map_rows; m += r;
-    wait_blit(); hw.bltcon1 = 0; hw.bltafwm = hw.bltalwm = 0xffff; hw.bltamod = 0; hw.bltdmod = line / 3 - 2; if (left <= 0) left = 0x7fff;
+    copy_setup(line / 3 - 2); if (left <= 0) left = 0x7fff;
     UBYTE *top = d; WORD top_left = left; UWORD all = h;
     while (h) {
         UWORD n = 16 - skip, o = *m++, con = 0x09f0, k; if (m == end) m -= map_rows; const UBYTE *s = tiles + o + skip * 6; skip = 0;
@@ -266,7 +266,7 @@ static void patch_setup(struct Patch *p, UWORD w, UWORD h) {
     p->w = w; p->h = h; p->row = w * 2; p->line = w * 6; p->total = muluw(p->line, h); p->mem = (UBYTE *)chip(p->total + p->line + 8) + 8; p->x = -1000;
 }
 INLINE UBYTE *patch_spot(const struct Patch *p, WORD x, UWORD rel) { UBYTE *d = p->mem + p->start + muluw(rel, p->line) + (x - p->x) * 2; if (rel >= p->split) d -= p->total; return d; }
-INLINE void patch_ready(const struct Patch *p) { wait_blit(); hw.bltcon0 = 0x09f0; hw.bltcon1 = 0; hw.bltafwm = hw.bltalwm = 0xffff; hw.bltamod = 0; hw.bltdmod = p->row - 2; }
+INLINE void patch_ready(const struct Patch *p) { copy_setup(p->row - 2); }
 static void patch_column(struct Patch *p, WORD x) {
     UWORD big = p->line * 16; const UWORD *m = map + muluw((UWORD)x % map_cols, map_rows), *end = m + map_rows; m += (UWORD)(p->y >> 4) % map_rows;
     UBYTE *d = p->mem + p->start + (x - p->x) * 2; WORD left = p->split; patch_ready(p);
@@ -340,7 +340,7 @@ static void gate(WORD bottom, UWORD slots, WORD view_y) {     // at most 128 slo
     WORD low = bottom - view_y; if (low > 235) low = 235; gate_now = low - (WORD)(slots >> 7);
 }
 static struct Back { const UBYTE *from; UBYTE *to; UWORD mod, size; WORD bottom; } backs[12]; static UWORD back_n;
-static struct Op *fast_undo(struct Op *o, const struct Back *end, UWORD n, WORD view_y);
+INLINE struct Op *fast_undo(struct Op *o, const struct Back *end, UWORD n, WORD view_y);
 static void later_erase_small(struct Layer *l, WORD view_y, UWORD still) {   // still: everything is where it was, so turn round the blits that did the saving
     if (still) { if (back_n) op_end = fast_undo(op_end, backs + back_n, back_n, view_y); return; }
     for (WORD i = l->rects - 1; i >= 0; i--) { const struct Rect *r = l->rect + i; if (!r->who) { gate(r->y + r->h, muluw(r->h, r->w * 6), view_y); put_back(l, r, 0); } }
@@ -357,19 +357,19 @@ static void find_patch(UWORD i) {                              // only needed wh
 struct Zone { WORD x, y, x2, y2; };
 static struct { struct Op *op; struct Back *back; struct Rect *rect; const struct Zone *zone; UWORD zones; WORD view_y; UWORD n, hits, todo, count; } things;
 // Small things from number i on: works out each box, puts off (in "hits") what touches a zone, and lists the rest. Stops at one that is cut off or in two pieces.
-static UWORD fast_things(struct Big **b, UBYTE ***save, UWORD i) {
+INLINE UWORD fast_things(struct Big **b, UBYTE ***save, UWORD i) {
     register const struct Where *a0 ASM("a0") = &in_layer; register void *a1 ASM("a1") = &things; register struct Big *a3 ASM("a3") = *b; register UBYTE **a4 ASM("a4") = *save; register UWORD d7 ASM("d7") = i;
     __asm volatile("jsr fast_things" : "+a"(a3), "+a"(a4), "+d"(d7) : "a"(a0), "a"(a1) : "d0", "d1", "d2", "d3", "d4", "d5", "d6", "a2", "cc", "memory"); *b = a3; *save = a4; return d7;
 }
-static struct Op *fast_undo(struct Op *o, const struct Back *end, UWORD n, WORD view_y) {   // turns the saving blits round, last first
+INLINE struct Op *fast_undo(struct Op *o, const struct Back *end, UWORD n, WORD view_y) {   // turns the saving blits round, last first
     register struct Op *a2 ASM("a2") = o; register const struct Back *a3 ASM("a3") = end; register WORD d0 ASM("d0") = view_y; register UWORD d1 ASM("d1") = n;
     __asm volatile("jsr fast_undo" : "+a"(a2), "+a"(a3), "+d"(d1) : "d"(d0) : "d2", "cc", "memory"); return a2;
 }
-static struct Op *fast_old(struct Op *o, const struct Where *p, const struct Zone *was, const struct Zone *now, WORD gate) {   // gives back o itself if the old box isn't all there
+INLINE struct Op *fast_old(struct Op *o, const struct Where *p, const struct Zone *was, const struct Zone *now, WORD gate) {   // gives back o itself if the old box isn't all there
     register const struct Where *a0 ASM("a0") = &in_layer, *a1 ASM("a1") = p; register struct Op *a2 ASM("a2") = o; register const struct Zone *a3 ASM("a3") = was, *a4 ASM("a4") = now; register ULONG d7 ASM("d7") = (ULONG)(UWORD)gate << 16;
     __asm volatile("jsr fast_old" : "+a"(a2), "+a"(a3), "+a"(a4) : "a"(a0), "a"(a1), "d"(d7) : "d0", "d1", "d2", "d3", "d4", "d5", "d6", "cc", "memory"); return a2;
 }
-static struct Op *fast_figure(struct Op *o, const struct Where *p, const struct Big *b, WORD view_y) {
+INLINE struct Op *fast_figure(struct Op *o, const struct Where *p, const struct Big *b, WORD view_y) {
     register const struct Where *a0 ASM("a0") = &in_layer, *a1 ASM("a1") = p; register struct Op *a2 ASM("a2") = o; register const struct Big *a3 ASM("a3") = b; register WORD d0 ASM("d0") = view_y;
     __asm volatile("jsr fast_figure" : "+a"(a2), "+a"(a3), "+d"(d0) : "a"(a0), "a"(a1) : "d1", "d2", "d3", "d4", "d5", "d6", "d7", "a4", "cc", "memory"); return a2;
 }
@@ -532,12 +532,11 @@ static SMALL void build_list(struct CopList *l) {
     { pips_build(l); if (((ULONG)l->mem ^ (chip_next - 1)) >> 16) stats.fault |= 4; }   // it leaves the top half of COP2LC alone, so all of this has to be in the same 64 KB
 }
 static void patch_hero(struct CopList *l, WORD hx, WORD hy) {   // she is all sprites, so placing her takes only a few words of the list
-    ULONG a = (ULONG)hero_buf[hero_use]; for (UWORD i = 0; i < 6; i++, a += hero_h * 4 + 8) put_ptr(l->sprptr + i * 4, i < hero_n ? a : (ULONG)nothing);
-    UWORD *c = l->sprpos;
-    for (UWORD i = 0; i < 6; i++, c += 4) {
-        WORD x = hx + (i >> 1) * 16 + 128, y = hy + TOP, e = y + hero_h;
-        if (x < 0 || x > 460 || y < TOP || i >= hero_n) x = y = e = 0;
-        c[1] = y << 8 | (x >> 1 & 255); c[3] = e << 8 | 0x80 | (y >> 8 & 1) << 2 | (e >> 8 & 1) << 1 | (x & 1);
+    ULONG a = (ULONG)hero_buf[hero_use]; UWORD step = hero_h * 4 + 8, *p = l->sprptr, *c = l->sprpos; WORD x = hx + 128, y = hy + TOP, e = y + hero_h;
+    UWORD top = y << 8, end = e << 8 | 0x80 | (y >> 8 & 1) << 2 | (e >> 8 & 1) << 1;
+    for (UWORD i = 0; i < 6; i += 2, p += 8, c += 8, x += 16) {   // a pair of sprites at a time, in the same place
+        if (i < hero_n) { put_ptr(p, a); a += step; put_ptr(p + 4, a); a += step; } else { put_ptr(p, (ULONG)nothing); put_ptr(p + 4, (ULONG)nothing); }
+        if (x < 0 || x > 460 || y < TOP || i >= hero_n) { c[1] = c[5] = 0; c[3] = c[7] = 0x80; } else { c[1] = c[5] = top | x >> 1; c[3] = c[7] = end | (x & 1); }
     }
 }
 // While she lies there, she needs her sprites only for the lowest lines. Above those, the same sprites draw the orange, gold and cream of her brother, over the picture of him that the blitter draws anyway. His own sprite only reaches 16 pixels of each line.
@@ -714,7 +713,6 @@ static SMALL void flame_setup(void) {                          // each picture o
 static SMALL void setup(void) {
     hw.dmacon = 0x7fff; chip_next = 0x400; chip_end = stage ? (ULONG)CHIP_SMOKE : (ULONG)chip_back; hw.intena = 0x7fff; pending = 0; key_down = 0;
     memset((void *)&stats, 0, sizeof stats); stats.fast_data = sizeof brother_mem + sizeof hero_bin + sizeof hero_left_bin + sizeof music_bin + sizeof map_bin + sizeof beast_accents + sizeof guard_bin + sizeof tables;
-    for (UWORD i = 0; i < 256; i++) { UBYTE m = 0; for (UWORD b = 0; b < 8; b++) if (i >> b & 1) m |= 128 >> b; mirror[i] = m; }
     back_n = 0; op_end = op_next = ops; stale_x = stale_y = 32767;   // nothing left over from the last run
     LINES = 272; TOTAL = (LONG)LINES * LINE; pending_row = 0;
     for (UWORD i = 0; i <= LINES; i++) line_ofs[i] = i * LINE;
@@ -829,8 +827,8 @@ static UWORD run(void) {                                       // returns 1 to s
     while (beam() < 240) {} hw.dmacon = DMAF_SETCLR | DMAF_MASTER | DMAF_RASTER | DMAF_COPPER | DMAF_BLITTER | DMAF_SPRITE | DMAF_BLITHOG;
     music_resume();
     last_flip = fields; while (fields == last_flip) {} last_flip = fields; k = 1;
-    for (UWORD j = 0; j < JOBS; j++) acc[j] = 0; job_last = timer(); job_now = J_LOGIC;
-    static struct { UWORD left, frame; } next_b, next_r, shown_r, shown_b;
+    for (UWORD j = 0; j < JOBS; j++) acc[j] = 0; job_last = timer(); job_now = J_LOGIC; job_acc = acc + J_LOGIC;
+    static struct { UWORD left, frame; } next_b, next_r, shown_r, shown_b; UWORD same_b = 0, same_r = 0;   // same: the next pose is the one on show, so there is nothing to prepare
 
     for (;; t++) {
         struct Layer *s = &screen; struct CopList *l = &list[k];
@@ -842,11 +840,11 @@ static UWORD run(void) {                                       // returns 1 to s
         // the beast starts a pose on one update and the brother on the next, two updates before it is shown
         UWORD pb = t & 1, pr = pb ^ 1;
         job(J_BEAST);
-        if (!pb) { if (t != t0) beast.use ^= 1; shown_b = next_b; actor(&a, 1); next_b.left = a.left; next_b.frame = a.frame; set_side(&beast, a.frame, a.left); }
-        prepare(&beast, next_b.frame, next_b.left, pb ? S_TWO | S_MASK : S_COPY | S_ONE); wait_blit();
+        if (!pb) { if (t != t0 && !same_b) beast.use ^= 1; shown_b = next_b; actor(&a, 1); same_b = t != t0 && a.left == next_b.left && a.frame == next_b.frame; if (!same_b) { next_b.left = a.left; next_b.frame = a.frame; set_side(&beast, a.frame, a.left); } }
+        if (!same_b) prepare(&beast, next_b.frame, next_b.left, pb ? S_TWO | S_MASK : S_COPY | S_ONE); wait_blit();
         job(J_BROTHER);
-        if (!pr) { if ((UWORD)(t - t0) > 1) brother.use ^= 1; shown_r = next_r; actor(&a, 2); next_r.left = a.left; next_r.frame = a.frame; set_side(&brother, a.frame, a.left); }
-        if (t != t0) prepare(&brother, next_r.frame, next_r.left, pr ? S_TWO | S_MASK : S_COPY | S_ONE); wait_blit();
+        if (!pr) { if ((UWORD)(t - t0) > 1 && !same_r) brother.use ^= 1; shown_r = next_r; actor(&a, 2); same_r = t > 1 && a.left == next_r.left && a.frame == next_r.frame; if (!same_r) { next_r.left = a.left; next_r.frame = a.frame; set_side(&brother, a.frame, a.left); } }
+        if (t != t0 && !same_r) prepare(&brother, next_r.frame, next_r.left, pr ? S_TWO | S_MASK : S_COPY | S_ONE); wait_blit();
 
         job(J_SCENERY);
         struct Actor b, r; actor(&b, 1); actor(&r, 2);
@@ -863,7 +861,16 @@ static UWORD run(void) {                                       // returns 1 to s
             // while it is in the layer, unless the line where memory wraps has moved.
             WORD end_y = wy + LINES, end_x = wx + COLS, moved = s->y + s->split - rows_at; if (stale_y < end_y) end_y = stale_y; if (stale_x < end_x) end_x = stale_x;
             if (moved && moved != (WORD)LINES && moved != -(WORD)LINES) still = 0;
-            else for (const struct Rect *q = s->rect, *e = q + s->rects; q != e; q++) if (!q->who && (q->x < wx || (q->x < drawn_x && wx < drawn_x) || q->x + q->w > end_x || q->y < wy || q->y + q->h > end_y)) { still = 0; break; }
+            // Nor does a big figure have to be drawn again if it is just as it was, which is about half the time, as each has a new pose and place every other update.
+            static struct Big last[2]; static UWORD flat[2]; UWORD keep[2] = { 0, 0 }, flashes[2] = { foe_flash, lad_flash }, in_place = still; const struct Rect *old[2] = { 0, 0 };
+            for (const struct Rect *q = s->rect, *e = q + s->rects; q != e; q++) {
+                UWORD stays = in_place && !(q->x < wx || (q->x < drawn_x && wx < drawn_x) || q->x + q->w > end_x || q->y < wy || q->y + q->h > end_y);
+                if (!q->who) { if (!stays) still = 0; continue; }
+                UWORD i = q->who - 1; const struct Big *b = &big[i], *a = &last[i]; const struct Rect *r = &b->now; old[i] = q;
+                keep[i] = stays && q->x >= drawn_x && r->x == q->x && r->y == q->y && r->w == q->w && r->h == q->h && b->p == a->p && b->x == a->x && b->y == a->y && !flashes[i] && !flat[i] && !mended;
+            }
+            if (keep[0] != keep[1]) { UWORD i = keep[1]; if (big_over || (old[i ^ 1] && overlap(old[i ^ 1], &big[i].now))) keep[i] = 0; }   // the other one is drawn or erased over it
+            mended = 0; for (UWORD i = 0; i < 2; i++) { last[i] = big[i]; flat[i] = flashes[i]; }
             job(J_COPPER); patch_list(l, s, &v);
             job(J_ERASE); op_end = op_next = ops; gate_passed = -999; play_from = last_flip; if (t == t0) old_y = v.y;
             static struct Big small[SMALL_ONES]; UWORD n = 2; static struct Rect was[8]; UWORD olds = 0;
@@ -873,15 +880,15 @@ static UWORD run(void) {                                       // returns 1 to s
             if (burst.left && !gale.life) { small[n].p = burst_now(); small[n].y = GROUND + 1 - burst.h; small[n].x = small[n].y - 24 >= v.y ? burst.x : -2000; n++; }
             for (UWORD i = 1; i < n; i++) for (UWORD j = i; j && small[j].y < small[j - 1].y; j--) { struct Big q = small[j]; small[j] = small[j - 1]; small[j - 1] = q; }   // highest first: the beam comes back to it soonest
             find_layer(s); later_erase_small(s, old_y, still); back_n = 0;
-            static struct Zone zone[12]; before_n = s->rects; for (UWORD i = 0; i < before_n; i++) before[i] = s->rect[i];   // for breeze.h
+            static struct Zone zone[12]; before_n = s->rects; copy(before, s->rect, sizeof(struct Rect) * before_n);   // for breeze.h
             UWORD zones = 0, usual = 1; const struct Zone *now[2];   // where the big ones are, and then where they were
-            for (UWORD i = 0; i < 2; i++) { const struct Rect *q = &big[i].now; now[i] = 0; if (q->h) { struct Zone *z = zone + zones++; now[i] = z; z->x = q->x; z->y = q->y; z->x2 = q->x + q->w; z->y2 = q->y + q->h; if (q->x < drawn_x) usual = 0; } }
+            for (UWORD i = 0; i < 2; i++) { const struct Rect *q = &big[i].now; now[i] = 0; if (q->h && !keep[i]) { struct Zone *z = zone + zones++; now[i] = z; z->x = q->x; z->y = q->y; z->x2 = q->x + q->w; z->y2 = q->y + q->h; if (q->x < drawn_x) usual = 0; } }
             UWORD first_old = zones;
             for (const struct Rect *q = s->rect, *e = q + s->rects; q != e; q++) {
                 if (q->x < drawn_x) usual = 0;                   // it spilled into the hidden column on the right
-                if (q->who) { struct Zone *z = zone + zones++; z->x = q->x; z->y = q->y; z->x2 = q->x + q->w; z->y2 = q->y + q->h; was[olds++] = *q; }
+                if (q->who && !keep[q->who - 1]) { struct Zone *z = zone + zones++; z->x = q->x; z->y = q->y; z->x2 = q->x + q->w; z->y2 = q->y + q->h; was[olds++] = *q; }
             }
-            if (!usual) { olds = 0; for (UWORD m = 0; m < s->rects; m++) if (s->rect[m].who || s->rect[m].x < drawn_x) was[olds++] = s->rect[m]; }
+            if (!usual) { keep[0] = keep[1] = 0; olds = 0; for (UWORD m = 0; m < s->rects; m++) if (s->rect[m].who || s->rect[m].x < drawn_x) was[olds++] = s->rect[m]; }
             UWORD first = !big_over && big[1].now.y < big[0].now.y; s->rects = 0;
             things.hits = 0;
             for (UWORD pass = 0, todo = 31; ; pass++) {             // small things that touch a big one, now or as it was, go after it: straight after the first if they are clear of the second, as the beam may be close behind
@@ -907,7 +914,7 @@ static UWORD run(void) {                                       // returns 1 to s
                     UWORD k = was[m].who - 1; gate(was[m].y + was[m].h, 0, old_y); struct Op *o = fast_old(op_end, &in_patch[k], &zone[first_old + m], big_over && k ? 0 : now[k], gate_now);
                     if (o != op_end && big[k].now.h) op_end = o; else later_erase_big(s, &was[m], 1, old_y);
                 } else later_erase_big(s, was, olds, old_y);
-                { UWORD k = pass ^ first, on = big_over && pass; struct Op *o = op_end; later_figure(s, &big[k], on ? 0 : &behind[k], on ? &in_layer : &in_patch[k], v.y); if (k ? lad_flash : foe_flash) flat_figure(o, !k && foe_warns); }
+                { UWORD k = pass ^ first, on = big_over && pass; struct Op *o = op_end; if (keep[k]) s->rect[s->rects++] = big[k].now; else later_figure(s, &big[k], on ? 0 : &behind[k], on ? &in_layer : &in_patch[k], v.y); if (k ? lad_flash : foe_flash) flat_figure(o, !k && foe_warns); }
                 todo = things.hits; if (pass || !todo) continue;
                 if (big_over) { todo = 0; continue; }
                 const struct Rect *q = &big[first ^ 1].now; const struct Big *b = small;
@@ -926,7 +933,7 @@ static UWORD run(void) {                                       // returns 1 to s
                     if (stir) {
                         WORD lines = 999; f = fields - last_flip; if (!turned) lines = HERO_LINE - (WORD)beam() + (f ? 0 : 263);
                         if (!done) { WORD g = op_next->gate + TOP + 1 - (WORD)beam(); if (!f) g += 263; if (f < 2 && g < lines) lines = g; }
-                        if (f < 2 && lines > STIR_LINES) { job(J_SCENERY); breeze(s, &v, t, usual); stir--; }
+                        if (f < 2 && lines > STIR_LINES) { if (job_now != J_WAIT) job(J_WAIT); breeze(s, &v, t, usual); stir--; continue; }   // it counts as waiting, as it gives way to everything else
                     }
                     if (job_now != J_WAIT) job(J_WAIT); continue;
                 }
@@ -943,7 +950,7 @@ static UWORD run(void) {                                       // returns 1 to s
         {                                                        // did the drawing finish before the beam came back to the figures?
             if ((UWORD)(t - t0) > 2) { if (spare_lines < stats.burst_slack || t == t0 + 3) stats.burst_slack = spare_lines; if (spare_lines < 0) stats.burst_late++; }
         }
-        UWORD work, f = fields; { ULONG w = 0; for (UWORD j = 0; j < J_WAIT; j++) w += acc[j]; work = w; }
+        UWORD work = 0, f = fields; for (const UWORD *q = acc; q != acc + J_WAIT;) work += *q++;
         UWORD late = (UWORD)(f - last_flip) > 2, goal = last_flip + 2; if (late) goal = f;
         while ((WORD)(fields - goal) < 0) {}
         job(J_WAIT);
@@ -955,9 +962,9 @@ static UWORD run(void) {                                       // returns 1 to s
  stats.work_sum += work; if (work > stats.work_max) { stats.work_max = work; stats.worst_at = t; }
             if ((UWORD)(fields - last_flip) > stats.longest) stats.longest = fields - last_flip;
             UWORD bk = work / 1493; stats.bucket[bk > 15 ? 15 : bk]++;
-            for (UWORD j = 0; j < JOBS; j++) { stats.last[j] = acc[j]; stats.sum[j] += acc[j]; if (acc[j] > stats.max[j]) stats.max[j] = acc[j]; }
+            { UWORD *q = acc, *most = (UWORD *)stats.max, *now = (UWORD *)stats.last; ULONG *sum = (ULONG *)stats.sum; do { UWORD a = *q++; *now++ = a; *sum++ += a; if (a > *most) *most = a; most++; } while (q != acc + JOBS); }
         }
-        for (UWORD j = 0; j < JOBS; j++) acc[j] = 0;
+        for (UWORD *q = acc; q != acc + JOBS;) *q++ = 0;
         last_flip = fields; k ^= 1;
     }
 }
