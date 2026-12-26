@@ -123,7 +123,7 @@ def pulled(n, low=False):
     """His pose, and where he stands."""
     _, o, hip, lean, feet, knees, hands, torch, look = (0,)+LOW if low else PULL[n][:9]; o = np.array(o, float); d = lambda q: None if q is None else tuple(np.array(q)-o)
     k = dict(hands=(d(hands[0]), d(hands[1]))) if hands else {}
-    a, tip = draw(hip=d(hip), lean=lean, turn=.3, feet=tuple(map(d, feet)), knees=tuple(map(d, knees)), toes=(30 if n in (1, 2, 3, 4) else 0, (0, -60, -60, 0, 0, 0, 0)[n]), torch=torch, look=look, corner=tuple(-o) if n < 5 and not low else None, bend=(1, 1), **k); return a, tip, o
+    a, tip = draw(hip=d(hip), lean=lean, turn=.3, feet=tuple(map(d, feet)), knees=tuple(map(d, knees)), toes=(30 if n in (1, 2, 3, 4, 5) else 0, (0, -60, -60, 0, 0, 0, 0, 0)[n]), torch=torch, look=look, corner=tuple(-o) if n < 6 and not low else None, bend=(1, 1), **k); return a, tip, o
 def drop(): return draw(hip=(0, 19), lean=4, turn=.4, feet=((-7, 4.5), (6, 7)), toes=(34, 20), near=(-70, 30), far=(70, 60), torch=-84, look='down', hem=-1)
 # getting up again after a fall: down on his hands and knees, then a knee up, and a push off his thigh
 DOWN = [(8, dict(hip=(-4, 8.4), lean=74, turn=.25, feet=((-10.5, -.6), (-8, -.6)), knees=((-1, 1.6), (1.6, 1.6)), toes=(62, 62), hands=((10, 1), (13, 3.2)), torch=-18, look='down', nod=.3, hem=1)),

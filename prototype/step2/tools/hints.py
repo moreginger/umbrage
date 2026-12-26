@@ -39,7 +39,7 @@ def hints(sprites, hero, number, stick, pull):
         return h, her, thing
 
     h, her, _ = new('TAP FIRE TO ATTACK')
-    for i, time in enumerate((8, 2, 4, 6, 44)): h.step(time, her(156, 'sickle level', i))
+    for i, time in enumerate((8, 2, 4, 6, 6, 6, 6, 40)): h.step(time, her(156, 'sickle level', i))
 
     h, her, _ = new('HOLD FIRE TO', 'AIM YOUR BOW')
     for i, time in enumerate((24, 80)): h.step(time, her(156, 'bow rise', i))

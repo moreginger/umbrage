@@ -108,7 +108,7 @@ hdr.append(f'enum {{ HERO_FRAMES={len(recs)}, HERO_BYTES={len(blob)}, HERO_MAXH=
 hdr.append('// the first frame of each action\nenum { '+', '.join(f'F_{n.upper().replace(" ", "_")}={i}' for n, (i, _) in H.INDEX.items())+' };')
 
 # the three colours of her brother's sprite, wherever he has them, for her sprites to draw when he stands over her, down to just above her as she lies there: see "guard" in main.c
-lies = min(q[4] for q in recs[H.INDEX['fall'][0]+2:][:2]); recs = []; blob = b''
+lies = min(q[4] for q in recs[H.INDEX['fall'][0]+2:][:3]); recs = []; blob = b''
 for left in (False, True):
     for _, how in RB.GUARDS:
         q = RB.lit(how()[0], left)[:lies-1+RB.OY]; p = np.select([q == RB.CREAM, q == RB.GOLD, q == RB.ORANGE], [15, 14, 13], 0); ys, xs = np.where(p); x0, x1, y0, y1 = xs.min(), xs.max()+1, ys.min(), ys.max()+1; w = 2 if x1-x0 <= 32 else 3; assert x1-x0 <= 48

@@ -74,23 +74,25 @@ The chosen look is the lower picture, E. See it [scrolling](../art/placeholder/d
 
 - The heroine changes pose 15 times a second, and up to 30 for running and for fast actions such as a strike or parry. Every figure's position updates 30 times a second.
 - *(Proposed)* Frames to plan for: 36 for the beast and 24 for the brother, each facing one way.
-- **The heroine has 118 so far,** more than the 40 first planned:
+- **The heroine has 132 so far,** more than the 40 first planned:
 
 | Action | Frames |
 |---|---|
 | Bow: five directions, on the ground (3 each) and in the air (2 each) | 25 |
-| Sickle: across, and down from the air (5 each) | 10 |
+| Sickle: across (8, with turning back from it), and down from the air (5) | 13 |
 | Turn round at a run | 5 |
 | Run | 14 |
-| Idle | 12 |
-| Jump, fall and land | 8 |
+| Idle | 8 |
+| Jump, fall and land | 11 |
 | Duck, and crawl on hands and knees | 17 |
-| Hang from a ledge (4) and haul herself up (6) | 10 |
-| Skid to a stop | 3 |
+| Hang from a ledge (3) and haul herself up (6) | 9 |
+| Skid to a stop, after two frames of the turn | 1 |
 | Slide and get up | 3 |
-| Parry | 2 |
-| Lean on an obstacle | 4 |
-| Being hit, on the ground (3) and in the air (2) | 5 |
+| Parry | 3 |
+| Lean on an obstacle | 3 |
+| Being hit, on the ground (4) and in the air (2) | 6 |
+| Fall when beaten, lie there and get up | 6 |
+| Pull her brother up | 8 |
 
 ### Masks
 

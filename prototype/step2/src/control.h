@@ -14,7 +14,7 @@ enum {
     STRIKE = 14, SWEPT = 6, REACH = 32, LUNGE = PX(3), GLIDE = 3,   // the sickle: how long a swipe takes, how much of that is the follow-through, its reach, the step into it, and how fast it slows her
     THORN_FAST = PX(1.25),                                                // pushing through brambles
     PARRY = 9, IN_TIME = 6, TOO_SOON = 18,                                // the parry is a press of fire just before a blow lands: how long it takes, how long before the blow still counts, and how long after that a new press doesn't, so hammering the button isn't a shield
-    LEANS = 28, BREATH = 9,                                               // stopped by an obstacle: the least height she can lean on, and how long each of the 4 pictures of a breath lasts
+    LEANS = 28, BREATH = 9,                                               // stopped by an obstacle: the least height she can lean on, and how long each of the 3 pictures of a breath lasts
     HURT = 14, SAFE = 30, THROWN = PX(3.5), TOSSED = PX(3), STEADY = 4,               // being hit: how long she can't act, how long nothing can hit her after that, how fast she is thrown back, how fast she goes up if she was in the air, and how fast she stops on the ground
     WHIRL = 11,                                                           // how long she takes to turn round at a run, for the pictures only
     HALF_WIDTH = 6, TALL = 44, LOW = 30, FLAT = 28,                       // her size standing, crouching and sliding
@@ -26,11 +26,12 @@ enum { M_MOVE, M_CROUCH, M_SLIDE, M_CHARGE, M_SHOT, M_STRIKE, M_PARRY, M_LEDGE, 
 enum { UP, RISING, LEVEL, FALLING, DOWN };                               // the order of the aiming poses
 struct Shot { WORD x, y, vx, vy; UWORD life, bend, stuck, power; };              // x, y in pixels; the fractions are kept apart
 static struct {
-    LONG x; WORD h, vx, vy; UWORD left, mode, air, timer, charge, hold, flick, low, let_go, aim, kept, loosed, steer; UWORD late, early, was, landed, held, beaten; UWORD step, idle, frame, whirl; LONG edge; WORD top, base; UWORD grip, safe, slashed, guard, stopped, braced, tumbles;
+    LONG x; WORD h, vx, vy; UWORD left, mode, air, timer, charge, hold, flick, low, let_go, aim, kept, loosed, steer; UWORD late, early, was, landed, held, beaten; UWORD step, idle, frame, whirl; LONG edge; WORD top, base; UWORD unwinds, grip, safe, slashed, guard, stopped, braced, tumbles;
 } her;
 static struct Shot shots[2]; static WORD shot_fx[2], shot_fy[2]; static UWORD shot_next, flash;
 static struct Other { LONG x; WORD h; UWORD left, frame, walk, hurt, here, tough; } foe, bro;   // a moving target, and company
 
+static const UBYTE hang_frame[] = { 0, 1, 0, 2 }, heave[] = { 0, 1, 2, 1 };
 static WORD toward(WORD v, WORD goal, WORD by) { if (v < goal) { v += by; return v > goal ? goal : v; } v -= by; return v < goal ? goal : v; }
 static WORD ground_at(WORD x) {                                           // how high the ground is here. It is given at the edges of the columns, and straight in between
     const BYTE *p = rises + muluw(section_at((UWORD)x >> 8), SECTION_COLS + 1) + (x >> 4 & 15); WORD a = p[0], d = p[1] - a; return d ? a + ((WORD)mulsw(d, x & 15) >> 4) : a;
@@ -212,7 +213,7 @@ static void control(UWORD stick) {
     if (her.mode == M_HELP) { if ((ahead && (ahead < 0) != her.left) || up) { her.mode = M_MOVE; busy = 0; } else { if (pressed & STICK_FIRE) her.mode = M_MOVE; fly(0); her.idle++; return; } }   // moving away from him, or fire: she lets go. That press does nothing else
     if (her.mode == M_LEDGE) {                                            // nothing else until she is up, or lets go
         if ((stick & 15) != her.loosed) her.steer = 1;
-        climb(ahead, up, down); fly(her.steer ? stick : 0); her.idle++; her.frame = her.mode != M_LEDGE ? (her.air ? F_DROP : F_IDLE) : her.timer ? F_HAUL + (her.timer - 1) / HAUL_HOLD : F_HANG + (her.idle >> 3 & 3); return;
+        climb(ahead, up, down); fly(her.steer ? stick : 0); her.idle++; her.frame = her.mode != M_LEDGE ? (her.air ? F_DROP : F_IDLE) : her.timer ? F_HAUL + (her.timer - 1) / HAUL_HOLD : F_HANG + hang_frame[her.idle >> 3 & 3]; return;
     }
     // ---- fire: a tap swings the sickle, a hold draws the bow
     if (pressed & STICK_FIRE && (!busy || (her.mode == M_SHOT && her.timer < 3) || (her.mode == M_STRIKE && her.timer <= SWEPT))) { her.hold = 1; her.flick = 0; }
@@ -281,7 +282,7 @@ static void control(UWORD stick) {
     move(tall); if (her.air && her.mode == M_MOVE && ahead && !down) catch_ledge(ahead);
     fly(her.mode == M_CHARGE || !her.steer ? 0 : stick);
 
-    if (!her.stopped || her.air || her.mode != M_MOVE) her.braced = 0; else if (++her.braced > BREATH * 4) her.braced = 1;
+    if (!her.stopped || her.air || her.mode != M_MOVE) her.braced = 0; else if (++her.braced > BREATH * 3) her.braced = 1;
 
     // ---- which picture
     if (her.whirl && (--her.whirl == 0 || !ahead || her.air || her.mode != M_MOVE)) her.whirl = 0;
@@ -290,25 +291,27 @@ static void control(UWORD stick) {
     else if (her.mode == M_CHARGE) {
         f = her.air ? F_AIR_BOW_UP + her.aim * 2 : F_BOW_UP + her.aim * 3 + (her.charge > 11);
     } else if (her.mode == M_SHOT) f = her.air ? F_AIR_BOW_UP + her.aim * 2 + 1 : F_BOW_UP + her.aim * 3 + 2;
-    else if (her.mode == M_STRIKE) { UWORD n = her.timer; f = (her.air ? F_AIR_SICKLE : F_SICKLE_LEVEL) + (n > STRIKE - 2 ? 0 : n > STRIKE - 3 ? 1 : n > STRIKE - 5 ? 2 : n > SWEPT ? 3 : 4); }
-    else if (her.mode == M_HIT) { UWORD n = her.timer; f = her.air ? F_AIR_HIT + (n < HURT - 2) : F_HIT + (n > HURT - 3 ? 0 : n > 6 ? 1 : 2); }
+    else if (her.mode == M_STRIKE) { UWORD n = her.timer; if (her.air) f = F_AIR_SICKLE + (n > STRIKE - 2 ? 0 : n > STRIKE - 3 ? 1 : n > STRIKE - 5 ? 2 : n > SWEPT ? 3 : 4); else { f = F_SICKLE_LEVEL + (n > STRIKE - 2 ? 0 : n > STRIKE - 3 ? 1 : n > STRIKE - 5 ? 2 : n > SWEPT ? 3 : n > SWEPT - 3 ? 4 : 5); her.unwinds = 8; } }
+    else if (her.mode == M_HIT) { UWORD n = her.timer; f = her.air ? F_AIR_HIT + (n < HURT - 2) : F_HIT + (n > HURT - 3 ? 0 : n > 7 ? 1 : n > 4 ? 2 : 3); }
     else if (her.mode == M_DOWN) {                                        // off her feet, onto her back, and she lies there, breathing. Up on an elbow once it is gone
         UWORD n = DOWN_FOR - her.timer, stays = waits_for_him() || rules.state != R_PLAY;
-        f = n < 4 ? F_FALL : n < 7 ? F_FALL + 1 : stays || her.timer >= 24 ? F_FALL + 2 + (her.idle >> 4 & 1) : her.timer >= 9 ? F_FALL + 4 : F_LOWER;
+        f = n < 4 ? F_FALL : n < 7 ? F_FALL + 1 : stays || her.timer >= 24 ? F_FALL + 2 + heave[her.idle >> 3 & 3] : her.timer >= 9 ? F_FALL + 5 : F_LOWER;
     }
-    else if (her.mode == M_PARRY) f = F_PARRY + (her.timer < PARRY - 2);
-    else if (her.air) f = her.vy > PX(5) ? F_LEAP : her.vy > PX(1.5) ? F_LEAP + 1 : her.vy > -PX(2) ? F_APEX : F_DROP + (her.idle >> 1) % 3;
+    else if (her.mode == M_PARRY) f = F_PARRY + (her.timer < PARRY - 2) + (her.timer < PARRY - 5);
+    else if (her.air) f = her.vy > PX(5) ? F_LEAP : her.vy > PX(1.5) ? F_LEAP + 1 : her.vy > -PX(2) ? (her.idle = 0, F_APEX + (her.vy < -PX(1))) : F_DROP + (her.idle >> 1 & 3);
     else if (her.mode == M_SLIDE) f = speed < SLIDE_END + 5 ? F_RISE : F_SLIDE + (her.idle >> 1 & 1);
     else if (her.mode == M_CROUCH) f = her.low > 2 ? F_CRAWL + (her.step >> 5) % 12 : her.low ? F_LOWER : F_CROUCH + (her.idle >> 3 & 3);
     else {
         if (her.braced) { f = F_BRACE + (her.braced - 1) / BREATH; her.whirl = 0; }   // she rests against it, and doesn't push
-        else if (her.landed && !ahead) f = F_LAND + (her.landed < 5);
+        else if (her.unwinds && !ahead) f = F_SICKLE_LEVEL + (--her.unwinds > 3 ? 6 : 7);   // the swipe is over, and she turns back from it. For the pictures only: she can do anything meanwhile
+        else if (her.landed && !ahead) f = F_LAND + (her.landed < 5) + (her.landed < 3);
         else if (her.whirl) f = F_TURN + (WHIRL - 1 - her.whirl) / 2;      // her hair whips over from one side to the other
-        else if (!ahead && speed) f = F_SKID + (speed > PX(2.5) ? 0 : speed > PX(1) ? 1 : 2);
+        else if (!ahead && speed) f = speed > PX(2.5) ? F_TURN + 1 : speed > PX(1) ? F_TURN + 2 : F_SKID;
         else if (speed) { f = F_RUN + (her.step >> 6) % 14; }   // 14 poses, one for every 4 pixels: at full speed that is a new one every update
-        else f = F_IDLE + her.idle % 60 / 5;
-        if (f > F_IDLE + 11) her.idle = 0;                                // she always starts to stand from the same pose
+        else f = F_IDLE + (her.idle >> 3 & 7);
+        if (f > F_IDLE + 7) her.idle = 0;                                // she always starts to stand from the same pose
     }
+    if (her.air || ahead || her.mode != M_STRIKE && her.mode != M_MOVE) her.unwinds = 0;
     her.frame = f;
 }
 

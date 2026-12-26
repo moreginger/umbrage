@@ -4,7 +4,7 @@ enum {
     BESIDE = 40, LEAD = 64, TORCH_REACH = 38, START_AFTER = 14, STOP_AT = 4,                           // how far from her he likes to be, how far ahead of her he goes when the beast is behind her, and how far out of place he has to be before he sets off, and stops
     FOOT = 8, HEADROOM = 24,                                              // from an edge: where he waits. Less room than this under something, and he can't get through
     TUMBLE = PX(1.6), HARD = 14,                                          // walking off an edge: how fast he goes on, and from what height he doesn't stay on his feet
-    ASK = 6, NEAR_EDGE = 28, DRAG = 9, LET_GO = 4,                        // the pull-up: how long down has to be held, how near the edge she has to be, how far he moves in each picture at most, and the pose from which he manages by himself
+    ASK = 6, NEAR_EDGE = 28, DRAG = 9, LET_GO = 5,                        // the pull-up: how long down has to be held, how near the edge she has to be, how far he moves in each picture at most, and the pose from which he manages by himself
     STANDS = 26, WARDS = 125,                                              // when she has fallen: how far from her he stands, on the beast's side, and how near the beast has to be for the torch to drive it off from there
     HIDE_FROM = 170,                                                      // how far from where he hides he sets off for it
     HANGS_BACK = 10, HANGS_LONG = 36, HANGS_MOST = 54,                                     // when she has fallen: how long he hangs back, how long at most if the beast hasn't got to her, and how long if it isn't near enough to be hit

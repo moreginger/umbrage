@@ -80,7 +80,7 @@ An arm looks glued on when it has a dark line all round it, one even tone, and a
 - **A sudden turn cracks it like a whip.** The hair keeps going the old way, passes over her head, and the tip arrives last. Set an angle for the scalp, the middle and the tip in each pose (`whip`), with the tip always behind the scalp.
 - **Never straight up.** Hair that stands on end looks like a flame. Bend it back over her.
 - **The wave travels.** Hair moves like a snake through a tunnel: the bends stay still in the world and the hair slides through them [4]. As she runs on the spot in the drawings, the wave runs from head to tip.
-- **Settings:** in [`heroine.py`](../art/heroine/heroine.py), `WAVE` is the length of the wave (11 pixels) and `BEND` how far it moves the tips (2.4 pixels).
+- **Settings:** in [`heroine_drawing.py`](../art/heroine/heroine_drawing.py), `WAVE` is the length of the wave (11 pixels) and `BEND` how far it moves the tips (2.4 pixels).
 
 ## Cloth
 

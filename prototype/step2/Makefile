@@ -39,7 +39,7 @@ $(B)/c_support.o: src/support/gcc8_c_support.c src/support/gcc8_c_support.h
 	$(CC) $(FLAGS) -c $< -o $@
 $(B)/a_support.o: src/support/gcc8_a_support.s
 	$(CC) $(FLAGS) -Wa,--register-prefix-optional -c $< -o $@
-$(B)/assets.h: tools/convert.py tools/order.py tools/accents.py tools/hints.py $(wildcard ../../art/placeholder/*.py ../../art/beast/*.py ../../art/brother/*.py) ../../art/heroine/heroine.py ../../art/forest/forest.py $(wildcard ../../art/village/*.py)
+$(B)/assets.h: tools/convert.py tools/order.py tools/accents.py tools/hints.py $(wildcard ../../art/placeholder/*.py ../../art/beast/*.py ../../art/brother/*.py) $(wildcard ../../art/heroine/*.py) ../../art/forest/forest.py $(wildcard ../../art/village/*.py)
 	python3 tools/convert.py $(B)
 $(B)/forest.h: $(wildcard ../../music/forest/*.py ../../music/placeholder/*.py)
 	python3 ../../music/forest/forest.py $(B)

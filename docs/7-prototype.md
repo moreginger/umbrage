@@ -38,7 +38,7 @@ These can happen at any time.
 
 ![Every pose](../art/heroine/sheet-x3.png)
 
-Drawn by a [script](../art/heroine/heroine.py) that replaces her placeholder: 118 frames, 44 pixels tall when standing, 15 colours, and at most 48 pixels wide. She has no outline, and turns partly to the camera except when running or crawling. Her head is drawn pixel by pixel, her skirt has folds that follow her legs, and her hair follows a travelling wave. The rules she follows are in [Drawing characters](9-character-art.md). See her [run](../art/heroine/run-x4.gif).
+Drawn by a [script](../art/heroine/heroine.py) that replaces her placeholder: 132 frames, 45 pixels tall when standing, 15 colours, and at most 48 pixels wide. She has no outline, and turns partly to the camera except when running or crawling. Most poses are set in depth, as the angles of her hips, chest, head, arms and legs, in [`heroine_poses.py`](../art/heroine/heroine_poses.py). Her head is drawn pixel by pixel, except when running, her skirt has folds that follow her legs, and her hair follows a travelling wave. The rules she follows are in [Drawing characters](9-character-art.md). See her [run](../art/heroine/run-x4.gif).
 
 - Still to draw: her two wounds, leg and drawing arm.
 - **Her hands are free unless she is attacking,** with the bow on her back and the sickle through the back of her belt. So one set of movement frames serves both weapons.
