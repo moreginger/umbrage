@@ -298,7 +298,7 @@ static void control(UWORD stick) {
         f = n < 4 ? F_FALL : n < 7 ? F_FALL + 1 : stays || her.timer >= 24 ? F_FALL + 2 + heave[her.idle >> 3 & 3] : her.timer >= 9 ? F_FALL + 5 : F_LOWER;
     }
     else if (her.mode == M_PARRY) f = F_PARRY + (her.timer < PARRY - 2) + (her.timer < PARRY - 5);
-    else if (her.air) f = her.vy > PX(5) ? F_LEAP : her.vy > PX(1.5) ? F_LEAP + 1 : her.vy > -PX(2) ? (her.idle = 0, F_APEX + (her.vy < -PX(1))) : F_DROP + (her.idle >> 1 & 3);
+    else if (her.air) f = her.vy > PX(5) ? F_LEAP : her.vy > PX(1.5) ? F_LEAP + 1 : her.vy > -PX(2) ? (her.idle = 0, F_APEX + (her.vy < -PX(1))) : F_DROP + (her.idle / 3 & 3);
     else if (her.mode == M_SLIDE) f = speed < SLIDE_END + 5 ? F_RISE : F_SLIDE + (her.idle >> 1 & 1);
     else if (her.mode == M_CROUCH) f = her.low > 2 ? F_CRAWL + (her.step >> 5) % 12 : her.low ? F_LOWER : F_CROUCH + (her.idle >> 3 & 3);
     else {

@@ -540,21 +540,22 @@ def curve(pts, n=6):
         a, b, c, d = q[i-1], q[i], q[(i+1) % m], q[(i+2) % m]
         for k in range(n): u = k/n; out.append(b+.5*u*(c-a+u*(2*a-5*b+4*c-d+u*(3*(b-c)+d-a))))
     return out
+FLUTTER = .55, .75                                                          # how far the skirt waves as she falls, and how strong the light and shade of its waves are. 1, 1 looked violent beside her other actions
 def flying(f, p, j):
     """A skirt as she falls, in a wind from below and ahead. It is pressed against the raised thigh in front, and streams up and back behind her like a flag.
     The folds are waves that go the way the wind does, up and back: slanting crests, faint in front, where the cloth hangs in folds from the belt that stay still, and strong behind. Along the hem in front nothing travels, or the skirt would seem to turn."""
-    w = j['waist']; ph, knee = p['flying']; stream, side, wind, long = P(-.86, -.51), P(-.45, .89), P(9, 17), 8.5
+    w = j['waist']; ph, knee = p['flying']; far, deep = FLUTTER; stream, side, wind, long = P(-.86, -.51), P(-.45, .89), P(9, 17), 8.5
     def back(x, y): return np.clip((x*stream[0]+y*stream[1]+5)/12, 0, 1.1)     # 0 in front, 1 at the loose end
     def wave(x, y, late=0): return np.sin(2*math.pi*np.hypot(x-wind[0], y-wind[1])/long-ph-late)     # they spread from a point below and ahead of her
-    def blow(q): return q+side*(-2.3*back(*q)**1.4*wave(*q))
+    def blow(q): return q+side*(-2.3*far*back(*q)**1.4*wave(*q))
     top = [P(-3.0, -.2), P(-5.2, .9), P(-7.8, 2.1), P(-10.2, 2.9)]; under = curve_open([(-10.2, 2.9), (-9.6, 5.8), (-7.2, 8.6), (-3.8, 10.7), (0, 12.0), (3.6, 12.2), (7.0+.4*knee, 10.8), (8.8+knee, 8.0-.5*knee)]); front = [P(7.4+.7*knee, 4.6-.3*knee), P(5.2+.3*knee, 1.8), P(3.1, -.2)]
     m = len(under); hem, low = [], []
     for i, q in enumerate(under):
-        s = i/(m-1); d = q-P(0, 1); d = d/np.hypot(*d); a = math.sin(math.pi*min(1, s*1.02))**.6; u = back(*q); still = .8*math.sin(2*math.pi*2.3*s+.9); go = -1.5*min(1, 1.6*u)*wave(*q); q = blow(q); hem.append(q+d*a*(still*(1-min(1, u))+go)); low.append(q+d*a*(max(still, 0)+1.0+.7*u))
-    front = [q+P(.5, -.3)*-wave(*q) for q in front[:2]]+front[2:]; top = [blow(q) for q in top]; area = lambda pts: f.cover(lambda g, at: g.polygon([at(w+q) for q in pts], fill=255)) > .47
+        s = i/(m-1); d = q-P(0, 1); d = d/np.hypot(*d); a = math.sin(math.pi*min(1, s*1.02))**.6; u = back(*q); still = .8*math.sin(2*math.pi*2.3*s+.9); go = -1.5*far*min(1, 1.6*u)*wave(*q); q = blow(q); hem.append(q+d*a*(still*(1-min(1, u))+go)); low.append(q+d*a*(max(still, 0)+1.0+.7*u))
+    front = [q+P(.5, -.3)*far*-wave(*q) for q in front[:2]]+front[2:]; top = [blow(q) for q in top]; area = lambda pts: f.cover(lambda g, at: g.polygon([at(w+q) for q in pts], fill=255)) > .47
     k = area([P(-2, 3)]+low+[P(3, 3)]); f.lay(k, np.where((YY-w[1]) > 8.0+.35*(XX-w[0]), C['ink'], C['blue0'])); cov = area(top+hem+front); x, y = XX-w[0], YY-w[1]
     u = back(x, y); c = wave(x, y); c = -c-.3*np.sin(2*(2*math.pi*np.hypot(x-wind[0], y-wind[1])/long-ph)+.6)                                               # steeper on the side that meets the wind
-    v = np.clip((u-.12)/.42, 0, 1); v = v*v*(3-2*v); ang = np.degrees(np.arctan2(x, y+4))
+    v = np.clip((u-.12)/.42, 0, 1); v = v*v*(3-2*v); c = c*deep; ang = np.degrees(np.arctan2(x, y+4))
     lit = .47+.11*np.clip(x/8, -1, 1)*(1-v)+c*(.075+.245*v)*np.clip((y+2)/4, .3, 1)+.20*(1-v)*np.cos(np.radians((ang-24)*8.5))*np.clip((y+.5)/6, .25, 1)-.16*(y < 1.2)*(x > -3); f.lay(cov, np.array(ramp('ink blue0 blue1 blue2 blue3'))[np.clip((lit*4.6+.55).astype(int), 0, 4)], 'deep')
 def curve_open(pts, n=7):
     q = np.array(pts, float); q = np.vstack([2*q[0]-q[1], q, 2*q[-1]-q[-2]]); out = []
