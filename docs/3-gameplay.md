@@ -121,7 +121,7 @@ Moves from distant attacks to close ones as its own wounds mount. **It and she l
 | Stage | Condition | Fighting style |
 |---|---|---|
 | 1 | Unhurt | Mostly at range |
-| 2 | Its throwing arm is burnt. No green, no shards, no whirl | Close, and fast on all fours |
+| 2 | Its throwing arm is burnt. No green, no whirl. It still throws shards | Close, and fast on all fours |
 | 3 | Its leg is crushed as well. No leap | Close and desperate |
 
 ## The companion
@@ -164,35 +164,47 @@ Throwing stones is left out for now, to keep it simple.
 
 ## Stage 2: the village
 
-The outline was agreed on 2026-12-25. The details and all numbers are *(proposed)*. [Prototype step 2](../prototype/step2/README.md) has the street, the sky and the forest's chase in it, 15 sections long. Nothing below is built yet except the red claws and the length.
+The outline was agreed on 2026-12-25. The details and all numbers are *(proposed)*. **All of it is in [prototype step 2](../prototype/step2/README.md)** since 2026-12-26, except how it starts and ends. It was changed on 2026-12-27 after Tim had played it, and is waiting to be played again. The village still borrows the forest's music.
 
 **Between the stages:** at the shrine, whoever takes the blow, her brother's torch burns the beast's throwing arm.
 
 ### The beast in the village
 
-- **It gallops on all fours,** nearly as fast as she runs. A well-placed arrow trips it, which keeps the bow useful.
+- **It gallops on all fours,** nearly as fast as she runs. An arrow trips it, which keeps the bow useful: it sprawls, and is open to blows until it is up.
 - **Its swipes come in twos,** so one parry isn't enough.
-- **It runs along the roofs and drops on her.** Falling straw shows where.
+- **It runs along the roofs and drops on her.** Falling straw shows where. It also leaps up at her when she stays on something out of its reach.
+- **It still throws its shards,** which she can parry, but not the whirl.
 - It keeps its two lunges and its leap. Its claws are red instead of green. *(To try, and judge by how it looks. It should be a deep red, well away from the orange that means an attack can't be parried.)*
+
+### Its history
+
+**This village cast bells, and believed that the sound of a bell guides the dead home.** Nobody says so. It is in what is left behind, so that the houses aren't just any burnt houses:
+
+- **In the street:** a mould for a bell on the slope, a wall with clappers in it, a bell-shaped hole where one was dragged out of a house, the wagon it was loaded on, and a bench with bars of different lengths, to tune them.
+- **Behind it:** kilns like bottles, a tall frame where a bell was hung to hear how it rang, a loft with clay bells drying, the hall where the bronze was poured, and small bells on crooked poles over the poor houses.
+
+The village stands on a hill. The street rises twice, 32 pixels into the village and 16 up to the tower, and the background goes from the valley to the roofs seen from above.
 
 ### What is new in the place
 
 | Element | How it works |
 |---|---|
 | Roofs | She can go over them while he takes the street. She gets better shots, but is further from him |
-| Barred gates | He can't pass. She climbs over and lifts the bar from the far side, while the beast closes in |
-| Hanging lamps | An arrow brings one down. The beast won't cross the fire for a few seconds. Each works once |
+| Houses across the way | A barn and a house block the street, with a barred door. She goes over the roof, crawls or slides back in under the back door, whose upper half is jammed, and pushes the front door open from inside by walking into it, which takes 1.5 seconds. Meanwhile her brother is alone outside. A hint shows it while the stage loads |
+| A wagon with a bell on it | She can climb over it, or crawl or slide under. It is the bell that was dragged out of the house with the hole in its wall |
+| A grain store on stone feet | They crawl or slide under it. The feet are short and broad, and end under the beams |
+| Hanging lamps | An arrow brings one down. The beast won't cross the fire for 6 seconds, and is hurt if the lamp lands on it. Each works once |
 
 ### How it runs
 
-A bit longer than the forest: 15 sections instead of 12.
+A bit longer than the forest: 14 sections instead of 12. The barn across the way is the 4th, and the house the 7th.
 
 | Sections | Place | What happens |
 |---|---|---|
-| 1 to 4 | Fields and farms | The gallop, and the first gate |
-| 5 to 10 | Main street | Roofs, lamps, and drops from above |
-| 11 | The village gate | The long fight |
-| 12 to 15 | Bare hill road | Nowhere to hide, up to the tower door |
+| 1 to 4 | The fields at the foot of the hill, and the farms | The gallop, the grain store (2nd), the barn across the way, and the road up into the village |
+| 5 to 10 | Main street | Roofs, lamps, drops from above, and the house across the way |
+| 11 to 13 | The road to the tower | The wagon, then up the last slope. There the beast begins to go for her brother again and again, and she has to bring him through. The tower in the distance slides out of view to the right |
+| 14 | The foot of the tower | The long fight at its gate, which ends the stage. The tower is square, and seen at an angle. Only a part of it comes into view |
 
 His torch still has 3 strikes, so the extra length also makes it harder. To be tuned.
 
@@ -200,10 +212,11 @@ His torch still has 3 strikes, so the extra length also makes it harder. To be t
 
 **Her brother has to wind the big gate open, and she keeps the beast off him.** In the cave he was safe and she counted blows. Here he is exposed, and the rising gate shows how far they have got.
 
-- She has two roofs, two lamps and the street to work with.
+- She has a roof, a lamp and the road to work with.
 - Driving the beast off buys him time to wind.
 - If she falls, he leaves the winch to help her and the gate slips back.
 - In the second half, the beast attacks her faster.
+- Undisturbed, he needs 60 seconds to wind it open. Each fall costs 11 of them. The gate drops shut behind them, with the beast outside.
 
 **Drawing the beast away from him must be easy,** or the fight would be annoying:
 
@@ -215,7 +228,7 @@ His torch still has 3 strikes, so the extra length also makes it harder. To be t
 
 ### How it ends
 
-They force the tower door shut and the beast's claws come through the gap. If she never fell in this stage, they rake her drawing arm. If she did, they catch her brother. The door crushes its leg, which ends its leaping.
+*(Not built yet. For now the beast's last leap is in the gateway, and then the gate falls.)* They force the tower door shut and the beast's claws come through the gap. If she never fell in this stage, they rake her drawing arm. If she did, they catch her brother. The door crushes its leg, which ends its leaping.
 
 ## Controls
 

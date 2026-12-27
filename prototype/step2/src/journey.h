@@ -13,6 +13,7 @@ static UWORD flame_now(UWORD t) {                               // its pictures 
 static UWORD last_stick(void) {                                 // what she does by herself at the end
     WORD d = (WORD)(her.x >> 4) - (WORD)(lad.x >> 4); if (rules.state != R_LAST || rules.step == L_CLEAR || rules.step == L_AFTER) return 0;
     if (rules.falls) return d < 26 && rules.step == L_QUIET ? STICK_RIGHT : 0;   // she has gone on past him, and is too far off
+    if (stage && d > (her.left ? -20 : -14)) return STICK_LEFT;   // in the gateway she stands in front of him at once
     if (rules.step == L_LEAPS && d > -14) return STICK_LEFT;      // between it and him
     return 0;
 }
@@ -27,6 +28,7 @@ static UWORD rules_step(void) {                                 // every update.
 #endif
     if (now > rules.third) rules.third = now; if (cfg.music && music.want < rules.third) music.want = rules.third;
     rules.from = he - LEASH; rules.to = he + LEASH; if (rules.from < START * 256 - 40) rules.from = START * 256 - 40; if (rules.to > (WORD)rules.goal + 50) rules.to = rules.goal + 50;
+    if (siege.state >= S_WINDS) { if (rules.from < ARENA) rules.from = ARENA; }
     if (rules.fight != WON && rules.to > FIGHT_TO) rules.to = FIGHT_TO;
     if (rules.fight == FIGHTING) { rules.fought++; rules.from = FIGHT_FROM; rules.to = FIGHT_TO; if (rules.nerve <= 0) rules.fight = WON; }
     else if (!rules.fight && rules.state == R_PLAY && he > HIDES - 8 && he < HIDES + 8 && lad.state == R_GO && she > FIGHT_FROM && ((her.h >> 4) >= 30 || she < HIDES)) { rules.fight = FIGHTING; shrieks(); rules.nerve = FIGHT_HITS; if (rules.gone > 30) rules.gone = 30; mind.spring = 20; }   // he is hidden: now it is between her and the beast
@@ -51,7 +53,7 @@ static void ending(void) {
     hw.dmacon = 0x7fff; wait_blit(); clear_page();
     if (rules.state == R_LOST) { page_line(60, 13, "HE IS LOST"); page_line(84, 5, "His torch was out when it came."); }
     else {
-        words(48, 0, stage ? "YOU GOT OUT OF THE VILLAGE" : "YOU REACHED THE SHRINE");
+        words(48, 0, stage ? "YOU REACHED THE TOWER" : "YOU REACHED THE SHRINE");
         if (rules.falls) { page_line(84, 4, "You had fallen, and were too slow."); page_line(96, 4, "He took the blow, and is wounded."); }
         else { page_line(84, 4, "You never fell. You took the blow"); page_line(96, 4, "meant for him, and are wounded:"); page_line(108, 4, wound_name[stage]); }
     }

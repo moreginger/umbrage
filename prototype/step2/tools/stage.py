@@ -38,7 +38,7 @@ right = heroine('hero')
 parts = {'samples': rd('samples')+rd('effects'), 'right': right, 'lines': b''.join(rd('lines')[k::4] for k in range(4)), 'guards': guards(rd('guards')), 'left': changes(heroine('hero_left'), mirrored(right)), 'beast': figures('beast'),
          'brother': figures('brother'), 'music': rd('music')}
 STAGES = 'forest', 'village'                                                   # then what belongs to one stage
-for n in STAGES: parts.update({n+'_tiles': tiles(rd(n+'_tiles')), n+'_back': picture(rd(n+'_back'), int(re.search(r'BACK_W=(\d+)', A)[1])//8, 2), n+'_tables': rd(n+'_tables'), n+'_map': rd(n+'_map')[0::2]+rd(n+'_map')[1::2]})
+for n in STAGES: parts.update({n+'_tiles': tiles(rd(n+'_tiles')), **({n+'_back': picture(rd(n+'_back'), int(re.search(r'BACK_W=(\d+)', A)[1])//8, 2)} if n == 'forest' else {}), n+'_tables': rd(n+'_tables'), n+'_map': rd(n+'_map')[0::2]+rd(n+'_map')[1::2]})
 def pack(n):
     f = f'{P}/{n}'; b = parts[n]; kind, tool = ('.sound', sound.__file__) if n == 'samples' else ('.zx5', PACKER)      # sound has a packer of its own: ../../sound
     if not (os.path.exists(f+kind) and os.path.getmtime(f+kind) > os.path.getmtime(tool) and os.path.exists(f+'.bin') and open(f+'.bin', 'rb').read() == b):

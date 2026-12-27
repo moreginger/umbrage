@@ -37,6 +37,7 @@ static WORD ground_at(WORD x) {                                           // how
     const BYTE *p = rises + muluw(section_at((UWORD)x >> 8), SECTION_COLS + 1) + (x >> 4 & 15); WORD a = p[0], d = p[1] - a; return d ? a + ((WORD)mulsw(d, x & 15) >> 4) : a;
 }
 static void hit(WORD from); static UWORD parries(WORD from);
+static WORD too_tall(const struct Box *b);                                // see village.h
 static UWORD beside(const struct Box *b, WORD at) { return at + HALF_WIDTH > b->x0 && at - HALF_WIDTH < b->x1; }
 INLINE UWORD hard(const struct Box *b) { return b->kind && b->kind != THORNS; }   // brambles only slow people down
 static const struct Box *in_thorns(WORD at, WORD h, WORD far) {              // the brambles someone is in, or that are this near
@@ -123,6 +124,9 @@ static void blow_hits(UWORD power, UWORD sound, UWORD kind, WORD x, WORD h) {   
     if (rules.on && foe.tough) { cue(C_ARROW_WOOD); bursts(SPARKS, x, h); return; }
     cue(sound); bursts(kind, x, h); strike_beast(power);
 }
+enum { STICKS = 2 };
+static struct Stick { WORD x, y, vx, vy, fy; UWORD life; } sticks[STICKS];
+#include "village.h"
 static void fly(UWORD stick) {                                            // the arrows, and the bend the stick gives them just after the shot
     for (UWORD i = 0; i < 2; i++) {
         struct Shot *s = &shots[i]; if (!s->life) continue; s->life--; if (s->stuck) continue;
@@ -132,6 +136,7 @@ static void fly(UWORD stick) {                                            // the
         }
         s->vy -= ARROW_FALL; WORD fx = shot_fx[i] + s->vx, fy = shot_fy[i] + s->vy; s->x += fx >> 4; s->y += fy >> 4; shot_fx[i] = fx & 15; shot_fy[i] = fy & 15;
         WORD far = s->x - (WORD)(her.x >> 4); if (far > 260 || far < -260 || s->y > 260) { s->life = 0; continue; }
+        if (lamp_struck(s->x, s->y)) { s->life = 0; bursts(s->vx < 0 ? BITS_LEFT : BITS_RIGHT, s->x, s->y); continue; }
         if (s->y <= HIGHEST) { WORD g = ground_at(s->x); if (s->y <= g) { s->y = g; s->stuck = 1; cue(C_ARROW_WOOD); s->life = 24; continue; } }
         if (foe.here) { WORD d = s->x - (WORD)(foe.x >> 4); if (d > -30 && d < 30 && s->y < foe.h + 56 && s->y >= foe.h - 4) { s->life = 0; blow_hits(s->power, C_ARROW_HIT, s->vx < 0 ? BITS_RIGHT : BITS_LEFT, s->x, s->y + 6); continue; } }
         WORD at = s->x; for (const struct Box *b = boxes; b != boxes_end; b++) if (b->kind && at > b->x0 && at < b->x1 && s->y < b->top && s->y > b->bottom) { cue(C_ARROW_WOOD); s->stuck = 1; s->life = 24; break; }
@@ -143,9 +148,9 @@ static UWORD shot_angle(const struct Shot *s) {                           // 0 t
 }
 
 // ---- what the beast throws. Sticks (three shards of wood, drawn as one) are fast, and she can duck, jump or parry them. A whirl of leaves and thorns is big and slow, and can't be parried: she has to get up on something, or put rocks or her brother's torch in its way
-enum { STICK_FAST = 7, STICK_HIGH = 41, STICK_LIFE = 44, STICK_NEAR = 12, STICKS = 2, STICK_SLANT = 27 };   // in pixels: its speed, how high it aims above her feet, so ducking or a slide goes under it. How long it lasts, and how near it hits. STICK_SLANT: how fast it has to rise or fall to be drawn at a slant, in 16ths
+enum { STICK_FAST = 7, STICK_HIGH = 41, STICK_LIFE = 44, STICK_NEAR = 12, STICK_SLANT = 27 };   // in pixels: its speed, how high it aims above her feet, so ducking or a slide goes under it. How long it lasts, and how near it hits. STICK_SLANT: how fast it has to rise or fall to be drawn at a slant, in 16ths
 enum { WHIRL_FAST = 3, WHIRL_HIGH = 46, WHIRL_LIFE = 130, WHIRL_NEAR = 17, WHIRL_FRONT = 14 };   // taller than she can jump. WHIRL_FRONT: how far ahead of its middle it breaks on something
-static struct Stick { WORD x, y, vx, vy, fy; UWORD life; } sticks[STICKS]; static struct { WORD x, y, vx; UWORD life; } gale;
+static struct { WORD x, y, vx; UWORD life; } gale;
 #ifdef BOT
 static void wave_note(UWORD how);
 #define WAVE_NOTE(how) wave_note(how)
@@ -369,5 +374,6 @@ static UWORD demo_stick(UWORD t) {
 }
 
 #include "beast.h"
+#include "siege.h"
 #include "brother.h"
-static void others(UWORD t) { thrown_fly(); beast_moves(t, !cfg.demo || t % DEMO >= DEMO_NEAR); brother_moves(t); }   // in the demo the beast only watches at first
+static void others(UWORD t) { thrown_fly(); if (stage == VILLAGE) { lamp_falls(); siege_step(); } beast_moves(t, !cfg.demo || t % DEMO >= DEMO_NEAR); brother_moves(t); }   // in the demo the beast only watches at first

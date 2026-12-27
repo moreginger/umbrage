@@ -4,7 +4,7 @@
 enum {
     LIVES = 4, UP_WITH = 2, OUT = 99, DOWN_FOR = 110,                               // her hearts, how many she gets up with, no flame, and how long she is down, in updates
     STRIKES = 3, FLARE = 16, SHAKEN = 45,                                 // his torch: how often it drives the beast off, how long it flares, and how long he stands with it held out
-    FOREST_LENGTH = 12, VILLAGE_LENGTH = 15, SHRINE = 150,                // each stage: how many sections, and where they are heading for in the last one
+    FOREST_LENGTH = 12, VILLAGE_LENGTH = 14, SHRINE = 150,                // each stage: how many sections, and where they are heading for in the last one of the forest
     CAVE = START + 7, CAVE_LEFT = CAVE * 256 + 100, HIDES = CAVE_LEFT + 20, CAVE_LONG = 120,    // the long fight: the section with the cave, where the cave starts, where her brother hides in it, and how long it is. The beast can't reach him anywhere in it
     FIGHT_VIEW = CAVE * 256 + 88, FIGHT_BACK = CAVE * 256 - 180, FIGHT_FROM = FIGHT_BACK + 12, FIGHT_TO = FIGHT_VIEW + 306,   // the view stays between BACK and VIEW in the meantime, so that he is always in the picture, and she stays within FROM and TO: the branches, the roof of the cave, the way through it, and the ground on both sides
     FIGHT_HITS = 14, FIGHT_AWAY = 75, FIGHT_REST = 330,                    // how many blows it takes, each worth one. How long the beast stays away if the torch drives it off before that, and how long after the last one
@@ -21,7 +21,8 @@ static const char *const wound_name[STAGES] = { "HER LEG", "HER BOW ARM" };   //
 static struct { UWORD on, state, time, life, most, falls, torch, flare, third, gone, fight, step; WORD nerve, from, to; LONG goal; ULONG updates; UWORD hits, scares, drove, saves, slashes, rested, fought, leaps, landed, stung, waves, drenched, lies, throws; } rules;   // gone: how long until the beast is back. from, to: how far she can go. rested: the beast has been away after the long fight. fought, leaps, landed: how long the long fight took, how often it leapt, and how often that hit, for the test player. stung: blows the beast has taken in the long fight since it last sprang away. lies: how long she has been down with the beast there. The others are only counted
 static WORD view_x;                                                        // the left edge of the view
 static void rules_start(void) {
-    memset(&rules, 0, sizeof rules); rules.on = !cfg.demo && cfg.company; rules.life = rules.most = LIVES; rules.torch = STRIKES; rules.nerve = nerve_of[0]; rules.goal = (START + LENGTH - 1) * 256L + SHRINE; if (stage != FOREST) rules.fight = WON;   // the village has no long fight yet
+    memset(&rules, 0, sizeof rules); rules.on = !cfg.demo && cfg.company; rules.life = rules.most = LIVES; rules.torch = STRIKES; rules.nerve = nerve_of[0]; rules.goal = (START + LENGTH - 1) * 256L + (stage ? GATE_X + 55 : SHRINE);   // in the village: just inside the gate of the tower
+    if (stage != FOREST) rules.fight = WON;   // the village has no long fight yet
 }
 static UWORD beaten_off(void);                                             // the torch, or she, has driven the beast off for now
 static UWORD waits_for_him(void) { return rules.on && rules.state == R_PLAY && !rules.life && !beaten_off(); }   // she is down, and won't get up until he has driven it off

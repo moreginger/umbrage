@@ -4,7 +4,7 @@ The heroine's movement and weapons, with her [new art](../../docs/7-prototype.md
 
 ## Run it
 
-Start `umbrage-step2.adf` on an NTSC Amiga 500 with 512 KB of chip RAM, the 512 KB expansion and Kickstart 1.3, real or emulated. Starting it from VS Code with F5 only just fits in the memory, and may stop working when something is added ([why](../../docs/costs.md#expansion)). It takes over the machine, so reset to leave.
+Start `umbrage-step2.adf` on an NTSC Amiga 500 with 512 KB of chip RAM, the 512 KB expansion and Kickstart 1.3, real or emulated. F5 in VS Code ("Prototype step 2") builds the disk image if anything has changed, and starts it in the emulator, without breakpoints or the profiler. It needs Microsoft's Python Debugger extension, amiga-debug, and `amiga.rom-paths.A500` set to your Kickstart 1.3 file. It takes over the machine, so reset to leave.
 
 The title comes first, over [its picture](../../art/title/title.py), in turn with the credits, until fire is pressed. Then the stage's art and music load, which takes about 14 seconds, with a hint to look at, and fire starts it. Going on to the other stage takes only about 2 seconds, as what the stages share stays in memory.
 
@@ -36,7 +36,15 @@ The stage starts by itself when it has loaded. Press fire on the last page to go
 | Esc | Results page |
 | F10 | Start again |
 
-**The village has the basic elements so far:** the sky, five sections of the street and the same chase as in the forest, over 15 sections. The burnt frame is always first and last. Its gates, falling lamps, [fight at the gate](../../docs/3-gameplay.md#stage-2-the-village) and new moves for the beast are still to come, and it borrows the forest's music.
+**The village is 14 sections:** farms, the main street, the road to the tower, and [the fight at its gate](../../docs/3-gameplay.md#stage-2-the-village). How it starts, and the claws in the door at the end, are still to come, and it borrows the forest's music. `make EXTRA=-DSTAGE=1` starts in it.
+
+- **A barn and a house across the way** stop her brother. She goes over the roof, crawls back in under the jammed back door, and walks into the front door to push it open (`BAR_FOR` in `src/village.h`).
+- **An arrow brings down a hanging lamp.** The beast won't cross the burning oil (`FIRE_FOR`), and takes a hard blow if the lamp lands on it.
+- **A grain store and a wagon** can be crawled or slid under.
+- **From the last slope to the gate** the beast goes for her brother all the time (`ESCORT`).
+- **The street rises twice.** `level` and `rises` in [`street.py`](../../art/village/street.py) say where.
+- **At the big gate** her brother winds while she keeps the beast off him. Any hit turns it on her, and so does standing in its way. If she falls he leaves the winch, and the gate slips back. The settings are at the top of `src/village.h` (`WIND_FOR`, `SLIPS`, `SIEGE_ON_HER`, `SIEGE_LOOKS`, `SIEGE_AWAY`).
+- **The beast has new moves here:** a gallop, which an arrow trips, blows in twos, and a drop from a roof, with straw falling first. It throws shards, but not the whirl.
 
 The forest is 12 [sections](../../art/forest/sections-x2.png) that follow each other in a changing order, 12 to a stage, with the gentle slope always first and the shrine always last: branches, gentle slopes, fallen and hollow logs, rocks, a cave, walls and brambles. Each third of the stage has its own, except the cave, which is always the 8th, between two sections with trees. The demo goes through all of them in turn. The beast and her brother walk over the slopes, and pass in front of the scenery.
 
@@ -63,12 +71,14 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 | `src/brother.h` | What her brother does, and how she pulls him up |
 | `src/rules.h` | What wins and loses a stage, with its settings |
 | `src/journey.h` | The course of a stage: the last blow at its end, and the page after it |
-| `src/sky.h` | The village's sky: smoke made as it goes, the tower that grows, and embers |
+| `src/village.h` | Barred doors, falling lamps, and the settings of the fight at the gate |
+| `src/siege.h` | The fight at the gate |
+| `src/sky.h` | The village's sky: smoke made as it goes, the tower that grows and slides away, embers, and the long background |
 | `src/title.h` | The title, the credits and the hints while loading |
 | `src/bot.h` | A test player, to measure how hard the stage is. Only in builds made with `EXTRA=-DBOT` |
 | `src/main.c` | The engine, cut down from step 1 to its recommended version, with small changes to the drawing order |
 | `src/sections.h` | Puts the sections of the stage in order, and the grass on them |
-| `src/breeze.h` | Moves the leaves and grass, and redraws brambles when they are cut |
+| `src/breeze.h` | Moves the leaves and grass, and redraws brambles, gates and lamps when they change |
 | `src/pips.h` | Her hearts, drawn in the earth by her own sprites |
 | `src/music.h` | Plays the music |
 | `src/voices.h` | Plays the sound effects, and mixes them into the drums |

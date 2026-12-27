@@ -170,6 +170,19 @@
 | 2026-12-25 | Why the village burnt is only hinted at: her brother burned the beast's home, and now theirs is burnt | The link is right, but it is better left vague |
 | 2026-12-25 | Each stage loads its own tiles, back layer, map and tables. What the stages share stays in memory. Code of its own can come later | Memory, and the next stage loads in about 2 seconds |
 | 2026-12-25 | Efficiency comes before being able to start the game from VS Code | The program had outgrown what AmigaDOS leaves free |
+| 2026-12-27 | In the village, a barn and a house with a jammed back door replace the barred gates, and she pushes doors open instead of holding down | The gates felt isolated. She has to go over, crawl back in and leave her brother alone for a while |
+| 2026-12-27 | The gate her brother winds open is the foot of the tower, and ends the stage. The tower in the distance slides out of view first, and its right side is never shown | It looked too small, and the gate should be part of it |
+| 2026-12-27 | The gate fight takes 60 seconds instead of 40, and the beast's constant attack starts on the road before it | 40 was too short |
+| 2026-12-27 | In the village the beast still throws its shards, but not the whirl | With nothing to throw, the game was weaker |
+| 2026-12-27 | Only stones in the village's ground, with no earth under them | |
+| 2026-12-27 | To try in the village: three things to crawl under, a wagon, a grain store on stone feet and a wall with a drain | We may not need all three. The feet of the grain store mustn't look too tall. See below for what stayed |
+| 2026-12-27 | The village swaps the street's own tiles for the tower's near its end | More tiles, for a more beautiful tower. See [how](8-technical.md#more-tiles-than-the-map-can-number) |
+| 2026-12-27 | The tower is square, seen at an angle without a vanishing point, and less of it is in view | Tim asked for it. It was round at first |
+| 2026-12-27 | Under the wagon and the grain store stay as things to crawl under. The wall with the drain and the fallen house with straw are out | The drain didn't work, and one of the wagon and the fallen house is enough |
+| 2026-12-27 | She leans on the barred door with the pose she has for anything that stops her | Instead of a push drawn for it. It also saves 5 KB |
+| 2026-12-27 | The village stands on a hill, and its background is as long as the stage | The background repeated too soon, and showed no near houses |
+| 2026-12-27 | *(Proposed)* It was a village that cast bells. See [its history](3-gameplay.md#its-history) | Something of its own instead of any burnt village. The idea is from a round with Codex, to be judged by how it plays |
+| 2026-12-27 | Nothing is set aside for the beast's thinking any more, in either stage | Tim: use any compute reserves. It helps to pay for the 8 colours of the village's background. The beast's moves are already built |
 
 ## Open
 

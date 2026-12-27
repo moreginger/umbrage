@@ -12,7 +12,7 @@ static UWORD covered(const struct Layer *l, WORD x, WORD y, WORD tall) {     // 
     for (const struct Rect *r = before, *e = r + before_n; r != e; r++) if (in_box(x, y, tall, r->x, r->y, r->w, r->h)) return 1;
     return 0;
 }
-// Brambles that have been cut look different at once. Where a figure stands in front, its clean patch is all that has to change, as that is drawn with it every time.
+// Brambles that have been cut look different at once, and so do gates and lamps. Where a figure stands in front, its clean patch is all that has to change, as that is drawn with it every time.
 static void mend_part(struct Layer *l, WORD x, WORD y, WORD h, const struct Rect *r) {
     for (const struct Rect *e = l->rect + l->rects; r != e; r++) if (in_box(x, y, h, r->x, r->y, r->w, r->h)) {
         WORD low = r->y + r->h; if (y < r->y) mend_part(l, x, y, r->y - y, r + 1); if (y + h > low) mend_part(l, x, low, y + h - low, r + 1); return;
@@ -20,15 +20,17 @@ static void mend_part(struct Layer *l, WORD x, WORD y, WORD h, const struct Rect
     column(spot(l, x, y - l->y), l->split - (y - l->y), LINE, TOTAL, x, y, h);
 }
 static UWORD mended;                                             // a clean patch has changed, so its figure has to be drawn again
-static void mend_bramble(struct Layer *l) {                     // one column. Only when everything else has been drawn
-    UWORD n = mend & 1 ? 0 : mend & 2 ? 1 : 2; WORD x = mend_x + n; if (x < ring_x || x >= ring_x + RING) { mend &= ~(1 << n); return; }
-    UWORD i = x & (RING - 1), g = lawn[i]; const struct Kind *k = grass_kinds + (g & 255) - 1; WORD y = g >> 8; lean[i] = thorn[(UWORD)x >> 4 & (SLOTS - 1)];
+static void mend_scenery(struct Layer *l) {                     // one column. Only when everything else has been drawn
+    static UWORD turn; struct Mend *m = mends; for (UWORD i = 0; i < 4 && !m->bits; i++) m = &mends[++turn & 3];
+    if (!m->bits) m = mends; if (!m->bits) { mending = 0; return; }
+    static UWORD n; do n = n + 1 & 15; while (!(m->bits >> n & 1)); WORD x = m->x + n; if (x < ring_x || x >= ring_x + RING) { m->bits &= ~(1 << n); return; }
+    WORD y = m->y; UWORD h = m->h, again = 0; if (h) changes(x); else { UWORD i = x & (RING - 1), g = lawn[i]; h = grass_kinds[(g & 255) - 1].h; y = g >> 8; lean[i] = thorn[(UWORD)x >> 4 & (SLOTS - 1)]; }
     for (UWORD j = 0; j < 2; j++) { struct Patch *p = &behind[j]; if (x >= p->x && x < p->x + (WORD)p->w) { patch_column(p, x); mended = 1; } }
     if (x >= l->x && x < l->x + COLS && x < stale_x) {
-        for (const struct Rect *r = l->rect, *e = r + l->rects; r != e; r++) if (!r->who && in_box(x, y, k->h, r->x, r->y, r->w, r->h)) n = 9;   // something small has saved what was there, and will put it back: so again next time
-        mend_part(l, x, y, k->h, l->rect);
+        for (const struct Rect *r = l->rect, *e = r + l->rects; r != e; r++) if (!r->who && in_box(x, y, h, r->x, r->y, r->w, r->h)) again = 1;   // something small has saved what was there, and will put it back: so again next time
+        mend_part(l, x, y, h, l->rect);
     }
-    if (n < 9) mend &= ~(1 << n);
+    if (!again) m->bits &= ~(1 << n); else turn++;
 }
 static void breeze(struct Layer *l, const struct View *v, UWORD t, UWORD usual) {
     if (++breeze_col >= COLS) breeze_col = 0;
@@ -37,8 +39,9 @@ static void breeze(struct Layer *l, const struct View *v, UWORD t, UWORD usual) 
     UWORD gust = (UWORD)(t - x * 2) & (GUST - 1), wind = gust < GUST_LENGTH ? gust_pose[gust] : 0; UWORD *leaves = ring + muluw(i, MAP_ROWS);
     if (m != end) tile_setup();
     for (; m != end; m++) {
-        UWORD pose = m->row < 8 ? wind : flicker[t >> 2 & 31]; WORD y = m->row << 4;   // only the candle is that low
-        UWORD o = m->tile[pose]; if (leaves[m->row] == o || covered(l, x, y, 16)) continue;
+        if (m->why != BY_WIND) continue; if (works[(UWORD)x >> 4 & (SLOTS - 1)] & LAMP_DOWN) continue;   // in the village only lamps flicker
+        UWORD pose = m->row < 8 && stage == FOREST ? wind : flicker[t >> 2 & 31]; WORD y = m->row << 4;   // only the candle is that low
+        UWORD o = m->tile[pose] - window; if (leaves[m->row] == o || covered(l, x, y, 16)) continue;
         WORD b = beam(), line = y - v->y + TOP; if (b > line - 5 && b < line + 17) continue;   // the beam is there now
         leaves[m->row] = o; WORD left = l->split - (y - l->y); UBYTE *d = spot(l, x, y - l->y); const UBYTE *s = tiles + o;
         if (left > 0 && left < 16) { tile_part(d, s, left); tile_part(d + line_ofs[left] - TOTAL, s + left * 6, 16 - left); } else tile_part(d, s, 16);

@@ -165,6 +165,30 @@ Now and then a gust stirs the low leaves and the grass, and grass leans away fro
 
 Each section gives the height of the ground at the edges of its 16 columns, and it is straight in between. It rises 4 or 8 pixels in each column, to 16 at most, and always ends level, so the sections still follow each other in any order. The heroine, the beast, her brother and arrows all use the same height. The view stays still as she walks up a slope, because it follows her height above the ground.
 
+### More tiles than the map can number
+
+The map holds where each tile starts, in 16 bits, so it reaches 64 KB, or 682 tiles. The village has 960. The game sees 64 KB of them at a time:
+
+- **The tiles are in three groups:** those only the street uses, those both parts use, and those only the last places before the tower and its gate use. The first two groups are 674 tiles, and the last two 486.
+- **The part in reach moves on** in the square, while nothing is in view but the square and the wagon after it, whose tiles are all in the middle group. It moves back if she does.
+- **Nothing is copied or loaded.** All the tiles are in chip RAM from the start. The numbers in the map are changed by the same amount, and the clean scenery behind the figures is drawn afresh.
+- **Room left:** 8 more tiles for the street, 196 for the tower. Chip RAM is the limit there: the village has about 6 KB, or 60 tiles, to spare.
+
+### The village's background
+
+**It is 1,280 pixels long, as long as the stage needs, so nothing in it comes twice.** The forest's is 384 pixels and repeats. It scrolls at a quarter of the speed of the street. [`village.py`](../art/village/village.py) draws it, and [`sky.h`](../prototype/step2/src/sky.h) shows it.
+
+- **Only what is in view is in chip RAM,** as 23 columns of 16 pixels. The whole picture is in the expansion, packed to 10 KB. As she runs, a new column on the right takes the place of the one that went out on the left, one bitplane in each update.
+- **It has 7 colours and the sky from line 165 down,** with a third bitplane. Above that it has 3, as the copper needs the time for the tower. Each line also changes one of the colours.
+- **The third bitplane is off behind the stones of the street,** where nobody would see it. It slows down the processor and the blitter.
+- **In long updates, what can wait does:** the glow of the embers, some of the smoke, the colours and the next column.
+
+### A street that rises
+
+- **Heights are in steps of 16 pixels between sections,** so the pieces on the higher street use the same tiles. The slopes share theirs too.
+- **The table with the front layer's colours moves with the ground** in the middle of the view, so a house has the same colours at any height.
+- **The embers glow by changing their one colour** in that table, up and down in about 2 seconds. The beast's claws use the same colour, so they glow too.
+
 ### Hearts in the earth
 
 The heroine never reaches the layer of earth under the grass, so her sprites are free there. Four of them show her life, at the bottom left. Each draws a human heart, 13 pixels wide and 13 tall.
@@ -333,7 +357,7 @@ Reorder the art so it packs well, pack it with ZX5, and rebuild it after loading
 
 ### The wrong kind of Amiga
 
-Built on 2026-12-24, in [`boot.s`](../prototype/step2/src/boot.s). The boot block checks the machine before it loads anything, and shows a message in the system's own alert box if the game can't run. There is one message for everything. It adds nothing to the program. A start from VS Code skips it, as that has no boot block.
+Built on 2026-12-24, in [`boot.s`](../prototype/step2/src/boot.s). The boot block checks the machine before it loads anything, and shows a message in the system's own alert box if the game can't run. There is one message for everything. It adds nothing to the program.
 
 | Machine | What happens |
 |---|---|

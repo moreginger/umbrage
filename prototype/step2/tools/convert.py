@@ -69,10 +69,10 @@ CL = list(S.CLIMB); half = lambda poses: [int(v) for v in np.cumsum([max(1, roun
 def on_canvas(a):
     """What it throws is packed with it, standing on the ground line."""
     q = np.zeros((S.H, S.W), int); y = S.OY-a.shape[0]+1; x = S.OX-a.shape[1]//2; q[y:y+a.shape[0], x:x+a.shape[1]] = a; return q, q*0
-THROWN = [on_canvas(q) for q in [T.stick(i) for i in range(T.WAYS)]+[T.whirl(i) for i in range(T.TURNS)]]
-figure2('beast', [M.split(q) for q in [S.walk(FI, i) for i in range(S.STEPS)]+[S.stand(FI)]+[S.claw(FI, i) for i in range(len(S.CLAW))]+[S.act(FI, S.HURT, i) for i in range(len(S.HURT))]+[S.climb(FI, k) for k in CL]+[S.leap(FI, i) for i in range(len(S.LEAP))]+[S.act(FI, S.FEAR, i) for i in range(len(S.FEAR))]+[S.held(FI, q) for q in S.HIGH+S.LOW+S.HURL+S.STIR]+[S.act(FI, S.ROAR, i) for i in range(len(S.ROAR))]+[S.act(FI, S.LOOM, i) for i in range(len(S.LOOM))]]+THROWN)
-at = {'WALK': 0, 'STAND': S.STEPS}; at['CLAW'] = S.STEPS+1; at['HURT'] = at['CLAW']+len(S.CLAW); c0 = at['HURT']+len(S.HURT); at.update({k.upper(): c0+i for i, k in enumerate(CL)}); at['LEAP'] = c0+len(CL); at['FEAR'] = at['LEAP']+len(S.LEAP); at['FLY'] = at['FEAR']+len(S.FEAR); at['SKID'] = at['FLY']+len(S.HIGH); at['HURL'] = at['SKID']+len(S.LOW); at['STIR'] = at['HURL']+len(S.HURL); at['ROAR'] = at['STIR']+len(S.STIR); at['LOOM'] = at['ROAR']+len(S.ROAR); at['STICK'] = at['LOOM']+len(S.LOOM); at['WHIRL'] = at['STICK']+T.WAYS
-hdr.append(f'enum {{ STICK_WAYS={T.WAYS}, STICK_MIDDLE={T.STICK_H//2}, WHIRL_TURNS={T.TURNS}, WHIRL_WORDS={T.WHIRL_W//16}, WHIRL_ROWS={T.WHIRL_H} }};'); hdr.append(f'enum {{ BEAST_STEPS={S.STEPS}, '+', '.join(f'BF_{k}={v}' for k, v in at.items())+' };'); table('beast_stride', [round(16*S.CYCLE*p/sum(S.PACE)) for p in S.PACE]); table('claw_ends', half(S.CLAW)); table('hurt_ends', half(S.HURT)); table('fear_ends', half(S.FEAR))
+THROWN = [on_canvas(q) for q in [T.stick(i) for i in range(T.WAYS)]+[T.whirl(i) for i in range(T.TURNS)]+[street.falling()]+[street.fire(i) for i in range(street.FIRES)]]
+figure2('beast', [M.split(q) for q in [S.walk(FI, i) for i in range(S.STEPS)]+[S.stand(FI)]+[S.claw(FI, i) for i in range(len(S.CLAW))]+[S.act(FI, S.HURT, i) for i in range(len(S.HURT))]+[S.climb(FI, k) for k in CL]+[S.leap(FI, i) for i in range(len(S.LEAP))]+[S.act(FI, S.FEAR, i) for i in range(len(S.FEAR))]+[S.held(FI, q) for q in S.HIGH+S.LOW+S.HURL+S.STIR]+[S.act(FI, S.ROAR, i) for i in range(len(S.ROAR))]+[S.act(FI, S.LOOM, i) for i in range(len(S.LOOM))]+[S.held(FI, q) for q in S.RUN+S.OVER]]+THROWN)
+at = {'WALK': 0, 'STAND': S.STEPS}; at['CLAW'] = S.STEPS+1; at['HURT'] = at['CLAW']+len(S.CLAW); c0 = at['HURT']+len(S.HURT); at.update({k.upper(): c0+i for i, k in enumerate(CL)}); at['LEAP'] = c0+len(CL); at['FEAR'] = at['LEAP']+len(S.LEAP); at['FLY'] = at['FEAR']+len(S.FEAR); at['SKID'] = at['FLY']+len(S.HIGH); at['HURL'] = at['SKID']+len(S.LOW); at['STIR'] = at['HURL']+len(S.HURL); at['ROAR'] = at['STIR']+len(S.STIR); at['LOOM'] = at['ROAR']+len(S.ROAR); at['RUN'] = at['LOOM']+len(S.LOOM); at['OVER'] = at['RUN']+S.BOUND; at['STICK'] = at['OVER']+len(S.OVER); at['WHIRL'] = at['STICK']+T.WAYS; at['LAMP'] = at['WHIRL']+T.TURNS; at['FIRE'] = at['LAMP']+1
+hdr.append(f'enum {{ WINDS={RB.WINDS}, FIRES={street.FIRES}, RUN_STEPS={S.BOUND}, GALLOP={S.GALLOP}, BARRED={street.BARRED}, LIFTED={street.LIFTED}, LIFT_ALL={street.LIFT_ALL}, GATE_X={street.LIFT_X} }};   // the last three are the big gate of the village: how high it goes, and where it is in its section'); hdr.append(f'enum {{ STICK_WAYS={T.WAYS}, STICK_MIDDLE={T.STICK_H//2}, WHIRL_TURNS={T.TURNS}, WHIRL_WORDS={T.WHIRL_W//16}, WHIRL_ROWS={T.WHIRL_H} }};'); hdr.append(f'enum {{ BEAST_STEPS={S.STEPS}, '+', '.join(f'BF_{k}={v}' for k, v in at.items())+' };'); table('beast_stride', [round(16*S.CYCLE*p/sum(S.PACE)) for p in S.PACE]); table('claw_ends', half(S.CLAW)); table('hurt_ends', half(S.HURT)); table('fear_ends', half(S.FEAR))
 UPS = ['high', 'heave', 'low', 'knee', 'push', 'rise']; NEXT = {'high': 1, 'heave': 3, 'low': 3, 'knee': 4, 'push': 5, 'rise': 6}      # the order of a climb: from high up, from lower down, or only a step
 hdr.append('enum { CLIMB_HIGH=0, CLIMB_LOW=2, CLIMB_STEP=3, CLIMB_END=6 }; static const UBYTE beast_climb[][4] = {'+','.join('{%d,%d,%d,%d}' % (at[k.upper()], round(S.UNDER[k]*FI['size']), max(1, round(S.CLIMB[k][0]/2)), NEXT[k]) for k in UPS)+'};   // the picture, how far the corner is above the bottom of it, how long, and what comes next')
 # her brother: every picture facing right, then every one facing left, as the light stays on the right of the screen
@@ -157,16 +157,24 @@ def her_picture(name, i):
     f = H.FRAMES[H.INDEX[name][0]+i][1]; x0, x1, y0, y1 = H.box(f); w = 32 if x1-x0 <= 32 else 48; a = np.full((y1-y0, w), -1); a[:, :x1-x0] = f[y0:y1, x0:x1]; return HEROINE[HMAP[lit(a)]+1], x0-H.OX, y0-H.OY
 far = lambda a, b: sum((3, 6, 1)[k]*((a >> 8-4*k & 15)-(b >> 8-4*k & 15))**2 for k in range(3))   # the eye sees green best
 shade = np.array([0]+[1+min(range(15), key=lambda k: far(renumber(PH, HEROINE)[k], int(W.FIXED.get(i) or W.STOPS[i][0][1], 16))) for i in range(1, 8)])       # her colour nearest to each of the front layer's
-pages = Q.hints(sprites, her_picture, shade, T.stick(4), [(q[0]//2, q[9]) for q in RB.PULL])
+pages = Q.hints(sprites, her_picture, shade, T.stick(4), [(q[0]//2, q[9]) for q in RB.PULL], street.small_door())
 for i, q in enumerate(pages): write(f'hint{i}', q)
 write('credits', Q.CREDITS.lstrip('\n').encode()+b'\0'); hdr.append(f'enum {{ HINTS={len(pages)}, HINT_BYTES={max(map(len, pages))}, SURFACE={Q.SURFACE} }};   // the most that one takes, unpacked')
 
 # ---- the stages --------------------------------------------------------------
 # What belongs to one stage is loaded with it: its tiles, back layer and map, and a block of tables. The tables of both stages have the same layout, "struct Tables", so the program finds them in the same place.
 hexes = lambda t: [int(v, 16) for v in t]
-def front_layer(name):
-    """16x16 tiles, and sections of 16 columns by 16 rows that can follow each other in any order. Gives the tables."""
-    lines, _ = W.front_lines(); secs = W.sections(); uniq = {}; m = []; boxes = []; first = []
+def front_layer(name, late=(), between=()):
+    """16x16 tiles, and sections of 16 columns by 16 rows that can follow each other in any order. Gives the tables.
+    A map has room for 682 tiles, as it holds where each starts in 64 KB. A stage can have more: the tiles are in the order "only early", "both", "only late", and the game sees 64 KB of them at a time.
+    It moves on while there is nothing in view but the sections in between, whose tiles are all in both. late, between: the numbers of those sections."""
+    lines, _ = W.front_lines(); secs = W.sections(); uniq = {}; m = []; boxes = []; first = []; window = 0
+    if late:
+        of = [[front(q.pic[y:y+16, x:x+16]) for x in range(0, W.SEC, 16) for y in range(0, HGT, 16)]+[front(np.frombuffer(t, np.uint8).reshape(16, 16)) for c in cs for t in c[2]] for q, cs in zip(secs, W.cells())]
+        A = {t for i, q in enumerate(of) if i not in late for t in q}; B = {t for i, q in enumerate(of) if i in late or i in between for t in q}; every = list(dict.fromkeys(t for q in of for t in q))
+        for part in (A-B, A & B, B-A):
+            for t in every: t in part and uniq.setdefault(t, len(uniq))
+        window = len(A-B); assert len(A) <= 682 and len(B) <= 682; print(name, 'tiles', len(A), 'early,', len(B), 'late,', len(A & B), 'of them in both')
     for q in secs:
         for x in range(0, W.SEC, 16):
             for y in range(0, HGT, 16): m.append(uniq.setdefault(front(q.pic[y:y+16, x:x+16]), len(uniq)))
@@ -177,10 +185,10 @@ def front_layer(name):
             starts.append(len(moves))
             for c, r, t in cells:
                 if c == x: moves.append((r, [uniq.setdefault(front(np.frombuffer(q, np.uint8).reshape(16, 16)), len(uniq))*96 for q in t]))
-    starts.append(len(moves)); n = len(uniq); print(name, 'tiles', still, 'and', n-still, 'more that move, in', len(moves), 'places'); assert n <= 682 and GROUND == W.GROUND
-    write(name+'_tiles', b''.join(uniq)); write(name+'_map', struct.pack(f'>{len(m)}H', *[v*96 for v in m])); hdr.append(f'enum {{ {name.upper()}_TILES={n}, {name.upper()}_SECTIONS={len(secs)} }};')
+    starts.append(len(moves)); n = len(uniq); print(name, 'tiles', n, 'with', len(moves), 'places that change'); assert (n <= 682 or late) and GROUND == W.GROUND
+    write(name+'_tiles', b''.join(uniq)); write(name+'_map', struct.pack(f'>{len(m)}H', *[v*96 & 0xffff for v in m])); hdr.append(f'enum {{ {name.upper()}_TILES={n}, {name.upper()}_SECTIONS={len(secs)}, {name.upper()}_WINDOW={window*96} }};')
     return {'pal_front': renumber(hexes(W.FIXED.get(i) or W.STOPS[i][0][1] for i in range(1, 8)), FRONT), 'front_table': [v for r, c in lines for v in ((0x1fe, 0) if r in W.FIXED else (0x180+FRONT[r]*2, int(c, 16)))],
-            'section_boxes': [v for b in boxes for v in b], 'move_first': starts, 'tile_moves': [v for r, t in moves for v in (r, *t)], 'rises': [e for q in secs for e in q.edges], 'section_first': first+[len(boxes)], 'section_group': [q.group for q in secs]}, secs
+            'section_boxes': [v for b in boxes for v in b], 'move_first': starts, 'tile_moves': [v & 0xffff for r, t in moves for v in (r, *t)], 'rises': [e for q in secs for e in q.edges], 'section_first': first+[len(boxes)], 'section_group': [q.group for q in secs], 'section_lamp': [(getattr(q, 'lamps', None) or [0])[0] for q in secs]}, secs
 forest, secs = front_layer('forest'); most = [max(len(q.boxes) for q in secs)]; high = [max(max(q.edges) for q in secs)]
 
 # grass: masked pieces laid over the tiles, at most one in each column. Three words a line, one for each plane. Only the forest has it
@@ -219,22 +227,24 @@ forest['back_table'] = pairs; print('back colours:', off, 'times one step off, i
 heavens, _, stars = W.heavens(); forest['heavens_table'] = [v for q in heavens for w in q for v in w]; forest['stars'] = [v for q in stars for v in q]; hdr.append(f'enum {{ STARS={len(stars)} }};')
 
 # the village's front layer, then its sky and back layer: see art/village
-street.use(); village, secs = front_layer('village'); village['lawns'] = [0]*(len(secs)*16); most.append(max(len(q.boxes) for q in secs)); high.append(max(max(q.edges) for q in secs))
+street.use(); hdr.append(f'enum {{ EMBER_REG={0x180+FRONT[street.EMBER]*2} }};   // the colour of the embers in the village'); village, secs = front_layer('village', street.LATE, street.BETWEEN); village['lawns'] = [0]*(len(secs)*16); most.append(max(len(q.boxes) for q in secs)); high.append(max(max(q.edges) for q in secs))
 import village as V
-reg = V.distance(); write('village_back', planes(reg[V.SPLIT:], 2)); assert not (reg[SKY_ENDS-1:] == 0).any() and V.BW == W.BACK_W
-hdr.append(f'enum {{ VILLAGE_BACK_H={W.BACK_H-V.SPLIT}, SPLIT={V.SPLIT}, TALL_AT={V.TALL_AT}, TOWER_FOOT={V.FOOT}, AHEAD_MOST={V.AHEAD}, BACK_FIRST={rgb4(V.A[V.FIRST]*17)}, BACK_SECOND={rgb4(V.B[V.FIRST]*17)} }};')
+reg = V.panorama(); assert not (reg[SKY_ENDS-1:] == 0).any() and V.SKY_END == SKY_ENDS-1; strip, at = V.packed(reg); village['strip'] = list(struct.unpack(f'>{len(strip)//2}H', strip)); village['strip_at'] = at; print('village background', len(strip), 'bytes')
+hdr.append(f'enum {{ VILLAGE_BACK_H={-(-(46*3*V.ROWS+260)//184)}, STRIP_ROWS={V.ROWS}, STRIP_COLS={V.WIDE//16}, SPLIT={V.SPLIT}, TALL_AT={V.TALL_AT}, TOWER_FOOT={V.FOOT}, AHEAD_MOST={V.AHEAD}, }};')
+village['strip_top'] = [rgb4(np.array(V.P[k][V.FIRST] if k < 3 else V.SMOKE[0] if k == 3 else V.P[k][V.DEEP])*17) for k in range(1, 8)]
 village['sky_table'] = [rgb4(c*17) for c in V.SKY[:240]]; village['back_table'] = [v for k, c in V.colours() for v in (0x192+k*2, rgb4(np.array(c)*17))]; village['tower_table'] = [rgb4(c*17) for c in V.tower()]
 village['smoke_sway'], village['smoke_stretch'], village['smoke_sine'] = V.SWAY, V.STRETCH, V.SINE; village['ember_swing'] = [round(a*math.sin(2*math.pi*i/64)) for a in (2, 3, 5, 7) for i in range(64)]
 
 hdr.append(f"""enum {{ LEDGE, SOLID, ROOTS, THORNS }}; enum {{ SECTION_COLS=16, MAP_ROWS={HGT//16}, GROUND={GROUND}, MOST_BOXES={max(most)}, HIGHEST={max(high)} }};   // HIGHEST: how far the ground rises
 struct Box {{ WORD x0, x1, top, bottom; UWORD kind; }};              // left and right from the start of the section, top and bottom above the ground, and what it is: see forest.py
-struct Move {{ UWORD row, tile[{W.POSES}]; }};
+struct Move {{ UBYTE why, row; UWORD tile[{W.POSES}]; }};
+enum {{ BY_WIND, BY_OPENING, BY_BREAKING, BY_LIFTING, BY_LIFTING_FULL, BY_LIFTING_LAST }};   // why a tile changes: gusts and flames, a gate that is opened, a lamp that is shot down, and the big gate as it goes up
 struct Kind {{ UWORD up, h, at[4]; }};                               // a kind of grass: how far it reaches above the ground, its height, and where each pose is""")
 EVERY = [('UWORD', 'pal_front', 'colours 1 to 7 at the top of the picture'), ('UWORD', 'front_table', 'then one change for each line of the front layer: which colour register, and the new colour'), ('UWORD', 'back_table', 'the same for the back layer'), ('UWORD', 'sky_table', 'the sky, for each line of the screen'),
          ('struct Box', 'section_boxes', 'what can be stood on, and what is in the way'), ('UWORD', 'move_first', 'the first tile that moves in each column'), ('struct Move', 'tile_moves', 'its row, and the tile for each pose'), ('UWORD', 'lawns', 'the kind of grass and its top line for each column of each section'),
-         ('BYTE', 'rises', 'the ground at the 17 edges of the columns of each section'), ('UBYTE', 'section_first', 'the first box of each section'), ('UBYTE', 'section_group', 'which third of the stage it is for')]
+         ('BYTE', 'rises', 'the ground at the 17 edges of the columns of each section'), ('UBYTE', 'section_first', 'the first box of each section'), ('UBYTE', 'section_group', 'which part of the stage it is for'), ('UBYTE', 'section_lamp', 'where a lamp hangs that can be shot down, or 0')]
 OWN = [[('UWORD', 'back_top', 'the three back colours at the top'), ('UWORD', 'heavens_table', 'two copper writes for each line'), ('UWORD', 'sun_table', ''), ('UWORD', 'stars', 'the line and the 16 pixels of each that can twinkle'), ('struct Kind', 'grass_kinds', ''), ('UWORD', 'grass_art_bin', 'the pictures, without their masks')],
-       [('UWORD', 'tower_table', ''), ('BYTE', 'smoke_sway', ''), ('BYTE', 'smoke_stretch', ''), ('BYTE', 'smoke_sine', ''), ('BYTE', 'ember_swing', '')]]
+       [('UWORD', 'strip_top', 'the colours of the back layer at the top'), ('UWORD', 'strip_at', 'where each plane of each column of the background starts'), ('UWORD', 'strip', 'the background: see village.py'), ('UWORD', 'tower_table', ''), ('BYTE', 'smoke_sway', ''), ('BYTE', 'smoke_stretch', ''), ('BYTE', 'smoke_sine', ''), ('BYTE', 'ember_swing', '')]]
 SIZE = {'UWORD': (1, 'H'), 'BYTE': (1, 'b'), 'UBYTE': (1, 'B'), 'struct Box': (5, 'h'), 'struct Move': (1+W.POSES, 'H'), 'struct Kind': (6, 'H')}
 def member(t, n, note, *stages):
     each, code = SIZE[t]; most = max(len(q[n]) for q in stages); most += most & 1 if code in 'bB' else 0; assert not most % each

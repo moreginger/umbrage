@@ -202,3 +202,21 @@ ROAR = [(5, dict(hip=(0, 3), sh=(1, 5), hd=(1, 8), ha=24, jaw=-4, nh=(1, -4), na
 # Standing over someone who has fallen: its back arched over them, skull thrust down, claws raised on either side. Two pictures, for its breathing
 LOOM = [(10, dict(hip=(0, 0), sh=(4, 0), hd=(9, 5), ha=32, jaw=10, nh=(-23, -27), na=-165, fh=(15, 0), fa=60, hf=(-1, 0), ff=(7, 0), curve=(-1, -1))),
         (10, dict(hip=(0, 1), sh=(5, 2), hd=(10, 8), ha=36, jaw=20, nh=(-24, -23), na=-175, fh=(16, 3), fa=66, hf=(-1, 0), ff=(7, 0), curve=(-1, -1)))]
+
+# In the village it runs on all fours: it lands on its hands, folds up, throws itself off its feet and flies. One bound is six pictures, and it covers GALLOP pixels in each
+BOUND, GALLOP = 6, 8
+def gallop_pose(i):
+    return dict(hip=((-15, -27), (-11, -29), (-10, -31), (-14, -29), (-17, -29), (-17, -30))[i], sh=((5, -24), (4, -28), (5, -33), (7, -35), (8, -33), (7, -28))[i], hd=((18, -23), (17, -30), (19, -36), (21, -37), (22, -33), (20, -27))[i],
+        ha=(20, 12, 2, -2, 6, 16)[i], jaw=(4, 8, 14, 18, 14, 6)[i], nh=((13, -5), (-1, -6), (-7, -12), (14, -17), (23, -17), (21, -8))[i], fh=((19, -5), (6, -6), (0, -9), (21, -22), (25, -22), (26, -13))[i], na=(35, 80, 130, 40, 10, 30)[i], fa=(30, 70, 120, 30, 5, 20)[i],
+        hf=((-23, -12), (-3, -7), (2, 0), (-13, 0), (-24, -4), (-25, -13))[i], ff=((-18, -16), (3, -10), (7, -1), (-8, -1), (-22, -8), (-22, -18))[i], rolls=((.9, .9), (-.2, -.2), (0, 0), (.9, .8), (1.2, 1.1), (1.2, 1.1))[i], curve=((-2, 2), (-3, -4), (-3, -5), (-2, -1), (0, 2), (-1, 3))[i], elbow=1)
+RUN = [gallop_pose(i) for i in range(BOUND)]
+# The second blow of a pair comes down from above, so ducking doesn't help: both arms up over its head, then down onto the ground in front
+OVER = [dict(hip=(-5, -30), sh=(2, -51), hd=(9, -54), ha=-14, jaw=14, nh=(-3, -69), na=-125, fh=(15, -68), fa=-70, hf=(-10, 0), ff=(8, 0)),
+        dict(hip=(-1, -26), sh=(13, -39), hd=(22, -38), ha=24, jaw=24, nh=(29, -9), na=60, fh=(24, -11), fa=65, hf=(-10, 0), ff=(11, 0), sweep=70)]
+if __name__ == '__main__':
+    import sys; from PIL import Image
+    PAL = {0: (90, 90, 110), 1: (17, 0, 17), 2: (68, 68, 119), 3: (187, 136, 85), 4: (136, 153, 187), 5: (51, 34, 85), 6: (102, 68, 34), 7: (187, 34, 34), 8: (187, 34, 34)}
+    pics = [walk(FINAL, 0)]+[held(FINAL, q) for q in RUN+OVER]; a = np.concatenate(pics, 1); im = np.zeros(a.shape+(3,), np.uint8); print(a.shape, np.unique(a), OWN, SUN)
+    for v in np.unique(a): im[a == v] = PAL.get(int(v), (255, 238, 204))
+    Image.fromarray(im).resize((a.shape[1]*3, a.shape[0]*3), 0).save(sys.argv[1])
+    for q in pics: ys, xs = np.where(q > 0); print(xs.max()-xs.min()+1, ys.max()-ys.min()+1, OY-ys.min(), OY-ys.max())

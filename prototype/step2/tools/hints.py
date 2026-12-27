@@ -28,9 +28,10 @@ class Hint:
             for p in parts: out += struct.pack('>H2h', at+p[0][0], p[1], p[2]) if p else bytes(6)
         return out+bytes(2)
 
-def hints(sprites, hero, number, stick, pull):
+def hints(sprites, hero, number, stick, pull, gate):
     """sprites: turns colour numbers into sprite data. hero(name, i): her picture, and where its top left is from her feet. number: her nearest colour for each of the front layer's.
-    stick: the shards, in the front layer's colours. pull: for each pose, how long it lasts and how far she is from the edge."""
+    stick: the shards, in the front layer's colours. pull: for each pose, how long it lasts and how far she is from the edge. gate: the barred door, shut and without its bar.
+    The last hint belongs to the village."""
     all = []
     def new(*words, **more):
         h = Hint(words, sprites, **more); all.append(h)
@@ -54,6 +55,13 @@ def hints(sprites, hero, number, stick, pull):
     for i, size in enumerate((5, 8, 4)): h.step(4, her(x, 'parry', 1), thing(('star', i), star(size), x+20, 32))
     for i in range(6): h.step(2, her(x, 'parry', 1), thing(('bits', i//2), bits(i//2, wood), x+30+i*5, 34+i*4-i*i//2))
     h.step(20, her(x, 'idle'))
+
+    h, _, thing = new('FIND A WAY IN AND', 'PUSH THE DOOR OPEN'); x = 146                                         # she is on the inside of it, so she faces left
+    def turned(name, i): a, dx, dy = hero(name, i); return h.picture((name, i), a[:, ::-1]), x+17-dx-a.shape[1], SURFACE-1+dy
+    def shown(k): return thing(('gate', k), number[gate[k]], x, 32)
+    h.step(30, turned('idle', 0), shown(0))
+    for i in (0, 1, 2)*4: h.step(8, turned('brace', i), shown(0))
+    h.step(16, turned('brace', 1), shown(1)); h.step(60, turned('idle', 0), shown(1))
     return [q.done() for q in all]
 
 def star(size):

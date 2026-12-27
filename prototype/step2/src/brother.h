@@ -73,6 +73,8 @@ static void lad_thinks(void) {                                            // eve
                 mind.scared = 1; rules.scares++; rules.saves++; torch_strikes(foe.x >> 4); }
         }
         UWORD hides = !back && rules.on && rules.state == R_PLAY && rules.life && rules.fight != WON && x > HIDES - HIDE_FROM; if (hides) { to = HIDES - x; dir = to < 0 ? -1 : 1; }   // into the cave until the fight is over
+        UWORD winds = !back && winds_gate(x); if (winds) { to = WINCH - x; dir = to < 0 ? -1 : 1; if (to * dir > STOP_AT) lad.going = 1; }
+        if (!back && siege.state == S_OPEN) { to = INSIDE - x; dir = to < 0 ? -1 : 1; }   // in he goes, as soon as it is open
         for (const struct Box *b = boxes; b != boxes_end; b++) if (b->kind == SOLID && b->top > lad.h + 4 && b->bottom < lad.h + HEADROOM) {
             WORD gap = dir > 0 ? b->x0 - x : x - b->x1; if (gap > -6 && gap <= FOOT) { wall = b; break; }
         }
@@ -81,6 +83,8 @@ static void lad_thinks(void) {                                            // eve
         if (rules.state == R_LAST) { wall = 0; to = 0; }                    // at the shrine he stays where he is
         if (rules.on && rules.state == R_PLAY && !rules.life && !back && (rules.gone || mind.state >= B_FEAR) && me - x < 60 && x - me < 60) { wall = 0; to = 0; }   // he stays with her until she is up
         lad.waits = 0; if (lad.shaken) { lad.shaken = lad.shaken > 2 ? lad.shaken - 2 : 0; to = 0; if (lad.swats && lad.shaken < SHAKEN - SWINGS * 2) lad.shaken = 0; if (!lad.shaken) lad.swats = 0; }
+        if (wall && wall->bottom == BARRED) { wall = 0; to = 0; }              // a building across the way is too high to pull him over: he waits at the door for her to open it
+        if (wall && wall->top > too_tall(wall)) { wall = 0; to = 0; }
         if (wall) { lad.edge = dir > 0 ? wall->x0 : wall->x1; lad.top = wall->top; lad.dir = dir; if (up > 20 || to * dir > FOOT) lad.waits = 1; to = 0; }
         WORD off = to * dir; if (off > START_AFTER) lad.going = 1; else if (off < STOP_AT) lad.going = 0;
         UWORD low = under_something(x, lad.h); if (lad.going && floor_under(x + dir * 6, lad.h + 6) < lad.h - HARD && up > -4 && !back && (me - x) * dir < 8) lad.going = 0;   // he only goes over an edge if she is that way, or down there
@@ -93,6 +97,7 @@ static void lad_thinks(void) {                                            // eve
         } else {
             WORD d = (WORD)(foe.x >> 4) - x; UWORD see = waits_for_him() || lad.shaken ? 200 : 90, threat = foe.here && d < (WORD)see && d > -(WORD)see; lad.step = 0; lad.left = threat ? d < 0 : lad.waits ? lad.dir < 0 : me < x;
             if (lad.shaken || waits_for_him()) threat = 1;
+            if (winds && !lad.shaken && x > WINCH - 6 && x < WINCH + 6) { lad.left = 0; bro.frame = RF_WIND + he_winds(); break; }
             WORD n = (SHAKEN - 2 - (WORD)lad.shaken) >> 1; if (lad.shaken && n < SWINGS && !low) { bro.frame = RF_SWING + (n < 1 ? 0 : lad.struck ? (n < 3 ? n + 2 : 5) : n < 3 ? 1 : 2); break; }   // drawn back, across, and down
             bro.frame = low || (threat && rules.on && !rules.torch && !lad.shaken) ? RF_LOW : threat ? RF_WARD : lad.waits ? RF_REACH : RF_IDLE + (++lad.at >> 4 & 1);
         }
@@ -113,7 +118,7 @@ static void lad_thinks(void) {                                            // eve
         break; }
     }
 }
-static void helps(void) {                                                 // her part in it. Holding down near an edge, with him at the foot of it, starts it. control() ends it
+static void helps(void) { if (unbarring()) return;                                                 // her part in it. Holding down near an edge, with him at the foot of it, starts it. control() ends it
     WORD me = her.x >> 4; const UWORD others = STICK_LEFT | STICK_RIGHT | STICK_UP | STICK_FIRE;
     if (her.mode == M_HELP) {
         if (lad.state != R_PULL) { her.mode = M_MOVE; return; }
