@@ -10,7 +10,7 @@ static const struct Place { UWORD sector, sections, tiles, back_h; ULONG packed,
     { SECTOR_VILLAGE, VILLAGE_SECTIONS, VILLAGE_TILES, VILLAGE_BACK_H, PACKED_VILLAGE, AT_VILLAGE_TILES, AT_VILLAGE_BACK, AT_VILLAGE_TABLES, AT_VILLAGE_MAP }
 };
 #define MOST(a, b) ((a) > (b) ? (a) : (b))
-enum { MAP_WORDS = MOST(FOREST_SECTIONS, VILLAGE_SECTIONS) * SECTION_COLS * MAP_ROWS, FIRST_SECTOR = 32 * 11, STAGE_SECTOR = FIRST_SECTOR + HINT_SECTORS + TITLE_SECTORS, BACK_ROW = 92, SMOKE_ROW = 100, SMOKE_ROWS = 148, SMOKE_BYTES = SMOKE_ROW * SMOKE_ROWS, SMOKE_GAP = BACK_ROW * 4 };   // the back layer is widened to 92 bytes a row, so it can wrap. The gap is empty: the planes pass through it, see sky.h
+enum { MAP_WORDS = MOST(FOREST_SECTIONS, VILLAGE_SECTIONS) * SECTION_COLS * MAP_ROWS, FIRST_SECTOR = 32 * 11, STAGE_SECTOR = FIRST_SECTOR + HINT_SECTORS + TITLE_SECTORS, BACK_ROW = 92, SMOKE_BYTES = 42 * AUR_PLANES * AUR_ROWS, SMOKE_GAP = BACK_ROW * 4 };   // the back layer is widened to 92 bytes a row, so it can wrap. The gap is empty: the planes pass through it, see sky.h
 #define EVEN __attribute__((aligned(4)))
 enum { SOUND_BYTES = SAMPLE_BYTES + EFFECT_BYTES };                // the music, then the effects
 static UBYTE hero_bin[HERO_BYTES] EVEN, hero_left_bin[HERO_BYTES] EVEN, brother_mem[BROTHER_BYTES] EVEN, music_bin[MUSIC_BYTES] EVEN; static UWORD map_bin[MAP_WORDS], beast_accents[ALL_LINES * 2];   // the lines of sprites 6 and 7: the beast's, her brother's, then the flame's
@@ -24,6 +24,7 @@ static UBYTE *const chip_samples = (UBYTE *)(0x80000 - ((SOUND_BYTES + 7) & ~7))
 #define TILES_AT(n) (0x80000 - ((SOUND_BYTES + 7) & ~7) - ((BEAST_BYTES + 7) & ~7) - (n) * 96UL)
 #define BACK_AT(n, h) (TILES_AT(n) - (h) * (BACK_ROW * 2UL) - 8)
 #define CHIP_SMOKE ((UBYTE *)(BACK_AT(VILLAGE_TILES, VILLAGE_BACK_H) - SMOKE_BYTES - SMOKE_GAP))
+#define chip_strips (CHIP_SMOKE - ((AUR_STRIP_BYTES + 7) & ~7))   // the aurora's strips are below its picture
 static UBYTE *chip_tiles, *chip_back;
 
 // ---- a page of text, also used for the results ----
@@ -82,10 +83,10 @@ static SMALL void load_stage(UWORD first, UWORD asks) {          // first: what 
     const struct Place *p = &places[stage]; go(p->sector, p->packed); UWORD n = p->tiles, h = p->back_h; UBYTE *work = packed + ((p->packed + 1023) & ~511);
     chip_tiles = (UBYTE *)TILES_AT(n); chip_back = (UBYTE *)BACK_AT(n, h);   // the tiles, then the back layer: each is unpacked below the ones that are already in place
 #define FITS(n, h, bytes, more) _Static_assert(PACKED_AT + bytes + 1024 + (n) * 96UL <= TILES_AT(n) && PACKED_AT + bytes + 1024 + (h) * (BACK_W / 4) <= BACK_AT(n, h) - (more), "no room to unpack")
-    FITS(FOREST_TILES, FOREST_BACK_H, PACKED_FOREST, 0); FITS(VILLAGE_TILES, VILLAGE_BACK_H, PACKED_VILLAGE, SMOKE_BYTES + SMOKE_GAP);
+    FITS(FOREST_TILES, FOREST_BACK_H, PACKED_FOREST, 0); FITS(VILLAGE_TILES, VILLAGE_BACK_H, PACKED_VILLAGE, SMOKE_BYTES + SMOKE_GAP + AUR_STRIP_BYTES + 8);
     const UBYTE *s = work; unpack(packed + p->at_tiles, work); for (UWORD q = 0; q < 3; q++) for (UWORD x = 0; x < 2; x++) s = down(s, chip_tiles + q * 2 + x, 6, n * 16);
     s = work; unpack(packed + p->at_back, work); for (UWORD x = 0; x < BACK_W / 8; x++) for (UWORD q = 0; q < 2; q++, s += h) for (UWORD at = x; at < BACK_ROW; at += BACK_W / 8) down(s, chip_back + 2 + q * BACK_ROW + at, BACK_ROW * 2, h);
-    if (stage == VILLAGE) memset(CHIP_SMOKE, 0, SMOKE_BYTES + SMOKE_GAP + 2);
+    if (stage == VILLAGE) { memset(CHIP_SMOKE, 0, SMOKE_BYTES + SMOKE_GAP + 2); unpack(packed + AT_VILLAGE_STRIPS, chip_strips); }
     unpack(packed + p->at_tables, (UBYTE *)&tables);
     unpack(packed + p->at_map, work); n = p->sections * (SECTION_COLS * MAP_ROWS); for (UWORD i = 0; i < n; i++) map_bin[i] = work[i] << 8 | work[i + n];
     while (disk.busy) {}

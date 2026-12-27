@@ -5,7 +5,7 @@ import math, os, struct, sys
 import numpy as np
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '../../..')
-sys.path[:0] = [os.path.join(ROOT, 'art/placeholder'), os.path.join(ROOT, 'art/heroine'), os.path.join(ROOT, 'art/forest'), os.path.join(ROOT, 'art/village')]
+sys.path[:0] = [os.path.join(ROOT, 'art/placeholder'), os.path.join(ROOT, 'art/heroine'), os.path.join(ROOT, 'art/forest'), os.path.join(ROOT, 'art/village'), os.path.join(ROOT, 'art/aurora')]
 import draw as d, dual as D, heroine as H, forest as W, street
 from order import FRONT, HEROINE
 
@@ -220,11 +220,17 @@ heavens, _, stars = W.heavens(); forest['heavens_table'] = [v for q in heavens f
 
 # the village's front layer, then its sky and back layer: see art/village
 street.use(); village, secs = front_layer('village'); village['lawns'] = [0]*(len(secs)*16); most.append(max(len(q.boxes) for q in secs)); high.append(max(max(q.edges) for q in secs))
-import village as V
-reg = V.distance(); write('village_back', planes(reg[V.SPLIT:], 2)); assert not (reg[SKY_ENDS-1:] == 0).any() and V.BW == W.BACK_W
-hdr.append(f'enum {{ VILLAGE_BACK_H={W.BACK_H-V.SPLIT}, SPLIT={V.SPLIT}, TALL_AT={V.TALL_AT}, TOWER_FOOT={V.FOOT}, AHEAD_MOST={V.AHEAD}, BACK_FIRST={rgb4(V.A[V.FIRST]*17)}, BACK_SECOND={rgb4(V.B[V.FIRST]*17)} }};')
-village['sky_table'] = [rgb4(c*17) for c in V.SKY[:240]]; village['back_table'] = [v for k, c in V.colours() for v in (0x192+k*2, rgb4(np.array(c)*17))]; village['tower_table'] = [rgb4(c*17) for c in V.tower()]
-village['smoke_sway'], village['smoke_stretch'], village['smoke_sine'] = V.SWAY, V.STRETCH, V.SINE; village['ember_swing'] = [round(a*math.sin(2*math.pi*i/64)) for a in (2, 3, 5, 7) for i in range(64)]
+import aurora as V, copy as _c
+AP = int(os.environ.get('AURORA_PLANES', 2))
+reg = V.distance(); write('village_back', planes(reg[V.SPLIT:], 2)); assert not (reg[SKY_ENDS-1:] == 0).any() and reg.shape[1] == W.BACK_W
+S_, at_ = V.strips(AP); pics = S_+[S_[0]*0]*(2+(len(S_) & 1)); none_ = len(S_)+(len(S_) & 1); streaks_ = V.streaks(AP); write('village_strips', b''.join([planes(np.concatenate(pics[i:i+2], 1), AP) for i in range(0, len(pics), 2)]+[planes(np.concatenate([q, q*0], 1), AP) for q in streaks_]))
+hdr.append(f'enum {{ VILLAGE_BACK_H={W.BACK_H-V.SPLIT}, SPLIT={V.SPLIT}, AUR_PLANES={AP}, AUR_COLOURS={(1 << AP)-1}, AUR_ROWS={V.ROWS}, AUR_TALL={V.TALL}, AUR_UP={V.UP}, AUR_NONE={none_}, AUR_TURNS={V.TURNS}, AUR_LEVELS={V.LEVELS}, AUR_JOINTS={V.JOINTS}, AUR_STREAKS={V.STREAKS*2}, AUR_STREAK_AT={len(pics)*V.TALL*AP}, AUR_STRIP_BYTES={(len(pics)+len(streaks_)*2)*V.TALL*AP}, TALL_AT=52 }};')
+village['sky_table'] = [rgb4(V.rgb4(V.SKY[y], y)*17) for y in range(240)]; village['back_table'] = [v for k, c in V.below() for v in (0x192+k*2, rgb4(np.array(c)*17))]
+first_, w_ = V.writes(AP); village['aur_first'] = [rgb4(c*17) for c in first_]; village['aur_turned'] = [rgb4(c*17) for q in V.turned(AP) for c in q]; village['aur_colours'] = [v for k, c in w_ for v in (0x192+k*2, rgb4(c*17))]
+village['aur_stars'] = [v for q in V.stars() for v in q]
+village['aur_waves'] = [int(v) for w in V.WAVE for q in w for v in q]; village['aur_clouds'] = [int(v)*20 for q in V.CLOUDS for v in q]; village['aur_rays'] = [int(v) for q in V.RAYS for v in q]
+village['aur_moves'] = [v & 0xffff for c in V.CURTAINS for q in c['waves']+c['cloud'] for v in q]; village['aur_edges'] = [c['base']*4+int(x*c['lean']*4) for c in V.CURTAINS for x in range(V.JOINTS)]
+village['aur_level'] = [int(v) for v in V.LEVEL.flat]; village['aur_strip_at'] = [none_ if v == 255 else int(v) for v in at_.flat]
 
 hdr.append(f"""enum {{ LEDGE, SOLID, ROOTS, THORNS }}; enum {{ SECTION_COLS=16, MAP_ROWS={HGT//16}, GROUND={GROUND}, MOST_BOXES={max(most)}, HIGHEST={max(high)} }};   // HIGHEST: how far the ground rises
 struct Box {{ WORD x0, x1, top, bottom; UWORD kind; }};              // left and right from the start of the section, top and bottom above the ground, and what it is: see forest.py
@@ -234,8 +240,8 @@ EVERY = [('UWORD', 'pal_front', 'colours 1 to 7 at the top of the picture'), ('U
          ('struct Box', 'section_boxes', 'what can be stood on, and what is in the way'), ('UWORD', 'move_first', 'the first tile that moves in each column'), ('struct Move', 'tile_moves', 'its row, and the tile for each pose'), ('UWORD', 'lawns', 'the kind of grass and its top line for each column of each section'),
          ('BYTE', 'rises', 'the ground at the 17 edges of the columns of each section'), ('UBYTE', 'section_first', 'the first box of each section'), ('UBYTE', 'section_group', 'which third of the stage it is for')]
 OWN = [[('UWORD', 'back_top', 'the three back colours at the top'), ('UWORD', 'heavens_table', 'two copper writes for each line'), ('UWORD', 'sun_table', ''), ('UWORD', 'stars', 'the line and the 16 pixels of each that can twinkle'), ('struct Kind', 'grass_kinds', ''), ('UWORD', 'grass_art_bin', 'the pictures, without their masks')],
-       [('UWORD', 'tower_table', ''), ('BYTE', 'smoke_sway', ''), ('BYTE', 'smoke_stretch', ''), ('BYTE', 'smoke_sine', ''), ('BYTE', 'ember_swing', '')]]
-SIZE = {'UWORD': (1, 'H'), 'BYTE': (1, 'b'), 'UBYTE': (1, 'B'), 'struct Box': (5, 'h'), 'struct Move': (1+W.POSES, 'H'), 'struct Kind': (6, 'H')}
+       [('UWORD', 'aur_first', ''), ('UWORD', 'aur_colours', ''), ('UWORD', 'aur_turned', ''), ('UWORD', 'aur_stars', ''), ('UWORD', 'aur_moves', ''), ('WORD', 'aur_edges', ''), ('BYTE', 'aur_waves', ''), ('UWORD', 'aur_clouds', ''), ('UBYTE', 'aur_rays', ''), ('UBYTE', 'aur_level', ''), ('UBYTE', 'aur_strip_at', '')]]
+SIZE = {'UWORD': (1, 'H'), 'WORD': (1, 'h'), 'BYTE': (1, 'b'), 'UBYTE': (1, 'B'), 'struct Box': (5, 'h'), 'struct Move': (1+W.POSES, 'H'), 'struct Kind': (6, 'H')}
 def member(t, n, note, *stages):
     each, code = SIZE[t]; most = max(len(q[n]) for q in stages); most += most & 1 if code in 'bB' else 0; assert not most % each
     return f'{t} {n}[{most//each}];'+(f'   // {note}' if note else ''), [struct.pack(f'>{most}{code}', *q[n], *[0]*(most-len(q[n]))) for q in stages]
