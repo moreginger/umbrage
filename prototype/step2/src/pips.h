@@ -24,9 +24,9 @@ static void pips_setup(void) { pip_chip = chip(sizeof pip_words); copy(pip_chip,
 INLINE UWORD *pip_row(struct CopList *l, UWORD y) { return l->pips + PIP_ENTRY + muluw(y, PIP_ROW * 2) / 2; }
 static void pips_place(struct CopList *l, WORD at) {             // at: the line of the screen where those two lines are
     UWORD *c;
-    if (l->pips_at >= 0) { c = line_at(l, l->pips_at - 1); c[6] = c[8] = 0x1fe; if (l->pips_at + PIP_ROWS < 240) line_at(l, l->pips_at + PIP_ROWS)[6] = 0x1fe; }
+    if (l->pips_at >= 0) { c = line_at(l, l->pips_at - 1); c[6] = c[8] = 0x1fe; if (l->pips_at + PIP_ROWS < PIC_LINES) line_at(l, l->pips_at + PIP_ROWS)[6] = 0x1fe; }
     l->pips_at = at; c = line_at(l, at - 1); c[6] = 0x086; c[7] = (ULONG)l->pips; c[8] = 0x08a; c[9] = 0;
-    if (at + PIP_ROWS < 240) { c = line_at(l, at + PIP_ROWS) + 6; c[0] = 0x086; c[1] = (ULONG)l->side; }   // the picture may still have to wrap round below
+    if (at + PIP_ROWS < PIC_LINES) { c = line_at(l, at + PIP_ROWS) + 6; c[0] = 0x086; c[1] = (ULONG)l->side; }   // the picture may still have to wrap round below
     UWORD line = TOP + at - 1; l->pips[2] = (line & 255) << 8 | 0xd1; c = l->pips + PIP_ENTRY;
     for (UWORD y = 0; y < PIP_ROWS; y++, c += PIP_ROW) { *(UBYTE *)c = line++; *(UBYTE *)(c + 4) = line; }
     UWORD y = TOP + at + PIP_ROWS, e = y + PIP_HIGH; c = pip_row(l, 1) + 7;   // the hearts themselves

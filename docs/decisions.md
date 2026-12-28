@@ -187,6 +187,7 @@
 | 2026-12-27 | Her brother crawls into the tower and winds the gate out of sight. He stops while the beast is near it. When she falls he throws his torch, once. Her blows don't drive the beast off there | A winch outside the walls made no sense. It also frees his sprite during that fight. The beast should be as persistent as at the cave |
 | 2026-12-28 | The view rises with the road in the village, and the wall under a slope is built in level courses | Tim asked for it. Before, the climb showed more and more wall, and its stones slanted with the road |
 | 2026-12-28 | The heroine is shown with four sprites, except in the crawl and the fall, and lends the other two to her brother whenever she can. Her sickle swing is now a hop, her slide is on her knees, and the end of her chop from the air has her legs tucked forward | He gets his own colours, red hair included, for about 1.5% of an update. Changing poses, not pixels, means that they can still be redrawn |
+| 2026-12-28 | The picture is 312×224, in the middle of the screen, instead of 316×240 | TVs may hide the edges, and the hearts were as little as 1 line from the bottom. The black bars are now even. It also saves about 1% of an update |
 
 ## Open
 

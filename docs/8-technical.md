@@ -10,7 +10,7 @@ A **memory slot** is one turn at the memory. The display, blitter and processor 
 
 | Topic | Choice |
 |---|---|
-| Target | NTSC, 30 updates a second, 320×240, one disk if it all fits |
+| Target | NTSC, 30 updates a second, 312×224, one disk if it all fits |
 | Display | Dual playfield: 7-colour front layer, 3-colour back layer, sky and back colours changed by the copper |
 | Figures | Heroine and torch flame are sprites. Beast, brother, arrows and what the beast throws are blitted, with one more sprite each for the beast and brother |
 | Scrolling | Mostly one direction per stage, with a small drift the other way |
@@ -37,7 +37,8 @@ The chosen look is the lower picture, E. See it [scrolling](../art/placeholder/d
 - **Why only 3 colours at the back:** it looks nearly as good as 7 and leaves about 30% more time. No figures are drawn there, so the copper can change its colours freely.
 - **Dithering** suggests more colours at no drawing cost. *(Proposed)* Use it on large areas such as hide and bark, and keep faces, hands and other small details solid.
 - *(Proposed)* Each stage picks its own 7 front colours. The copper can also change them on the way down the screen, as the forest does below.
-- **The top and bottom 8 lines are scenery only,** because TVs may hide them.
+- **The picture is 224 lines high,** with 8 empty lines above and below, because a TV may hide about 12 lines at each edge. The hearts end 17 lines above the bottom of the screen, or 9 when the view has followed her up. The title and the loading screens use all 240.
+- **The art is still drawn 240 lines high.** The game leaves out the top 16, which are treetops and sky (`CUT` in `art/forest/forest.py`).
 - **NTSC makes the art look leaner.** Its pixels are about 6/7 as wide as they are tall, so figures look about 17% taller and thinner than in the first drawings ([comparison](../art/placeholder/ntsc-shape.png)). *(Proposed: accept this.)*
 
 ## Figures
@@ -135,12 +136,12 @@ The machine has no hardware flip, so facing the other way costs either memory or
 
 ### The copper list
 
-Every line waits for the right edge of the picture, then changes one back colour and one front colour. One of the three back colours is enough, because each is never more than one step in 16 from what it should be. The upper 165 lines are longer, for the sky, and for the stars, moon and sun. When a layer moves up or down, the blitter copies its colours from a table covering its full height. Two lists are used in turn, so the copper never reads a half-changed one.
+Every line waits for the right edge of the picture, then changes one back colour and one front colour. One of the three back colours is enough, because each is never more than one step in 16 from what it should be. The upper 149 lines are longer, for the sky, and for the stars, moon and sun. When a layer moves up or down, the blitter copies its colours from a table covering its full height. Two lists are used in turn, so the copper never reads a half-changed one.
 
 **The borders are black.** The Amiga fills them with colour 0, which is also the sky. So each line with sky in it sets that colour to black at the right edge, and to the sky at the left edge of the next line. *Shadow of the Beast* does the same.
 
 - **It costs about 0.3% of an update,** and 2 KB of chip RAM. Done on every line, with nothing else changed, it cost nearly 2% and made updates late.
-- **The picture is 316 pixels wide,** not 320, because the copper can only change a colour at certain places. The last 4 pixels on the right are border.
+- **The picture is 312 pixels wide,** not 320, because the copper can only change a colour at certain places. The last 4 pixels on the right are border, and so are the first 4 on the left, which puts the picture in the middle.
 - **The eyes in the undergrowth** are a back colour that turns orange for one line, so no sky colour is needed that low.
 - **Not checked:** a real Amiga.
 
@@ -225,7 +226,7 @@ The front layer still has 7 colours on any one line, but each line can change on
 3. **Draw** each thing as soon as the beam has passed it. The AI runs in the gaps.
 4. **Read the stick and place the heroine** late, between drawing the small things and the big ones. See [control delay](#control-delay).
 
-- **A taller layer:** 272 lines instead of 256, so a new row of tiles is always drawn out of sight and nothing waits for it.
+- **A taller layer:** 32 lines more than the picture, so a new row of tiles is always drawn out of sight and nothing waits for it.
 - **Never missing:** the beast is drawn together with the scenery behind it, box over box. Only the parts of its old box that stick out are erased. The brother is drawn the same way, except where the two overlap. Then he is erased and drawn over the beast.
 - **Clean scenery** comes from a small patch of memory behind each of the two, which slides along with them. The arrow, stones and flame keep a copy of what was behind them.
 - **The cost:** about 3 to 4 points more of an update than the safe version, mostly for working out the list. Common cases are handled in assembly, and anything unusual, such as a figure cut off at the edge, goes through the C code.
@@ -623,7 +624,7 @@ The heroine's movement and weapons, on step 1's single screen: [program and inst
 - **It isn't directly comparable with step 1,** whose script was built to be the worst case. The beast and brother move less here.
 - **Her controls cost little:** reading the stick, moving her and changing her pose take about 5% of an update, 9% at worst.
 - **Scenery in memory was correct** at the end of every random run. A later check found that an arrow half off the left edge could leave a piece behind when the view moved left. That is fixed.
-- **Arrows are hidden in the top 8 lines.** An arrow there was sometimes drawn a few lines after the beam had passed it. Those lines are for scenery only anyway.
+- **Arrows are hidden in the top 8 lines.** An arrow there was sometimes drawn a few lines after the beam had passed it.
 - **An arrow touching one figure is drawn straight after it,** not after both. Waiting for the second made one arrow, passing the beast's shoulders, a line or two late in one run. This costs about 0.5% of an update.
 - **Her control code was also run on a PC** for 3,000,000 random updates. She never ended up inside anything or below the ground.
 - **Not tested:** a real joystick or keyboard, and a real Amiga.

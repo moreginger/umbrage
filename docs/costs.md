@@ -7,10 +7,10 @@ Where the time, memory, disk space, sprites and colours go in [prototype step 2]
 
 | What | Limit | Used | Set aside | Spare |
 |---|---|---|---|---|
-| [Time](#time), on average | 100% of an update | 47% in the forest, 65 in the village | None since 2026-12-27 | **53%,** or 35 in the village. Moving leaves fill some of it, and give way to anything else |
+| [Time](#time), on average | 100% of an update | 46% in the forest, 65 in the village | None since 2026-12-27 | **54%,** or 35 in the village. Moving leaves fill some of it, and give way to anything else |
 | [Time](#time), in the busiest updates | Shown on time | None late in 29,600 in the forest, about 1 in 2,100 in the village | None | **None** in the village |
 | [Program](#program) | 172 KB | 137 KB | None | **35 KB** |
-| [Chip RAM](#chip-ram) | 512 KB | 487 KB in the forest, 501 in the village | 12 KB: 2 for sound, 10 for loading | **13 KB**, or none in the village, which is 1 KB into what is set aside |
+| [Chip RAM](#chip-ram) | 512 KB | 486 KB in the forest, 492 in the village | 12 KB: 2 for sound, 10 for loading | **14 KB**, or 9 in the village |
 | [Expansion](#expansion) | 512 KB | 497 KB | None | **15 KB** |
 | [Disk](#disk) | 880 KB | 502 KB, with two stages | About 250 KB for the tower and the rest of the village, as an estimate | **About 129 KB**, before her wounded versions |
 | [Sprites](#sprites) | 8 | 8 | None | **None** on the same lines. Two of the heroine's six go to her brother whenever she can spare them |
@@ -115,8 +115,8 @@ The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB fu
 | Sound effects, 21 of them. The beast's shriek is 13 | 73 |
 | Scenery tiles (653, of 682 at most) | 62 |
 | Back layer | 45 |
-| Front layer | 35 |
-| Copper lists | 24 |
+| Front layer | 33 |
+| Copper lists | 23 |
 | Poses in use, and the scenery behind the figures. The heroine's take 0.7 less since her wide poses fit in four sprites | 18 |
 | Grass | 20 |
 | Beast, 64 pictures, and what it throws: 6 of the shards and 4 of the whirl. The falling lamp and its fire are 5 more. The roar and standing over her take 8, the gallop and being tripped 8 | 80 |
@@ -125,13 +125,13 @@ The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB fu
 | Colour tables, beast's and brother's sprites, start of memory | 4 |
 | The torch flame: 24 pictures, each upright and leaning both ways | 7 |
 | Her brother's colours, put together with her sprites, and the two she lends him: one of each for each copper list | 5 |
-| Not listed one by one | 3 |
-| **Used** | **487** |
+| Not listed one by one | 5 |
+| **Used** | **486** |
 | Set aside for music and sounds, up to 160 KB | 2 |
 | Set aside for loading, which needs 13 KB as built now | 10 |
-| **Spare** | **13** |
+| **Spare** | **14** |
 
-This is the forest. **The village uses 501 KB,** measured on 2026-12-28: it has [more tiles](8-technical.md#more-tiles-than-the-map-can-number) (1,018, 95 KB), less of the back layer (15 KB) and no grass, but 15 KB of smoke and longer copper lists. The game fits, but 1 KB of what is set aside is gone there, so `stats.fault` is 1.
+This is the forest. **The village uses 492 KB,** measured on 2026-12-28: it has [more tiles](8-technical.md#more-tiles-than-the-map-can-number) (1,018, 95 KB), less of the back layer (15 KB) and no grass, but 13 KB of smoke and longer copper lists. It was 501 KB until the picture was made 16 lines shorter, which saved 2 KB, and the flame moved into a gap in memory, which saved 7.
 
 **There is almost no room left for more sound.** A new effect or longer music has to come out of what is spare. The loading screen takes 5 KB more, only while loading, and the game uses all of that memory afterwards. While loading, the beast is unpacked before the scenery, as the stage no longer fitted the other way round. That left about 47 KB free, before the loading screen, at the tightest moment. The 12 KB of tables for unpacking the sound are needed earlier, when far more is free.
 

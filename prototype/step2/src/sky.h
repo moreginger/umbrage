@@ -97,7 +97,7 @@ static void patch_back(struct CopList *l, const struct View *v) {
     WORD y = SMOKE_ROWS - off - AHEAD_MOST, end = off + SMOKE_LINES + smoke_stretch[(SMOKE_LINES + stretch_at) & 63]; if (y < 1) y = 1;
     while (y < SMOKE_LINES && off + y + smoke_stretch[(y + stretch_at) & 63] < SMOKE_ROWS) y++;     // the line where the ring starts again
     if (y < SMOKE_LINES) { UWORD *p = step_slot(l, y - 1); m->at = p; m->was = *p; m++; *p -= SMOKE_BYTES; end -= SMOKE_ROWS; }
-    ULONG smoke = (ULONG)CHIP_SMOKE + 4 + bw * 2, houses = (ULONG)back_chip + muluw(v->back_y, STRIP_LINE) + (at - STRIP_FROM) * 2;
+    ULONG smoke = (ULONG)CHIP_SMOKE + 4 + bw * 2, houses = (ULONG)back_chip + muluw(v->back_y - ABOVE, STRIP_LINE) + (at - STRIP_FROM) * 2;
     { UWORD *p = step_slot(l, SMOKE_LINES - 1); m->at = p; m->was = *p; m++; *p += (UWORD)(houses - STRIP_LINE * 2 - (smoke + muluw(end, SMOKE_ROW) - ((d + smoke_sway[(sway_at + SMOKE_LINES / 2) & 63]) >> 4) * 2)); }   // to the houses, which can be in the next 64 KB: the modulo gets both planes there, and then the copper sets the low half of the address for the second one
     l->steps = m;
     smoke += muluw(first, SMOKE_ROW); smoke -= ((d + smoke_sway[sway_at]) >> 4) * 2; put_ptr(l->planes + 4, smoke); put_ptr(l->planes + 12, smoke);
@@ -105,7 +105,7 @@ static void patch_back(struct CopList *l, const struct View *v) {
 }
 // The tower: the copper changes the colour of the sky three or four times in a row, which it can only do at some places, 8 or 12 pixels apart. It gets taller as she goes on, and once it gets wider.
 // On the road up to it, it slides off to the right, 16 pixels at a time so that it keeps its shape, and then she comes to the foot of it. That is in the front layer.
-enum { LOWEST = 122, WIDER = 84, SLIDES = 5, SLIDE_AT = (START + VILLAGE_LENGTH - 1) * 256 - 1080, SLIDE_BY = 160, PAST_EDGE = 0xd9, BRINK = 2 };   // LOWEST: its top line at the start. WIDER: where it gets wider. SLIDES: after how many steps it is gone. With one more the copper would still be busy when the next line starts, and that line's left end would be black. and where the first one is, and how far apart they are. BRINK: in this step there is no time to change back to the sky after the tower and then to the black border, so the tower goes a little further, up to the edge of the picture. PAST_EDGE: what the copper does from here on can't be seen
+enum { LOWEST = 122 - ABOVE, WIDER = 84 - ABOVE, SLIDES = 5, SLIDE_AT = (START + VILLAGE_LENGTH - 1) * 256 - 1080, SLIDE_BY = 160, PAST_EDGE = 0xd9, BRINK = 2 };   // LOWEST: its top line at the start. WIDER: where it gets wider. SLIDES: after how many steps it is gone. With one more the copper would still be busy when the next line starts, and that line's left end would be black. and where the first one is, and how far apart they are. BRINK: in this step there is no time to change back to the sky after the tower and then to the black border, so the tower goes a little further, up to the edge of the picture. PAST_EDGE: what the copper does from here on can't be seen
 static SMALL void tower_line(struct CopList *l, UWORD y, UWORD on) {
     UWORD *c = line_at(l, y) + (y < B_AT ? 18 : 26), sky = sky_table[y]; const UWORD *q = tower_table + (y - TALL_AT) * 2; UBYTE *at = (UBYTE *)c + 1; c += 3;
     if (!on || l->slid >= SLIDES) { *at = 1; c[0] = c[2] = c[4] = c[6] = sky; return; }
@@ -125,7 +125,7 @@ static SMALL void tower(struct CopList *l, WORD x) {
 }
 // An ember is one pixel of sprite 6 or 7, above the figures: the copper places the sprite on the line before, gives it the pixel, and takes it away again.
 // Each sprite's embers rise together, one behind the other, so two of them never want the same line. How far one has drifted depends on how high it is.
-enum { EMBERS = 4, JUMPS = 16, EMBER_TOP = 3, EMBER_RUN = 208, OFF = 0x1fe0000 };   // EMBERS: for each sprite
+enum { EMBERS = 4, JUMPS = 16, EMBER_TOP = 3, EMBER_RUN = 192, OFF = 0x1fe0000 };   // EMBERS: for each sprite
 static struct Rise { UWORD y, x; } rise[2][EMBERS];
 static UWORD ember_seed; static BYTE *drift[2];
 INLINE UWORD ember_rnd(void) { UWORD s = ember_seed; s ^= s << 7; s ^= s >> 9; s ^= s << 8; return ember_seed = s; }

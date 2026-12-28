@@ -678,10 +678,11 @@ def back():
 # ---- the sky: stars, a new moon and the tip of the sun -------------------------------------------------------------------------
 # These are the two spare sprites. They stand still on the screen, behind both layers. Scrolling stops the chipset loading them, so the copper writes them, two words a line.
 # Each sprite keeps what it was last given, so a star takes a few words where it starts and stops, and the lines between can be used for other stars.
-MOON_X, MOON_Y, MOON_R = 100, 30, 21                                          # the middle of the moon, and its size. Only its lit edge is drawn
+CUT = 16                                                                      # the game leaves out this many lines at the top, and shows the other 224
+MOON_X, MOON_Y, MOON_R = 100, 42, 21                                          # the middle of the moon, and its size. Only its lit edge is drawn
 SUN_X, SUN_Y, SUN_R = 248, 155, 15.5                                          # the middle of the sun
 SPR = lambda n, what: 0x140+n*8+{'pos': 0, 'low': 4, 'high': 6}[what]         # the high bitplane is DATB in the chip's own names, and the low one is DATA
-STAR_LINES = [y for y in range(3, 112, 3) if not MOON_Y-MOON_R-4 <= y <= MOON_Y+MOON_R+2]
+STAR_LINES = [y for y in range(CUT+2, 112, 3) if not MOON_Y-MOON_R-4 <= y <= MOON_Y+MOON_R+2]
 def moon_and_sun():
     """How they should look: 0 is clear, and 1 to 3 are orange, peach and cream. Both are stippled."""
     y, x = np.mgrid[0:240, 0:320]; b = np.tile(BAYER, (60, 80)); t = np.zeros((240, 320), int)

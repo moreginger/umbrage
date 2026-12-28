@@ -247,9 +247,9 @@ hdr.append(f'enum {{ KINDS={len(kinds)}, GRASS_BYTES={len(G)}, BRAMBLE={W.BRAMBL
 forest['lawns'] = [(g[1]+PAD-kinds[g[0]][0])*256+g[0]+1 if g else 0 for q in secs for g in q.lawn]; forest['grass_kinds'] = [v for u, h, a in kinds for v in (u, h, *a)]; forest['grass_art_bin'] = list(struct.unpack(f'>{len(G)//2}H', G))
 
 # the forest's back layer: repeating, 2 bitplanes, three copper colours a line
-reg = W.back(); write('forest_back', planes(reg, 2)); SKY_ENDS = 165; assert not (reg[SKY_ENDS-1:] == 0).any()
-hdr.append(f'enum {{ FOREST_BACK_H={W.BACK_H}, BACK_W={W.BACK_W}, SKY_ENDS={SKY_ENDS} }};   // from here down there is no sky, moon or sun')
-forest['sky_table'] = [rgb4(c*17) for c in W.SKY[:240]]
+CUT = W.CUT; reg = W.back(); write('forest_back', planes(reg, 2)); SKY_ENDS = 165; assert not (reg[SKY_ENDS-1:] == 0).any()
+hdr.append(f'enum {{ FOREST_BACK_H={W.BACK_H}, BACK_W={W.BACK_W}, SKY_ENDS={SKY_ENDS-CUT}, ABOVE={CUT}, PIC_LINES={240-CUT} }};   // the picture is PIC_LINES lines, without the ABOVE lines above it that the art has. From here down there is no sky, moon or sun')
+forest['sky_table'] = [rgb4(c*17) for c in W.SKY[CUT:240]]
 # The sun, drawn by the copper with the colour of the sky. For each line: the register value it waits for, and four colours one after another, the last of them the sky again.
 # The copper can't change a colour, wait, and change it again in less than 32 pixels, and the sun is narrower than that at the top. But it can change it again without waiting, 8 or 12 pixels on.
 # Which of the two depends on where it starts, because the picture takes one of its turns in every 16 pixels. The places were read from the emulator's record of the bus.
@@ -268,16 +268,16 @@ for y in range(W.BACK_H):
     far = [int(np.abs(p-q).max()) for p, q in zip(want, now)]; off += sum(far); assert max(far) <= 1
 forest['back_table'] = pairs; print('back colours:', off, 'times one step off, in', W.BACK_H*3)
 # the stars, moon and sun: two copper writes for each line of the screen. Then the stars that can twinkle: the line, and the 16 pixels
-heavens, _, stars = W.heavens(); forest['heavens_table'] = [v for q in heavens for w in q for v in w]; forest['stars'] = [v for q in stars for v in q]; hdr.append(f'enum {{ STARS={len(stars)} }};')
+heavens, _, stars = W.heavens(); forest['heavens_table'] = [v for q in heavens[CUT:] for w in q for v in w]; forest['stars'] = [v for y, b in stars for v in (y-CUT, b)]; assert len(stars) % 11; hdr.append(f'enum {{ STARS={len(stars)} }};')
 
 # the village's front layer, then its sky and back layer: see art/village
 street.use(); hdr.append(f'enum {{ EMBER_REG={0x180+FRONT[street.EMBER]*2} }};   // the colour of the embers in the village'); village, secs = front_layer('village', street.LATE, street.BETWEEN); village['lawns'] = [0]*(len(secs)*16); most.append(max(len(q.boxes) for q in secs)); high.append(max(max(q.edges) for q in secs))
 forest['front_table'] += [0x1fe, 0]*((len(village['front_table'])-len(forest['front_table']))//2)   # the village has colours for more lines, as its street can be higher
 import village as V
 reg = V.panorama(); assert not (reg[SKY_ENDS-1:] == 0).any() and V.SKY_END == SKY_ENDS-1; strip, at = V.packed(reg); village['strip'] = list(struct.unpack(f'>{len(strip)//2}H', strip)); village['strip_at'] = at; print('village background', len(strip), 'bytes')
-hdr.append(f'enum {{ VILLAGE_BACK_H={-(-(46*3*V.ROWS+260)//184)}, STRIP_ROWS={V.ROWS}, STRIP_COLS={V.WIDE//16}, SPLIT={V.SPLIT}, TALL_AT={V.TALL_AT}, TOWER_FOOT={V.FOOT}, AHEAD_MOST={V.AHEAD}, }};')
+hdr.append(f'enum {{ VILLAGE_BACK_H={-(-(46*3*V.ROWS+260)//184)}, STRIP_ROWS={V.ROWS}, STRIP_COLS={V.WIDE//16}, SPLIT={V.SPLIT-CUT}, TALL_AT={V.TALL_AT-CUT}, TOWER_FOOT={V.FOOT-CUT}, AHEAD_MOST={V.AHEAD}, }};')
 village['strip_top'] = [rgb4(np.array(V.P[k][V.FIRST] if k < 3 else V.SMOKE[0] if k == 3 else V.P[k][V.DEEP])*17) for k in range(1, 8)]
-village['sky_table'] = [rgb4(c*17) for c in V.SKY[:240]]; village['back_table'] = [v for k, c in V.colours() for v in (0x192+k*2, rgb4(np.array(c)*17))]; village['tower_table'] = [rgb4(c*17) for c in V.tower()]
+village['sky_table'] = [rgb4(c*17) for c in V.SKY[CUT:240]]; village['back_table'] = [v for k, c in V.colours() for v in (0x192+k*2, rgb4(np.array(c)*17))]; village['tower_table'] = [rgb4(c*17) for c in V.tower()]
 village['smoke_sway'], village['smoke_stretch'], village['smoke_sine'] = V.SWAY, V.STRETCH, V.SINE; village['ember_swing'] = [round(a*math.sin(2*math.pi*i/64)) for a in (2, 3, 5, 7) for i in range(64)]
 
 hdr.append(f"""enum {{ LEDGE, SOLID, ROOTS, THORNS }}; enum {{ SECTION_COLS=16, MAP_ROWS={(HGT+2*PAD)//16}, GROUND={GROUND+PAD}, MAP_PAD={PAD}, MOST_BOXES={max(most)}, HIGHEST={max(high)} }};   // HIGHEST: how far the ground rises
@@ -291,6 +291,14 @@ EVERY = [('UWORD', 'pal_front', 'colours 1 to 7 at the top of the picture'), ('U
 OWN = [[('UWORD', 'back_top', 'the three back colours at the top'), ('UWORD', 'heavens_table', 'two copper writes for each line'), ('UWORD', 'sun_table', ''), ('UWORD', 'stars', 'the line and the 16 pixels of each that can twinkle'), ('struct Kind', 'grass_kinds', ''), ('UWORD', 'grass_art_bin', 'the pictures, without their masks')],
        [('UWORD', 'strip_top', 'the colours of the back layer at the top'), ('UWORD', 'strip_at', 'where each plane of each column of the background starts'), ('UWORD', 'strip', 'the background: see village.py'), ('UWORD', 'tower_table', ''), ('BYTE', 'smoke_sway', ''), ('BYTE', 'smoke_stretch', ''), ('BYTE', 'smoke_sine', ''), ('BYTE', 'ember_swing', '')]]
 SIZE = {'UWORD': (1, 'H'), 'BYTE': (1, 'b'), 'UBYTE': (1, 'B'), 'struct Box': (5, 'h'), 'struct Move': (1+W.POSES, 'H'), 'struct Kind': (6, 'H')}
+def after(top, first, table, n):
+    "The colours at the top of the picture: as they are after the lines that it leaves out"
+    q = list(top)
+    for r, c in zip(table[:n*2:2], table[1:n*2:2]):
+        if r != 0x1fe: q[(r-first)//2] = c
+    return q
+for q in (forest, village): q['pal_front'] = after(q['pal_front'], 0x182, q['front_table'], CUT+8)
+forest['back_top'] = after(forest['back_top'], 0x192, forest['back_table'], CUT+4); village['strip_top'] = after(village['strip_top'], 0x192, village['back_table'], CUT)
 def member(t, n, note, *stages):
     each, code = SIZE[t]; most = max(len(q[n]) for q in stages); most += most & 1 if code in 'bB' else 0; assert not most % each
     return f'{t} {n}[{most//each}];'+(f'   // {note}' if note else ''), [struct.pack(f'>{most}{code}', *q[n], *[0]*(most-len(q[n]))) for q in stages]

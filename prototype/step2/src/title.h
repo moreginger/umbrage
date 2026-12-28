@@ -19,7 +19,7 @@ static SMALL void hint_tick(void) {
     const struct Step *s = showing.at; if (!s->time) s = (const struct Step *)((UBYTE *)hint + hint->steps);
     showing.at = s + 1; showing.left = s->time; UWORD *c = (UWORD *)HINT_LIST + 2;                        // after the first wait
     for (const struct Part *p = s->part; p != s->part + 2; p++) if (p->pic) {
-        struct Picture *q = (struct Picture *)((UBYTE *)hint + p->pic); UBYTE *d = q->data; UWORD y = p->y + TOP, e = y + q->h, x = p->x + 0x81;
+        struct Picture *q = (struct Picture *)((UBYTE *)hint + p->pic); UBYTE *d = q->data; UWORD y = p->y + PAGE_TOP, e = y + q->h, x = p->x + 0x81;
         for (UWORD i = 0; i < q->sprites; i++, d += q->h * 4 + 8) {
             ((UWORD *)d)[0] = y << 8 | x >> 1; ((UWORD *)d)[1] = e << 8 | 0x80 | (y >> 8) << 2 | (e >> 8) << 1 | (x & 1); c = put_sprite(c, d); if (i & 1) x += 16;
         }
@@ -42,7 +42,7 @@ static SMALL void show_hint(void) {
     UWORD *c = (UWORD *)HINT_LIST; *c++ = 0x0c01; *c++ = 0xfffe;                                         // hint_tick() has changed the next ones by then
     for (UWORD i = 0; i < 16; i++) { *c++ = 0x120 + i * 2; *c++ = 0; }
     *c++ = 0x0e0; *c++ = 0; *c++ = 0x0e2; *c++ = 0x400;
-    for (UWORD i = 0; i < 6; i++) { *c++ = (TOP + SURFACE + (i ? i * 5 - 1 : 0)) << 8 | 1; *c++ = 0xfffe; *c++ = 0x182; *c++ = i < 5 ? earth[i] : 0xeed; }
+    for (UWORD i = 0; i < 6; i++) { *c++ = (PAGE_TOP + SURFACE + (i ? i * 5 - 1 : 0)) << 8 | 1; *c++ = 0xfffe; *c++ = 0x182; *c++ = i < 5 ? earth[i] : 0xeed; }
     *c++ = 0xffff; *c++ = 0xfffe;
     show_page(); hw.bplcon2 = 0x24; for (UWORD i = 0; i < 15; i++) hw.color[i + 17] = pal_hero[i];
     showing.at = (const struct Step *)((UBYTE *)hint + hint->steps); showing.left = 1; hint_tick(); showing.on = 1;
@@ -86,7 +86,7 @@ static SMALL void show_picture(void) {
     UWORD *c = (UWORD *)HINT_LIST; for (UWORD i = 0; i < 4; i++) { ULONG a = PICTURE_AT + i * (ULONG)PLANE_BYTES; *c++ = 0x0e0 + i * 4; *c++ = a >> 16; *c++ = 0x0e2 + i * 4; *c++ = a; }
     *c++ = 0xffff; *c++ = 0xfffe; picture_colours(0, 0); for (UWORD f = fields; fields == f;) {}
     hw.cop1lc = HINT_LIST; hw.copjmp1 = 0; hw.bplcon0 = 0xc200; hw.bplcon1 = 0x77; hw.bplcon2 = 0; hw.bpl1mod = 0; hw.bpl2mod = 0;
-    hw.ddfstrt = 0x30; hw.ddfstop = 0xd8; hw.diwstrt = TOP << 8 | 0x70; hw.diwstop = ((TOP + 240) & 255) << 8 | 0xd0;      // BPLCON1 moves it 14 pixels to the right, to the middle
+    hw.ddfstrt = 0x30; hw.ddfstop = 0xd8; hw.diwstrt = PAGE_TOP << 8 | 0x70; hw.diwstop = ((PAGE_TOP + 240) & 255) << 8 | 0xd0;      // BPLCON1 moves it 14 pixels to the right, to the middle
 }
 static SMALL void title(void) { wipe(); twice(22, 13, "UMBRAGE"); twice(41, 8, "OF THE BEAST"); words(177, 0, press_fire); lay_words(); }
 static SMALL UWORD front_pages(void) {                         // until fire is pressed: the picture, with the title for 8 seconds and the credits for 10, in turn. Gives a number that depends on when that was
