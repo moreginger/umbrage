@@ -223,6 +223,8 @@ His torch still has 3 strikes, so the extra length also makes it harder. To be t
 - If she falls again, or his torch was out already, he comes out to her without it and the beast takes him.
 - Each fall also lets the gate slip back by 8 seconds of winding.
 
+**To be reworked:** blows get her nothing, and ducking is too easy. See [the notes](gate-fight.md).
+
 ### How it ends
 
 *(Not built yet. For now the beast's last leap is in the gateway, and then the gate falls.)* They force the tower door shut and the beast's claws come through the gap. If she never fell in this stage, they rake her drawing arm. If she did, they catch her brother. The door crushes its leg, which ends its leaping.
