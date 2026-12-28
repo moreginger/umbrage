@@ -6,6 +6,8 @@ static struct Box boxes[MOST_BOXES * 3], *boxes_end; static WORD boxes_at;
 static UBYTE thorn[SLOTS];                          // whether the brambles in each slot have been cut. One blow clears them
 static UBYTE works[SLOTS]; enum { UNBARRED = 1, LAMP_DOWN = 2 };   // what has changed in each slot of the village: its door has been opened, its lamp shot down
 static UWORD lifted;                                // how far up the village gate is, in lines
+static UWORD shines;                                // does her brother's torch light up the inside of the tower?
+static UWORD *shine_chip, shine_at;                  // its light in the gateway, and how far up the gate was when that was worked out
 static struct Mend { WORD x, y; UWORD h, bits; } mends[4];           // scenery that has changed and has to be drawn again: the first column, a bit for each column from there, and its lines. No lines: brambles, which know their own. See breeze.h
 static UWORD mending;                               // is there any?
 static void to_mend(WORD x, UWORD bits, WORD y, UWORD h) {
@@ -31,7 +33,8 @@ static void changes(WORD x) {                                    // the tiles of
     for (const struct Move *m = tile_moves + move_first[q], *end = tile_moves + move_first[q + 1]; m != end; m++) {
         if (m->why == BY_WIND) continue;
         if (m->why == BY_OPENING || m->why == BY_BREAKING) { if (w & (m->why == BY_OPENING ? UNBARRED : LAMP_DOWN)) to[m->row] = m->tile[1] - window; continue; }
-        WORD in = (GROUND - lifted - level_at((UWORD)x >> 4) - (m->row << 4) >> 2) + 15 - (x & 15);   // how far down in this tile the gate's lower end is, in steps of 4 lines. It is seen at an angle, so that is one more in each column to the left. A tile has 10 pictures: without the gate, 6 with its points, and 4 for its bars, which come again every 16 lines
+        if (m->why == BY_LIGHTING) { to[m->row] = m->tile[shines] - window; continue; }
+        WORD in = (GROUND - lifted - level_at((UWORD)x >> 4) - (m->row << 4) >> 2);   // how far down in this tile the gate's lower end is, in steps of 4 lines. We see it from straight in front, so it is level. A tile has 10 pictures: without the gate, 6 with its points, and 4 for its bars, which come again every 16 lines
         if (m->why == BY_LIFTING) { if (in >= 0 && in < 4) to[m->row] = m->tile[in] - window; } else if (m->why == BY_LIFTING_FULL) { if (in >= 6) to[m->row] = m->tile[in & 3] - window; } else if (in < 0 || in == 4 || in == 5) to[m->row] = m->tile[in < -1 ? 0 : in < 0 ? 1 : in - 2] - window;
     }
 }
@@ -55,7 +58,7 @@ static void window_follow(WORD x, WORD wx) {
 }
 static void boxes_near(WORD x) {                                // everything she could touch: her own section, and the ones on both sides
     WORD at = x >> 8; if (at == boxes_at) return; boxes_at = at; struct Box *d = boxes;
-    for (WORD i = at ? at - 1 : 0; i <= at + 1; i++) { UWORD n = section_at(i); for (const struct Box *s = section_boxes + section_first[n], *e = section_boxes + section_first[n + 1]; s != e; s++) { if (s->kind == THORNS && thorn[i & (SLOTS - 1)]) continue; if (s->bottom == BARRED && works[i & (SLOTS - 1)] & UNBARRED) continue; *d = *s; if (d->bottom == LIFTED) d->bottom = lifted + level_at(i); d->x0 += i << 8; d->x1 += i << 8; d++; } }
+    for (WORD i = at ? at - 1 : 0; i <= at + 1; i++) { UWORD n = section_at(i); for (const struct Box *s = section_boxes + section_first[n], *e = section_boxes + section_first[n + 1]; s != e; s++) { if (s->kind == THORNS && thorn[i & (SLOTS - 1)]) continue; if (s->bottom == BARRED && works[i & (SLOTS - 1)] & UNBARRED) continue; *d = *s; d->x0 += i << 8; d->x1 += i << 8; d++; } }
     boxes_end = d;
 }
 static void cut_bramble(const struct Box *b) { UWORD i = b->x0 >> 8 & (SLOTS - 1); if (!thorn[i]) thorn[i] = 1; boxes_at = -1; to_mend(b->x0 >> 4, 7, 0, 0); }

@@ -123,7 +123,7 @@ static void tile_row(struct Layer *l, WORD y) {                // a row can run 
         if (whole) tile_part(d, s, 16); else { tile_part(d, s, left); tile_part(d + more - TOTAL, s + left * 6, 16 - left); }
     }
 }
-enum { WRAP_AT = 100 * LINE };                                // start part-way round, so the join runs through the figures: the worst case
+enum { WRAP_AT = 8 * LINE };                                  // where in memory the first picture starts. The line where it wraps round has a black dash at its left end where the sky shows through, so with this it always falls below the street or the grass: lines 216 to 272 of the screen, through the whole climb in the village
 static UWORD start_of(WORD x, WORD y) { return (muluw(y, LINE) + x * 2 + WRAP_AT) % (ULONG)TOTAL; }
 static void place(struct Layer *l, WORD x, WORD y) {           // start afresh at a new spot
     l->x = x; l->y = y; l->start = start_of(x, y); l->rects = 0; set_split(l);
@@ -482,7 +482,7 @@ static UWORD slot_at[240];                                     // in bytes from 
 INLINE UWORD *slots(const struct CopList *l, UWORD i) { return (UWORD *)((UBYTE *)l->lines + slot_at[i]); }
 INLINE UWORD stride(UWORD i) { return i >= SKY_LINES ? MID_BLOCK : stage == VILLAGE ? BLOCK_C : i < SUN_AT ? 24 : 34; }
 INLINE UWORD seg_end(UWORD i) { return i >= SKY_LINES ? LOW_LINES : stage == FOREST && i < SUN_AT ? SUN_AT : SKY_LINES; }
-struct View { WORD x, y, back_x, back_y, front_y; };           // front_y: the first of the front layer's colours. In the village they go up with the street
+struct View { WORD x, y, back_x, back_y, front_y, hop; };      // front_y: the first of the front layer's colours. In the village they go up with the street. hop: the part of y that is from her jumps, 8 to 16. The rest follows the road uphill
 INLINE void put_ptr(UWORD *c, ULONG a) { c[1] = a >> 16; c[3] = a; }
 #include "pips.h"
 INLINE UWORD *six_words(struct CopList *l, UWORD *c, UWORD i) { slot_at[i] = (UBYTE *)c - (UBYTE *)l->lines; for (UWORD k = 0; k < 6; k++) { *c++ = k % 3 ? slot_reg[k] : 0x1fe; *c++ = 0; } return c; }
@@ -654,7 +654,7 @@ static SMALL void line_colours(struct CopList *l, UWORD word, const UWORD *s, UW
 static WORD ground_at(WORD x);
 static void thin_out(struct CopList *l, const struct View *v, UWORD fresh) {
     WORD a = ground_at(v->x), b = ground_at(v->x + 319), y = GROUND + 10 - (a < b ? a : b) - v->y; const UWORD *q; UWORD *c;
-    if (y < SKY_LINES) y = SKY_LINES; if (y >= PIPS_AT - v->y - 1 || y >= 240) y = 0; if (!fresh && y == l->thin) return;
+    if (y < SKY_LINES) y = SKY_LINES; if (y >= PIPS_AT - v->hop - 1 || y >= 240) y = 0; if (!fresh && y == l->thin) return;
     wait_blit(); if (l->thin) { c = line_at(l, l->thin) + 2; q = back_cols + (l->thin + l->back_y) * 2; c[0] = q[0]; c[1] = q[1]; }
     if (y) { c = line_at(l, y) + 2; c[0] = 0x100; c[1] = 0x5600; } l->thin = y;
 }
@@ -668,7 +668,7 @@ static void patch_list(struct CopList *l, const struct Layer *s, const struct Vi
     } else { patch_back(l, v); tower(l, v->x); embers_undo(l); }
     accents(l); if (stage == VILLAGE) embers_draw(l);
     if (l->patched) { *l->patched = l->patched_was; l->patched[1] = 0xfffe; l->patched = 0; }
-    WORD low = PIPS_AT - v->y; if (l->pips_at != low) pips_place(l, low); pips_fill(l);
+    WORD low = PIPS_AT - v->hop; if (l->pips_at != low) pips_place(l, low); pips_fill(l);
     WORD cut = s->split - rel;                                 // the line where the picture wraps round in memory
     if (cut > 0 && cut < 240) {
         UWORD *p = cut >= low && cut < low + PIP_ROWS ? pip_row(l, cut - low) : line_at(l, cut), *c = l->side; ULONG back = (ULONG)(p + 2);
@@ -697,11 +697,13 @@ struct Actor { WORD x, y; UWORD left, frame; };
 #include "breeze.h"
 static void actor(struct Actor *a, UWORD who) {               // 1 beast, 2 brother
     if (who == 1) { a->y = GROUND + 1 - foe.h; a->x = foe.x >> 4; a->left = foe.left; a->frame = foe.frame; } else { a->y = GROUND + 1 - bro.h; a->x = bro.x >> 4; a->left = bro.left; a->frame = bro.frame + (bro.left ? BROS : 0); }   // he has his own pictures for facing left
-    if (!cfg.company || (who == 2 && out_of_sight())) a->x = -2000;                            // out of sight
+    if (!cfg.company || (who == 2 && (out_of_sight() || lad.inside == HIDDEN))) a->x = -2000;                            // out of sight
 }
 // The view keeps her and the beast in the picture, with room to shoot at it. "look" is how far ahead of her its middle is.
 enum { AHEAD = 24, SHARE = 45, SIGHT = 88, SEEN = 235, LOST = 275 };        // with no beast about, she sees a little more ahead. SHARE: the most the view gives up to the beast while she moves, and SIGHT while she aims or stands to face it. Beyond LOST it is let go, and nearer than SEEN picked up again
-static WORD look;
+static WORD look, climbed; enum { UNDER = 16 };                // climbed: how far the view has gone up with the road. UNDER: how much more of the wall under the street the village shows than the forest does of its earth, for the cellars
+// The layer has 272 lines, so its first can stay as it is while the view moves by up to 32
+static WORD first_row(WORD now, WORD y) { while (y < now) now -= 16; while (y > now + 31) now += 16; return now; }
 static void camera(struct View *v) {
     static UWORD held; WORD d = (WORD)(foe.x >> 4) - (WORD)(her.x >> 4), far = d < 0 ? -d : d, want = her.left ? -AHEAD : AHEAD, speed = 2;
     if (!foe.here || far > LOST) held = 0; else if (far < SEEN) held = 1;
@@ -717,8 +719,9 @@ static void camera(struct View *v) {
         view_x = toward(view_x, to, 4); look = view_x + 160 - me;
     } else view_x = (WORD)(her.x >> 4) + look - 160;   // the view stays near the cave in the long fight, and moves on from there afterwards
     if (stage == VILLAGE && view_x > GATE_VIEW) view_x = GATE_VIEW;
-    v->x = view_x; WORD h = ((her.h >> 4) - ground_at((WORD)(her.x >> 4))) >> 2; v->y = h > 8 ? 8 : 16 - h;   // never so low that the hearts go off the bottom
-    v->back_x = v->x >> 2; if (stage == FOREST) v->back_x %= BACK_W; v->back_y = v->y >> 1; v->front_y = v->y; if (stage == VILLAGE) v->front_y += ground_at(v->x + 160);
+    v->x = view_x; WORD h = ((her.h >> 4) - ground_at((WORD)(her.x >> 4))) >> 2; v->hop = h > 8 ? 8 : 16 - h;   // never so low that the hearts go off the bottom
+    v->y = v->hop + MAP_PAD; if (stage == VILLAGE) { WORD to = ground_at(v->x + 160), far = to - climbed; climbed = far > 24 || far < -24 ? to : toward(climbed, to, 2); if (v->hop < climbed - 32) v->hop = climbed - 32; v->y = v->hop + UNDER + MAP_PAD - climbed; }   // the edge of the street stays where it is on the screen
+    v->back_x = v->x >> 2; if (stage == FOREST) v->back_x %= BACK_W; v->back_y = v->hop >> 1; v->front_y = v->y - MAP_PAD; if (stage == VILLAGE) v->front_y += ground_at(v->x + 160);
 }
 
 // ---- input --------------------------------------------------------------------------------------------
@@ -784,7 +787,7 @@ static SMALL void setup(void) {
         brother.buf[i] = (UBYTE *)chip(rb * 2 + 256) + 16; beast.mask[i] = chip(bb / 3); brother.mask[i] = chip(rb / 3); hero_buf[i] = (UBYTE *)chip(SPR_BYTES + 8) + 8;
     }
     { patch_setup(&behind[0], BEAST_MAXW + 2, ((BEAST_MAXH + 30) & ~15) + PATCH_MORE); patch_setup(&behind[1], BROTHER_MAXW + 2, (BROTHER_MAXH + 30) & ~15); }   // for him the swing of the torch is so much higher than the rest that they have the extra lines anyway
-    for (UWORD i = 0; i < SMALL_ONES; i++) small_save[i] = chip((WHIRL_WORDS + 1) * 6 * WHIRL_ROWS);
+    shine_chip = chip(SHINE_LINES * 12); shine_at = 999; for (UWORD i = 0; i < SMALL_ONES; i++) small_save[i] = chip((WHIRL_WORDS + 1) * 6 * WHIRL_ROWS);
     UBYTE *ar = chip(ARROW_BYTES), *am = chip(SMALLS * 32); copy(ar, arrows_bin, ARROW_BYTES);
     for (UWORD i = 0; i < SMALLS; i++, ar += 96, am += 32) { make_mask(am, ar, 1, 16); arrow[i] = (struct Pose){ ar, am, -8, -8, 1, 16 }; }
     for (UWORD i = 0; i < SMALLS; i++) {         // masks with all three planes in them, so small things take one blit
@@ -857,7 +860,7 @@ static void hero_step(struct CopList *l, const struct View *v, UWORD t, UWORD la
     UWORD was = job_now; job(J_HERO); ULONG at = beam_now(); UWORD f = (UWORD)(at >> 16) - last_flip, lines = f < 2 ? (2 - f) * 263 - (UWORD)at : 0;
     { lag.sum += lines; lag.n++; if (lines < lag.least) lag.least = lines; if (lines > lag.most) lag.most = lines; }
     control(rules.on && rules.state != R_PLAY ? last_stick() : (cfg.demo ? demo_stick(t) : BOT_OR(joystick())) | blow); blow = 0; hero_pose(her.frame, her.left != 0);
-    const struct Frame *hf = hero_frames + her.frame; patch_hero(l, (WORD)(her.x >> 4) + (her.left ? 1 - hf->dx - (hf->words << 4) : hf->dx) - v->x, unseen() || out_of_sight() ? -99 : GROUND + 1 - (her.h >> 4) + hf->dy - v->y); if (her.mode == M_DOWN && her.frame > F_FALL + 1 && (!lad.shaken || lad.struck)) patch_guard(l); else if (hero_n < 5 && !her_flash && !lad_flat && cfg.company) lend(l); impact_hero(l, v);
+    const struct Frame *hf = hero_frames + her.frame; patch_hero(l, (WORD)(her.x >> 4) + (her.left ? 1 - hf->dx - (hf->words << 4) : hf->dx) - v->x, unseen() || out_of_sight() ? -99 : GROUND + 1 - (her.h >> 4) + hf->dy - v->y); if (her.mode == M_DOWN && her.frame > F_FALL + 1 && (!lad.shaken || lad.struck) && !lad.inside) patch_guard(l); else if (hero_n < 5 && !her_flash && !lad_flat && cfg.company) lend(l); impact_hero(l, v);
     hw.color[31] = flash ? 0xfff : pal_hero[14];   // a full charge glints
     if ((UWORD)(fields - last_flip) > 1) lag.missed++;
     job(was);
@@ -866,7 +869,7 @@ static void hero_step(struct CopList *l, const struct View *v, UWORD t, UWORD la
 // ---- one run of the test ----------------------------------------------------------------------------------
 static UWORD run(void) {                                       // returns 1 to start again straight away, 2 at the end of the stage, and 0 to show the results
     struct View v; struct Actor a; UWORD t = 0, k = 0, last_flip; const UWORD t0 = 0;
-    setup(); cfg.over = 0; camera(&v); WORD wx = ((v.x + 15) >> 4) - 1, wy = 0; ring_start(wx); place(&screen, wx, wy);
+    setup(); cfg.over = 0; camera(&v); WORD wx = ((v.x + 15) >> 4) - 1, wy = first_row(16, v.y); ring_start(wx); place(&screen, wx, wy);
     for (UWORD i = 0; i < 2; i++) { actor(&a, 1); prepare(&beast, a.frame, a.left, i ? 12 : 3); if (i) { set_side(&beast, a.frame, a.left); beast.use ^= 1; } }
     for (UWORD i = 0; i < 2; i++) { actor(&a, 2); prepare(&brother, a.frame, a.left, i ? 12 : 3); if (i) { set_side(&brother, a.frame, a.left); brother.use ^= 1; } }
     hero_pose(F_IDLE, 0); patch_list(&list[0], &screen, &v); patch_hero(&list[0], 0, -99); memset((void *)&lag, 0, sizeof lag); lag.least = 999; wait_blit();
@@ -883,7 +886,7 @@ static UWORD run(void) {                                       // returns 1 to s
         UWORD c = key(); if (c != 0xff && handle_key(c)) return 1; if (c == 0x45) return 0;
         if (cfg.run && t >= cfg.run) return 0;
         if (cfg.hold && t >= cfg.hold) { hw.intena = 0x7fff; cfg.over = 2; while (cfg.over == 2) {} hw.intena = INTF_SETCLR | INTF_INTEN | INTF_VERTB | INTF_EXTER; last_flip = fields; job_last = timer(); }   // test scripts stop here to look
-        boxes_near(her.x >> 4); others(t); if (rules.on && rules_step()) return 2; camera(&v); wx = ((v.x + 15) >> 4) - 1; ring_follow(wx); if (stage == VILLAGE) { window_follow(v.x, wx); job(J_COPPER); sky_step(t, big_over, busy); if (!busy) glow_step(t); if (!busy || t & 1) strip_follow(v.back_x); }
+        boxes_near(her.x >> 4); others(t); if (rules.on && rules_step()) return 2; camera(&v); wx = ((v.x + 15) >> 4) - 1; wy = first_row(wy, v.y); ring_follow(wx); if (stage == VILLAGE) { window_follow(v.x, wx); job(J_COPPER); sky_step(t, big_over, busy); if (!busy) glow_step(t); if (!busy || t & 1) strip_follow(v.back_x); }
         // the beast starts a pose on one update and the brother on the next, two updates before it is shown
         UWORD pb = t & 1, pr = pb ^ 1;
         job(J_BEAST);
@@ -924,11 +927,12 @@ static UWORD run(void) {                                       // returns 1 to s
             for (UWORD i = 0; i < 2; i++) { const struct Shot *q = &shots[i]; small[i].p = &arrow[shot_angle(q)]; small[i].y = GROUND + 1 - q->y; small[i].x = q->life && small[i].y - 16 >= v.y ? q->x : -2000; }   // the top 8 lines are for scenery only, and the beam is back there too soon
             if (gale.life) { small[n].p = &thrown_pose[STICK_WAYS + (gale.vx < 0 ? 3 - (t >> 1 & 3) : t >> 1 & 3)]; small[n].y = GROUND + 1 - gale.y; small[n++].x = gale.x; }
             else if (stage == VILLAGE) {
-                if (dropped.falls) { small[n].p = &thrown_pose[STICK_WAYS + WHIRL_TURNS]; small[n].y = GROUND + 1 - dropped.h; small[n++].x = dropped.x; }
+                if (dropped.falls) { small[n].p = &thrown_pose[STICK_WAYS + WHIRL_TURNS + (dropped.falls == 1 ? 0 : 1 + FIRES + (siege.along < 0 ? t >> 1 & 3 : 3 - (t >> 1 & 3)))]; small[n].y = GROUND + 1 - dropped.h; small[n++].x = dropped.x; }
                 if (blaze.left && (blaze.left > 30 || t & 2)) { small[n].p = &thrown_pose[STICK_WAYS + WHIRL_TURNS + 1 + ((t >> 1) + (blaze.x >> 4)) % FIRES]; small[n].y = GROUND + 1 - blaze.h; small[n++].x = blaze.x; }
             }
             if (!gale.life) for (const struct Stick *q = sticks; q != sticks + STICKS; q++) if (q->life && n < SMALL_ONES - 1) { small[n].p = &thrown_pose[(q->vx < 0 ? 3 : 0) + (q->vy > STICK_SLANT ? 0 : q->vy < -STICK_SLANT ? 2 : 1)]; small[n].y = GROUND + 1 - q->y; small[n].x = small[n].y - 22 >= v.y ? q->x : -2000; n++; }
             if (burst.left && !gale.life) { small[n].p = burst_now(); small[n].y = GROUND + 1 - burst.h; small[n].x = small[n].y - 24 >= v.y ? burst.x : -2000; n++; }
+            if (stage == VILLAGE && shines && gate_still()) for (UWORD i = 0; i < 2; i++) if (!shots[i].life) { small[i].p = torchlight(); small[i].x = GATE_AT + SHINE_X; small[i].y = GROUND - level_at(GATE_AT >> 8); break; }   // it takes the place of an arrow. If both are in the air it is out for a moment
             for (UWORD i = 1; i < n; i++) for (UWORD j = i; j && small[j].y < small[j - 1].y; j--) { struct Big q = small[j]; small[j] = small[j - 1]; small[j - 1] = q; }   // highest first: the beam comes back to it soonest
             find_layer(s); later_erase_small(s, old_y, still); back_n = 0;
             static struct Zone zone[12]; before_n = s->rects; copy(before, s->rect, sizeof(struct Rect) * before_n);   // for breeze.h

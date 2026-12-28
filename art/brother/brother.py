@@ -181,21 +181,6 @@ def lit(a, left=False):
     return out
 # Standing over her, he can have his three sprite colours anywhere, not just 16 pixels wide, as she only needs her own sprites for the lines she lies on
 GUARDS = [('WARD', ward), ('SWING', lambda: swing(0)), ('HIT', lambda: swing(3)), ('HIT', lambda: swing(4)), ('HIT', lambda: swing(5))]
-# At the winch of the village gate: his near hand goes round with the handle, his weight goes into the push down, and he holds the torch up behind it
-AXLE, CRANK, WINDS = (13, 19), 6.2, 6                                         # the middle of the winch, from his feet, how long the handle is, and how many pictures a turn takes
-def wind(i):
-    q = 2*math.pi*(i+.5)/WINDS; x, y = AXLE[0]+CRANK*math.cos(q), AXLE[1]-CRANK*math.sin(q); low = (AXLE[1]+CRANK-y)/(2*CRANK)
-    return draw(hip=(-3+low*1.6, 18.4-2.6*low), lean=14+22*low+4*math.cos(q), turn=.35, feet=((-9, 0), (4.5, 0)), toes=(14*low, 0), hands=((x, y), None), far=(128-16*low, 52), torch=-84+6*low, look='side' if low < .6 else 'down', nod=.6, hem=.8)
 # every picture, in the order the game has them
 PICTURES = [('LIMP', [limp(i) for i in range(STEPS)]), ('DUCK', [duck(i) for i in range(DUCKS)]), ('LOW', [duck(0, True)]), ('IDLE', [idle(0), idle(1)]), ('WARD', [ward()]), ('DROP', [drop()]), ('DOWN', [down(i) for i in range(len(DOWN))]),
-            ('PULL', [pulled(n)[:2] for n in range(len(PULL))]), ('REACH', [pulled(2, True)[:2]]), ('SWING', [swing(i) for i in range(len(SWING)+3)]), ('WIND', [wind(i) for i in range(WINDS)])] if not os.environ.get('NO_PICTURES') else []
-
-if __name__ == '__main__':
-    from PIL import Image
-    PAL = {0: (90, 90, 110), 1: (17, 0, 17), 2: (68, 68, 119), 3: (187, 136, 85), 4: (136, 153, 187), 5: (51, 34, 85), 6: (102, 68, 34), 7: (187, 34, 34), 8: (255, 238, 204), 9: (238, 187, 102), 10: (255, 85, 17)}
-    pics = []
-    for i in range(WINDS):
-        a, t = wind(i); a = lit(a); a[int(round(t[1]))+OY, int(round(t[0]))+OX] = ORANGE; a[OY-AXLE[1], OX+AXLE[0]] = CREAM; ys, xs = np.where(a > 0); print(xs.max()-xs.min()+1, ys.max()-ys.min()+1, t); pics.append(a[OY-60:OY+4, OX-32:OX+40])
-    a = np.concatenate(pics, 1); im = np.zeros(a.shape+(3,), np.uint8)
-    for v in np.unique(a): im[a == v] = PAL[int(v)]
-    Image.fromarray(im).resize((a.shape[1]*4, a.shape[0]*4), 0).save(sys.argv[1])
+            ('PULL', [pulled(n)[:2] for n in range(len(PULL))]), ('REACH', [pulled(2, True)[:2]]), ('SWING', [swing(i) for i in range(len(SWING)+3)])] if not os.environ.get('NO_PICTURES') else []

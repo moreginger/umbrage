@@ -22,6 +22,7 @@ static void lad_flashes(WORD from) { lad_flash = FIGURE_FLASH + 1; if (!rules.on
 static void lad_hit(WORD from) {                                          // a blow from the beast: it knocks him off his feet, and she loses her hold on him
     if (rules.on && rules.state != R_LOST) {
         if (rules.state == R_PLAY) {
+            if (lad.inside) { cue(C_PARRY); bursts(SPARKS, BARS - 12, ground_at(BARS) + 34); return; }   // it only gets at the bars
             if (lad_safe()) return; lad_flashes(from);
 #ifdef BOT
             { extern volatile WORD scare_log[8][6]; WORD *q = (WORD *)scare_log[rules.scares & 7]; q[0] = rules.updates; q[1] = lad.x >> 4; q[2] = lad.state * 10 + lad.waits; q[3] = mind.state; q[4] = (her.x >> 4) - (lad.x >> 4); q[5] = her.mode; }
@@ -43,7 +44,7 @@ static void wave_note(UWORD how) {
 }
 #endif
 static UWORD lad_meets(WORD from, WORD near, WORD low, WORD high) {        // something the beast threw gets to him: his torch stops it, at no cost. Without one it is the end, unless he is in the cave
-    WORD d = from - (WORD)(lad.x >> 4); if (d > near || d < -near || lad.h >= high || lad.h < low || lad_hidden()) return 0;
+    WORD d = from - (WORD)(lad.x >> 4); if (d > near || d < -near || lad.h >= high || lad.h < low || lad.inside || lad_hidden()) return 0;
     if (!rules.torch && rules.on) { lad_hit(from); return 1; } cue(C_WARDS); rules.flare = FLARE; if (lad.shaken || lad.state != R_GO) bursts(SPARKS, from, lad.h + 28); if (!lad.shaken) { lad.left = from < (WORD)(lad.x >> 4); if (lad.state == R_GO) { lad.shaken = SHAKEN; lad.swats = lad.struck = 1; } }   // one swing of it, and he goes on
     return 1;
 }
@@ -53,6 +54,7 @@ static UWORD under_something(WORD x, WORD h) {                            // is 
     return 0;
 }
 static void lad_thinks(void) {                                            // every second update
+    if (stage == VILLAGE && lad_within()) return;
     WORD x = lad.x >> 4, me = her.x >> 4, up = (her.h >> 4) - lad.h;
     switch (lad.state) {
     case R_GO: {
@@ -73,8 +75,7 @@ static void lad_thinks(void) {                                            // eve
                 mind.scared = 1; rules.scares++; rules.saves++; torch_strikes(foe.x >> 4); }
         }
         UWORD hides = !back && rules.on && rules.state == R_PLAY && rules.life && rules.fight != WON && x > HIDES - HIDE_FROM; if (hides) { to = HIDES - x; dir = to < 0 ? -1 : 1; }   // into the cave until the fight is over
-        UWORD winds = !back && winds_gate(x); if (winds) { to = WINCH - x; dir = to < 0 ? -1 : 1; if (to * dir > STOP_AT) lad.going = 1; }
-        if (!back && siege.state == S_OPEN) { to = INSIDE - x; dir = to < 0 ? -1 : 1; }   // in he goes, as soon as it is open
+        UWORD winds = !back && winds_gate(x); if (winds) { to = GAP - x; dir = to < 0 ? -1 : 1; if (to * dir > STOP_AT) lad.going = 1; }
         for (const struct Box *b = boxes; b != boxes_end; b++) if (b->kind == SOLID && b->top > lad.h + 4 && b->bottom < lad.h + HEADROOM) {
             WORD gap = dir > 0 ? b->x0 - x : x - b->x1; if (gap > -6 && gap <= FOOT) { wall = b; break; }
         }
@@ -87,7 +88,7 @@ static void lad_thinks(void) {                                            // eve
         if (wall && wall->top > too_tall(wall)) { wall = 0; to = 0; }
         if (wall) { lad.edge = dir > 0 ? wall->x0 : wall->x1; lad.top = wall->top; lad.dir = dir; if (up > 20 || to * dir > FOOT) lad.waits = 1; to = 0; }
         WORD off = to * dir; if (off > START_AFTER) lad.going = 1; else if (off < STOP_AT) lad.going = 0;
-        UWORD low = under_something(x, lad.h); if (lad.going && floor_under(x + dir * 6, lad.h + 6) < lad.h - HARD && up > -4 && !back && (me - x) * dir < 8) lad.going = 0;   // he only goes over an edge if she is that way, or down there
+        UWORD low = under_something(x, lad.h) || (winds && to < 20 && to > -20); if (lad.going && floor_under(x + dir * 6, lad.h + 6) < lad.h - HARD && up > -4 && !back && (me - x) * dir < 8) lad.going = 0;   // he only goes over an edge if she is that way, or down there
         if (lad.going && in_thorns(x, lad.h, 6) && (lad.slow ^= 1)) break;   // brambles: at half his pace
         if (lad.going) {
             { WORD d = x - (WORD)(foe.x >> 4), n = d + dir * 3; if (beast_solid() && (d >= BODY || d <= -BODY) && n < BODY && n > -BODY && lad.h < foe.h + BODY_TALL && lad.h + TALL > foe.h) { lad.step = 0; lad.left = dir < 0; bro.frame = rules.torch ? RF_WARD : RF_LOW; break; } }   // the beast is in his way
@@ -97,7 +98,7 @@ static void lad_thinks(void) {                                            // eve
         } else {
             WORD d = (WORD)(foe.x >> 4) - x; UWORD see = waits_for_him() || lad.shaken ? 200 : 90, threat = foe.here && d < (WORD)see && d > -(WORD)see; lad.step = 0; lad.left = threat ? d < 0 : lad.waits ? lad.dir < 0 : me < x;
             if (lad.shaken || waits_for_him()) threat = 1;
-            if (winds && !lad.shaken && x > WINCH - 6 && x < WINCH + 6) { lad.left = 0; bro.frame = RF_WIND + he_winds(); break; }
+            if (winds && !lad.shaken && x > GAP - 6 && x < GAP + 6) { gate_shuts_in(); break; }
             WORD n = (SHAKEN - 2 - (WORD)lad.shaken) >> 1; if (lad.shaken && n < SWINGS && !low) { bro.frame = RF_SWING + (n < 1 ? 0 : lad.struck ? (n < 3 ? n + 2 : 5) : n < 3 ? 1 : 2); break; }   // drawn back, across, and down
             bro.frame = low || (threat && rules.on && !rules.torch && !lad.shaken) ? RF_LOW : threat ? RF_WARD : lad.waits ? RF_REACH : RF_IDLE + (++lad.at >> 4 & 1);
         }
@@ -134,7 +135,7 @@ static void brother_moves(UWORD t) {
     WORD me = her.x >> 4, d = (WORD)(lad.x >> 4) - me; if (lad.safe) lad.safe--;
     if ((cfg.demo == 1 && t && t % DEMO == 0) || (!rules.on && (d > 330 || d < -330) && lad.state != R_PULL)) lad_starts((LONG)(d > 0 ? me + 225 : me > 280 ? me - 225 : 50) << 4);   // left far behind, he catches up out of sight
     if (lad.state == R_FALL) { lad.x += lad.along; WORD f = floor_under(lad.x >> 4, lad.h); lad.h += lad.rise >> 4; if (lad.h < f) lad.h = f; lad.rise -= WEIGHT; if (in_its_way(lad.x >> 4, lad.h, lad.along < 0 ? -1 : 1, 5)) lad.along = 0; }
-    if (lad.state == R_GO) { WORD x = lad.x >> 4, out = shoved(x, lad.h, TALL, 0); if (out && !in_its_way(x, lad.h, out < 0 ? -1 : 1, 4) && floor_under(x + out, lad.h + 6) > lad.h - 6) { lad.x += PX(1) * (LONG)out; lad.h = floor_under(x + out, lad.h + 6); } }
+    if (lad.state == R_GO && !lad.inside) { WORD x = lad.x >> 4, out = shoved(x, lad.h, TALL, 0); if (out && !in_its_way(x, lad.h, out < 0 ? -1 : 1, 4) && floor_under(x + out, lad.h + 6) > lad.h - 6) { lad.x += PX(1) * (LONG)out; lad.h = floor_under(x + out, lad.h + 6); } }
     if (t & 1) lad_thinks();
     helps();
     bro.left = lad.left; lad.past_x[t & 3] = lad.x >> 4; lad.past_h[t & 3] = lad.h; bro.x = (LONG)lad.past_x[(t + 2) & 3] << 4; bro.h = lad.past_h[(t + 2) & 3];

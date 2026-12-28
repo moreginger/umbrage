@@ -43,7 +43,7 @@ The stage starts by itself when it has loaded. Press fire on the last page to go
 - **A grain store and a wagon** can be crawled or slid under.
 - **From the last slope to the gate** the beast goes for her brother all the time (`ESCORT`).
 - **The street rises twice.** `level` and `rises` in [`street.py`](../../art/village/street.py) say where.
-- **At the big gate** her brother winds while she keeps the beast off him. Any hit turns it on her, and so does standing in its way. If she falls he leaves the winch, and the gate slips back. The settings are at the top of `src/village.h` (`WIND_FOR`, `SLIPS`, `SIEGE_ON_HER`, `SIEGE_LOOKS`, `SIEGE_AWAY`).
+- **At the big gate** her brother winds from inside, and stops while the beast is near it. Any hit turns it on her, and so does standing in its way. If she falls he throws his torch, once, and the gate slips back. The settings are at the top of `src/village.h` (`WIND_FOR`, `SLIPS`, `SIEGE_ON_HER`, `SIEGE_LOOKS`, `SIEGE_AWAY`).
 - **The beast has new moves here:** a gallop, which an arrow trips, blows in twos, and a drop from a roof, with straw falling first. It throws shards, but not the whirl.
 
 The forest is 12 [sections](../../art/forest/sections-x2.png) that follow each other in a changing order, 12 to a stage, with the gentle slope always first and the shrine always last: branches, gentle slopes, fallen and hollow logs, rocks, a cave, walls and brambles. Each third of the stage has its own, except the cave, which is always the 8th, between two sections with trees. The demo goes through all of them in turn. The beast and her brother walk over the slopes, and pass in front of the scenery.

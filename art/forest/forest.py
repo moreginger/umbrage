@@ -17,18 +17,19 @@ STOPS = {
  LIT: [(0, '9b5'), (98, '9b5'), (106, 'b76'), (134, 'e86'), (150, 'b79'), (164, '87a'), (180, '779'), (231, '779'), (233, '853'), (255, '532')],   # the brightest leaves, then the sun on the wood, then stone, then stones in the earth
  LEAF: [(0, '253'), (106, '253')]+[q for t in (116, 132, 148, 164, 180) for q in ((t-5, '364'), (t-4, '8b4'), (t-1, '5a3'), (t+1, '4a4'), (t+3, '374'), (t+6, '364'))]+[(187, '374'), (192, '9d4'), (212, '9d4'), (224, '8b4'), (227, '6a3'), (229, '4a4'), (232, '374'), (236, '253'), (246, '132')],   # the beast's claws have this one too, so it is bright where they hang
 }
+LINES = HGT                                                                   # how many lines there are colours for. The village sets more, as its street can be higher
 def hx(c): return np.array([int(q, 16) for q in c], float)
 def wanted():
     """The colour each of the seven would have on every line, if they could all change at once."""
-    w = np.zeros((HGT, 8, 3))
+    w = np.zeros((LINES, 8, 3))
     for r in range(1, 8):
         st = STOPS.get(r) or [(0, FIXED[r])]; ys = [s[0] for s in st]; cs = np.array([hx(s[1]) for s in st])
-        for k in range(3): w[:, r, k] = np.interp(np.arange(HGT), ys, cs[:, k])
+        for k in range(3): w[:, r, k] = np.interp(np.arange(LINES), ys, cs[:, k])
     return w
 def front_lines():
     """One change a line: whichever colour is furthest from where it should be. Gives (colour number, colour) for each line, and what is on screen."""
     w = wanted(); now = np.array([hx(FIXED.get(r) or STOPS[r][0][1]) if r else hx('000') for r in range(8)]); out, seen = [], []
-    for y in range(HGT):
+    for y in range(LINES):
         goal = np.floor(w[y]+(.75 if y % 2 else .25)); err = ((goal-now)**2*[3, 4, 2]).sum(1); r = int(err[1:].argmax())+1
         now[r] = goal[r].clip(0, 15); out.append((r, ''.join('%x' % int(v) for v in now[r]))); seen.append(now.copy())
     return out, np.array(seen)*17

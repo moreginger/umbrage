@@ -88,7 +88,7 @@ static UWORD bot_stick(void) {
     if (there && good > 1 && far > 95 && ((d < 0) == (me < he + 40) || rules.fight == FIGHTING) && her.mode == M_MOVE && (rules.fight != FIGHTING || mind.spring > 10 || mind.state == B_LAND) && chance(good == 3 ? 60 : 25)) return bot_does(STICK_FIRE | to | (far > 120 ? STICK_UP : 0), far > 170 ? 26 : 18, to);
     if (lad.waits && h == lad.top && (!there || far > 90 || good == 1)) { WORD off = (me - lad.edge) * lad.dir; if (her.vx > PX(1.5) || her.vx < -PX(1.5)) return 0; if (off < -3 || off > 14) return bot_does(off < 0 ? (lad.dir > 0 ? STICK_RIGHT : STICK_LEFT) : (lad.dir > 0 ? STICK_LEFT : STICK_RIGHT), 1, 0); return STICK_DOWN; }
     if (stage == VILLAGE) {
-        if (siege.state < S_OPEN && he > GATE_AT - 60) { WORD off = WINCH - 74 - me; if (off > 16 || off < -16) { if (h == ground_at(me)) return off < 0 ? STICK_LEFT : STICK_RIGHT; } else return 0; }   // guards him while he winds
+        if (siege.state < S_OPEN && he > GATE_AT - 60) { WORD off = GAP - 80 - me; if (off > 16 || off < -16) { if (h == ground_at(me)) return off < 0 ? STICK_LEFT : STICK_RIGHT; } else return 0; }   // guards him while he winds
         const struct Box *g = 0; for (const struct Box *b = boxes; b != boxes_end; b++) if (b->bottom == BARRED && he < b->x0 && b->x0 - he < 60) g = b;
         if (g && me > g->x1 && up < 40) { WORD off = me - g->x0 - 160; return off > -26 && off < 40 ? STICK_LEFT | STICK_DOWN : STICK_LEFT; }   // back in under the other door, and up to this one
         if (g) { if (up > 40) return STICK_RIGHT; if (g->x0 - me > 0 && g->x0 - me < 30) return bot_does(STICK_UP | STICK_RIGHT, 16, STICK_RIGHT); return STICK_RIGHT; }

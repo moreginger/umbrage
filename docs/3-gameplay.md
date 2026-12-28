@@ -180,10 +180,10 @@ The outline was agreed on 2026-12-25. The details and all numbers are *(proposed
 
 **This village cast bells, and believed that the sound of a bell guides the dead home.** Nobody says so. It is in what is left behind, so that the houses aren't just any burnt houses:
 
-- **In the street:** a mould for a bell on the slope, a wall with clappers in it, a bell-shaped hole where one was dragged out of a house, the wagon it was loaded on, and a bench with bars of different lengths, to tune them.
+- **In the street:** a mould for a bell on the slope, a bell-shaped hole where one was dragged out of a house, and the wagon it was loaded on. Here and there an arched cellar opens under the street, with roots that have broken through, water with something in it, a stack of skulls, casks, stairs or a furnace that is still lit.
 - **Behind it:** kilns like bottles, a tall frame where a bell was hung to hear how it rang, a loft with clay bells drying, the hall where the bronze was poured, and small bells on crooked poles over the poor houses.
 
-The village stands on a hill. The street rises twice, 32 pixels into the village and 16 up to the tower, and the background goes from the valley to the roofs seen from above.
+The village stands on a hill. The street rises twice, 32 pixels into the village and 16 up to the tower. The view goes up with it, so the edge of the street stays where it is on the screen, and the courses of the wall below it stay level. The background goes from the valley to the roofs seen from above.
 
 ### What is new in the place
 
@@ -204,27 +204,24 @@ A bit longer than the forest: 14 sections instead of 12. The barn across the way
 | 1 to 4 | The fields at the foot of the hill, and the farms | The gallop, the grain store (2nd), the barn across the way, and the road up into the village |
 | 5 to 10 | Main street | Roofs, lamps, drops from above, and the house across the way |
 | 11 to 13 | The road to the tower | The wagon, then up the last slope. There the beast begins to go for her brother again and again, and she has to bring him through. The tower in the distance slides out of view to the right |
-| 14 | The foot of the tower | The long fight at its gate, which ends the stage. The tower is square, and seen at an angle. Only a part of it comes into view |
+| 14 | The foot of the tower | The long fight at its gate, which ends the stage. The tower is seen from straight in front and is wider than the screen, so only a part of it comes into view |
 
 His torch still has 3 strikes, so the extra length also makes it harder. To be tuned.
 
 ### The fight at the gate
 
-**Her brother has to wind the big gate open, and she keeps the beast off him.** In the cave he was safe and she counted blows. Here he is exposed, and the rising gate shows how far they have got.
+**Her brother winds the big gate open from inside the tower, and she keeps the beast away from it.** He crawls in through a gap where stones have fallen out of the wall. It is too small for the beast. From then on he is out of the picture, and the rising gate shows how far he has got. The light of his torch shows in the gap and through the bars. It goes dark when the beast comes near, as he covers it and stops.
 
-- She has a roof, a lamp and the road to work with.
-- Driving the beast off buys him time to wind.
-- If she falls, he leaves the winch to help her and the gate slips back.
-- In the second half, the beast attacks her faster.
-- Undisturbed, he needs 60 seconds to wind it open. Each fall costs 11 of them. The gate drops shut behind them, with the beast outside.
+- **He stops winding while the beast is near the gate.** He shouts, and then keeps quiet until it has gone. So she has to draw it off, not only survive.
+- **Her blows don't drive the beast off,** as at the cave. After two of them it springs away, and then throws shards or goes for her again. It throws twice in a row, and three times once the gate is half up.
+- **If she leaves it alone, it goes for the gate.** It stops, looks and growls first, then walks up and claws at the bars. It can't get at him there. Any blow turns it on her for 8 seconds, and she can stand in its way.
+- Undisturbed, he needs 45 seconds. Then he stands in the open gateway, and nothing gets at him there.
 
-**Drawing the beast away from him must be easy,** or the fight would be annoying:
+**When she falls, he throws his torch.** He looks out of the gap and throws it at the beast, which runs off for a few seconds. The torch breaks up on it in sparks and splinters, and nothing is left burning.
 
-- **Any hit works.** One arrow or one swipe turns it on her for several seconds.
-- **She can block it.** It is solid, so if she stands in its way it fights her.
-- **It gives notice.** Before it goes for him it stops, looks at him and growls, long enough for a quick arrow from anywhere in the square.
-- **It never goes for him twice in a row.** After she draws it off, its next attack is on her.
-- **The gate only slips if she falls.** A near miss costs nothing.
+- **He can do this once,** however much of the torch was left. After that he has none.
+- If she falls again, or his torch was out already, he comes out to her without it and the beast takes him.
+- Each fall also lets the gate slip back by 8 seconds of winding.
 
 ### How it ends
 

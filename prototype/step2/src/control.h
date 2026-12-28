@@ -119,7 +119,8 @@ static void shoot(void) {
     s->x = (her.x >> 4) + (her.left ? -x : x); s->y = (her.h >> 4) - hero_point[f][1]; shot_fx[i] = shot_fy[i] = 0;
     s->vx = (WORD)(way[her.aim][0] * speed) >> 4; if (her.left) s->vx = -s->vx; s->vy = (WORD)(way[her.aim][1] * speed) >> 4; s->life = 150; s->bend = BEND; s->stuck = 0; s->power = her.charge >= FULL ? FULL_ARROW : ANY_ARROW;
 }
-static void strike_beast(UWORD power) { foe.hurt = 1; foe_flash = FIGURE_FLASH; foe_warns = 0; if (rules.fight == FIGHTING) rules.stung++, power = 1; rules.nerve -= power; rules.hits++; }
+static UWORD pressing(void);
+static void strike_beast(UWORD power) { foe.hurt = 1; foe_flash = FIGURE_FLASH; foe_warns = 0; if (pressing()) rules.stung++, power = 1; rules.nerve -= power; rules.hits++; }
 static void blow_hits(UWORD power, UWORD sound, UWORD kind, WORD x, WORD h) {   // one of hers. Once a blow has hurt it, others glance off until it has answered
     if (rules.on && foe.tough) { cue(C_ARROW_WOOD); bursts(SPARKS, x, h); return; }
     cue(sound); bursts(kind, x, h); strike_beast(power);

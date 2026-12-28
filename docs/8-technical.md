@@ -121,7 +121,7 @@ The machine has no hardware flip, so facing the other way costs either memory or
 
 | Stage | Scrolls | Small drift |
 |---|---|---|
-| Forest, village | Sideways | 16 lines up and down, for jumps |
+| Forest, village | Sideways, and in the village up with the road: 48 lines in all | 16 lines up and down, for jumps |
 | Tower climb | Up and down | 32 pixels sideways |
 | Tower roof | Not at all | |
 
@@ -168,12 +168,12 @@ Each section gives the height of the ground at the edges of its 16 columns, and 
 
 ### More tiles than the map can number
 
-The map holds where each tile starts, in 16 bits, so it reaches 64 KB, or 682 tiles. The village has 960. The game sees 64 KB of them at a time:
+The map holds where each tile starts, in 16 bits, so it reaches 64 KB, or 682 tiles. The village has 1,018. The game sees 64 KB of them at a time:
 
-- **The tiles are in three groups:** those only the street uses, those both parts use, and those only the last places before the tower and its gate use. The first two groups are 674 tiles, and the last two 486.
+- **The tiles are in three groups:** those only the street uses, those both parts use, and those only the last places before the tower and its gate use. The first two groups are 658 tiles, and the last two 560.
 - **The part in reach moves on** in the square, while nothing is in view but the square and the wagon after it, whose tiles are all in the middle group. It moves back if she does.
 - **Nothing is copied or loaded.** All the tiles are in chip RAM from the start. The numbers in the map are changed by the same amount, and the clean scenery behind the figures is drawn afresh.
-- **Room left:** 8 more tiles for the street, 196 for the tower. Chip RAM is the limit there: the village has about 6 KB, or 60 tiles, to spare.
+- **Room left:** none for the street, so a new piece there has to share tiles or replace something, and 116 for the tower. Chip RAM is the limit there: the village has about 3 KB, or 35 tiles, to spare.
 
 ### The village's background
 
