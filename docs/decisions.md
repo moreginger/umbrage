@@ -194,6 +194,8 @@
 | 2026-12-28 | The village's smoke moves with the street, up and down as well, and starts at the first burnt oak | It came loose from the street, and had no source |
 | 2026-12-28 | The sound of brambles and the whirl are no longer loaded in the village | Neither is used there. It makes room for tiles |
 | 2026-12-28 | Before the second grain store, the low house comes first, then a tall one with a burnt roof | Smoke should have something it comes from in the later part of the village too |
+| 2026-12-28 | Behind the village is one picture of a river crossing, after a concept by Tim, that doesn't scroll. The copper mirrors it in the water, which ripples | It is calmer behind a busy street than the long background, and matches it better. It also saves 8 KB of chip RAM, for about 5% of an update |
+| 2026-12-28 | The village's smoke rises only from what burns in the street: 13 places, over lit windows, hearths and burnt roofs, with four plumes that move from one to the next out of sight | Tim: floating smoke without a source looks bad. It ends by itself before the tower |
 
 ## Open
 

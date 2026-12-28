@@ -1,119 +1,101 @@
-// The village's sky: smoke that rises, sways and stretches, and embers. The colours are from art/village/village.py.
-// Above line SPLIT both planes of the back layer show the same picture, which is one bitplane of smoke. Below it they show the houses.
-// The copper moves the smoke line by line, and nothing is redrawn. Every line has a modulo, so a line of the picture can come twice, or be left out: that stretches it, and also takes it back to the start of its loop.
-// The words that set a back colour do so on even lines, and on odd ones they scroll the back layer. When that passes 16 pixels, the modulo moves the line by a word.
-// Line SPLIT - 2 is empty, and uses that word to move the second plane to the houses. From the next line on, those are scrolled into place.
-enum { SMOKE_LINES = SPLIT - 2, LOOP = 64, SWAYS = LOOP + SMOKE_LINES / 2 + 1, STEPS = LOOP + SMOKE_LINES, SMOKE_MOD = SMOKE_ROW - 42 };
-static UWORD risen, sway_at, stretch_at, stretch_time;                       // the line of the smoke's picture that is at the top, and where the two waves are
-static UBYTE sway_bytes[SWAYS]; static UWORD *step_words; static struct { UBYTE n, at[8]; BYTE by[8]; } carry[16];   // for each of 16 places: the pairs of lines after which the scroll passes a word
-// The smoke itself is made here, and never comes twice. Its picture is a ring of SMOKE_ROWS lines. It moves up a line every 4 updates, and then a new line starts at the bottom.
-// Each plume winds like two waves, one twice as fast, whose speeds keep changing. So does its width, and its two edges are rough. A line of it is 64 pixels, worked out once.
-// It starts as a thin wisp, and after a while it thins out again. Later on, another starts somewhere else.
-// Its pixels appear a few at a time while it rises through AGES lines, so the smoke gets thicker out of nothing and isn't cut off anywhere. How high up that starts is different for each plume.
-enum { PLUMES = 4, AGES = 24, LATEST = 12, KEPT = 64, WISP = 64 };
-struct Plume { UBYTE size, late, word; BYTE rough[2]; WORD age, life, rest; UWORD at[4], by[4]; ULONG kept[KEPT][2]; };
-static struct Plume plume[PLUMES]; static ULONG edge[65][2], appear[AGES][16]; static UWORD smoke_seed, smoke_turn, smoke_row;   // smoke_row counts the lines that have been started
+// The village's sky: smoke that rises and sways from what burns in the street, the picture of the crossing below it, and embers. The picture and all of its colours are from art/village/crossing.py.
+// Down to line SPLIT - 3 both planes of the back layer show the same picture, which is one bitplane of smoke. Below it they show the crossing, which stays where it is on the screen.
+// The copper moves the smoke line by line, and nothing is redrawn. It scrolls the back layer on odd lines, and when that passes 16 pixels, the modulo of the line before moves it by a word.
+// Line SPLIT - 2 moves the second plane to the picture, and line SPLIT puts it in its place. Those three lines are the same dark as the sky. The third plane starts at line THIRD, as there is nothing in it above that.
+// Every line of the water is one of the picture's, from the bottom up, or a streak. The modulo picks it, and the scroll moves it, so the river ripples without drawing anything.
+enum { SMOKE_LINES = SPLIT - 2, PIC_ROW = 42, PIC_LINE = PIC_ROW * 3, PIC_AT = 7 << 4 };   // PIC_AT: the scroll that puts the picture in its place
+static WORD ground_at(WORD x);
+static UWORD risen, sway_at, sway_words[64 * BENDS];                                 // the line of the smoke's picture that is its top one now, and how far on the wind is
+// Each plume belongs to something that burns. It winds like two waves, one twice as fast, whose speeds keep changing. So does its width, and its two edges are rough.
+// It has a strip of its own, 64 pixels wide, where it goes on all the time. A new line starts every 4 updates and stays in its place there, and the lines before it are the ones above it. Its pixels appear a few at a time while it rises through AGES lines, first in the middle, so it is thin where it starts.
+// The smoke's picture is a ring of SMOKE_ROWS lines that moves up a line every 4 updates, and goes with the street. When something that burns is about to come into view, the blitter copies its plume there, all of it at once. So it never has to grow while someone looks. When it has gone out of view it is taken away again, and its plume goes to the next one along the street.
+enum { PLUMES = 4, AGES = 24, KEPT = 32, STRIP_LINES = 128, MIDDLE = 27, SKY_TOP = 4, CLOSE_BY = 8 };   // MIDDLE: where the smoke starts in the 64 pixels. The sway is 7 more, on average. SKY_TOP: the lowest v.y there is, so the line of the map that the ring starts at. CLOSE_BY: how far out of view it is copied
+struct Plume { UBYTE source, shown; BYTE rough[2]; UWORD foot, word, at[4], by[4]; ULONG *strip, kept[KEPT][2]; };   // foot: the line of the ring's picture it starts at, from the top. word: where it is there
+static struct Plume plume[PLUMES]; static ULONG *plume_strip[PLUMES], edge[65][2], appear[AGES][16], cone[AGES][2]; static UWORD smoke_seed, smoke_turn, smoke_row, first_source, *water_chip;   // smoke_row counts the lines that have been started
 INLINE ULONG smoke_rnd(void) { UWORD s = smoke_seed; s ^= s << 7; s ^= s >> 9; s ^= s << 8; ULONG a = s; s ^= s << 7; s ^= s >> 9; s ^= s << 8; smoke_seed = s; return a << 16 | s; }
 INLINE const ULONG *edge_at(WORD x) { return edge[x < 0 ? 0 : x > 64 ? 64 : x]; }
-// The first plume belongs to the oak at the start of the street, and never ends before the tower. It comes round again every 384 pixels, and the second oak is just as far along in one of those rounds, so it smokes as well.
-enum { OAK_AT = START * 256 + 400, OAK_HIGH = 40, OAK_WORD = (OAK_AT / 16 - 2) % (BACK_W / 16), OAK_SEEN = OAK_AT - 32 - 312 };   // the burnt limb on its right, where there is sky behind it, how many lines higher than the lowest smoke that is (at most KEPT - AGES), where its smoke is in the picture of the smoke, and where the left edge of the view is when that comes in
-static UWORD smoke_free;                                     // the others wait until then, as they would show in the clear sky
-static SMALL void plume_start(struct Plume *p) {
-    ULONG g = smoke_rnd(); p->size = 6 + (g & 7); { UWORD up = g >> 3 & 31; p->late = up * up * LATEST >> 10; }   // most of them start low down
-    p->life = 250 + (g >> 8 & 1023); p->age = 0; p->rest = AGES + LATEST + 4 + (g >> 17 & 255);   // about one in 900 lines runs out, for each of the four, so there is mostly one or none on its way up
-    for (UWORD i = 0; i < 4; i++) { p->at[i] = smoke_rnd(); p->by[i] = 0; }
-    for (UWORD tries = 12; tries; tries--) {                  // they may overlap, but not come out of the same fire
-        WORD at = (smoke_rnd() >> 9 & 127) * 20 >> 7; if (at == 19) at = 20; UWORD ok = 1; p->word = at;
-        for (struct Plume *q = plume; q != plume + PLUMES; q++) if (q != p && q->life) { WORD far = at - q->word; if (far < 0) far = -far; if (far > 12) far = 24 - far; if (far < 2) ok = 0; }
-        if (ok) break;
-    }
-}
 INLINE void plume_span(ULONG *to, WORD l, WORD r, ULONG f, ULONG g) { if (l < r) { const ULONG *m = edge_at(l), *n = edge_at(r); to[0] |= m[0] & ~n[0] & f; to[1] |= m[1] & ~n[1] & g; } }
 static void plume_line(struct Plume *p) {                      // the next line of a plume
-    ULONG *k = p->kept[smoke_row & (KEPT - 1)]; k[0] = k[1] = 0; if (tower_in && p->life > p->age + WISP) p->life = p->age + WISP;   // on the way to the tower the smoke thins out, which leaves time for unpacking that
-    if (p == plume) { if (!tower_in && p->age > WISP) p->age = WISP; } else if (!smoke_free) return;
-    if (++p->age >= p->life) { if (!tower_in && p->age >= p->life + p->rest) plume_start(p); return; }
-    ULONG g = smoke_rnd(); UWORD i = g & 3;
+    ULONG *k = p->kept[smoke_row & (KEPT - 1)]; k[0] = k[1] = 0; ULONG g = smoke_rnd(); UWORD i = g & 3;
     static const UWORD usual[4] = { 480, 1000, 1150, 2100 }; p->by[i] = usual[i] + (WORD)(((WORD)(g >> 2 & 255) - 128) * (i & 1 ? 5 : 3));
     WORD wave[4]; for (i = 0; i < 4; i++) wave[i] = smoke_sine[(p->at[i] += p->by[i]) >> 10];
-    WORD x = 32 + ((wave[0] * 10 + wave[1] * 5) >> 7), left = p->life - p->age, w = p->size * (WORD)(256 + wave[2] + (wave[3] >> 1)) >> 6;   // eighths of a pixel
-    if (p->age < WISP) w = w * p->age >> 6; if (left < WISP) w = w * left >> 6;
+    WORD x = MIDDLE + ((wave[0] * 4 + wave[1] * 2) >> 7), w = smoke_from[p->source].size * (WORD)(256 + wave[2] + (wave[3] >> 1)) >> 6;   // eighths of a pixel
     for (i = 0; i < 2; i++) { WORD e = p->rough[i] + (WORD)(g >> 10 & 15) - 7 + (g >> 18 & 1); g >>= 4; e -= e >> 3; p->rough[i] = e; }
     WORD l = x - ((w + (w * p->rough[0] >> 5)) >> 3), r = x + ((w + (w * p->rough[1] >> 5)) >> 3); g = smoke_rnd(); ULONG h = smoke_rnd();
     plume_span(k, l - 5, r + 5, g & h & h >> 5, g & ~h & g >> 7); plume_span(k, l - 2, r + 2, g, h); plume_span(k, l, r, 0xffffffff, 0xffffffff);
 }
+// A line of the smoke's picture is 2 words, then 384 pixels, then the same again. The 2 words are the end of the 384. Of the last words of a line only the first 20 of the second 384 pixels' are ever seen, so a plume that runs over the end of the first ones can also be there twice: the other time it starts before its line, where nobody looks
+INLINE UBYTE *ring_at(UWORD row) { return CHIP_SMOKE + muluw(row, SMOKE_ROW) + 4; }
+INLINE WORD again(UWORD word) { return word < 20 ? 48 : -48; }
+static void plume_show(struct Plume *p) {                      // copies all of it
+    UWORD lines = p->foot + 1; if (lines > STRIP_LINES) lines = STRIP_LINES;
+    UWORD to = p->foot + 1 - lines + risen, from = (smoke_row + 1 - lines) & (STRIP_LINES - 1); if (to >= SMOKE_ROWS) to -= SMOKE_ROWS; p->shown = 1;
+    while (lines) {
+        UWORD n = lines; if (n > SMOKE_ROWS - to) n = SMOKE_ROWS - to; if (n > STRIP_LINES - from) n = STRIP_LINES - from;
+        UBYTE *d = ring_at(to) + p->word * 2; blit_copy(d, p->strip + from * 2, 4, n, SMOKE_ROW - 8, 0); blit_copy(d + again(p->word), p->strip + from * 2, 4, n, SMOKE_ROW - 8, 0);
+        lines -= n; to += n; if (to == SMOKE_ROWS) to = 0; from = (from + n) & (STRIP_LINES - 1);
+    }
+}
+static void plume_hide(struct Plume *p) {
+    UBYTE *d = ring_at(0) + p->word * 2; p->shown = 0;
+    for (UWORD i = 0; i < 2; i++, d += again(p->word)) { volatile struct Custom *chips = wait_blit(); TWO(bltcon0) = 0x01000000; TWO(bltafwm) = ~0UL; chips->bltdmod = SMOKE_ROW - 8; chips->bltdpt = d; chips->bltsize = SMOKE_ROWS << 6 | 4; }
+}
+static void plume_goes_to(struct Plume *p, UWORD s) {
+    const struct Source *q = smoke_from + s; UWORD x = START * 256 + q->x; if (p->shown) plume_hide(p);
+    p->source = s; p->word = (x - 34) / 16 % (BACK_W / 16); p->foot = GROUND - ground_at(x) - q->up - SKY_TOP; if (p->word == 19 || p->foot >= SMOKE_ROWS - 1) stats.fault |= 64;
+}
+static void smoke_follow(WORD x) {                             // the plumes go along with the view. x: its left edge
+    while (first_source < SOURCES - PLUMES && x > START * 256 + ((smoke_from[first_source].x + smoke_from[first_source + PLUMES].x - 320) >> 1) + 8) { plume_goes_to(plume + (first_source & (PLUMES - 1)), first_source + PLUMES); first_source++; }
+    while (first_source && x < START * 256 + ((smoke_from[first_source - 1].x + smoke_from[first_source - 1 + PLUMES].x - 320) >> 1) - 8) { first_source--; plume_goes_to(plume + (first_source & (PLUMES - 1)), first_source); }
+    for (struct Plume *p = plume; p != plume + PLUMES; p++) if (p->shown) { WORD at = START * 256 + smoke_from[p->source].x - x; if (at < -26 - CLOSE_BY || at > 342 + CLOSE_BY) plume_hide(p); }   // first the ones that go, as another may need the same place
+    for (struct Plume *p = plume; p != plume + PLUMES; p++) if (!p->shown) { WORD at = START * 256 + smoke_from[p->source].x - x; if (at > -24 - CLOSE_BY && at < 340 + CLOSE_BY) plume_show(p); }
+}
 static void smoke_step(void) {
-    UWORD turn = smoke_turn++ & (PLUMES - 1), bottom = risen + SMOKE_LINES; if (bottom >= SMOKE_ROWS) bottom -= SMOKE_ROWS;   // the line below the lowest one that can be seen
-    if (!turn) { smoke_row++; if (++risen == SMOKE_ROWS) risen = 0; if (++bottom == SMOKE_ROWS) bottom = 0; ULONG *c = (ULONG *)(CHIP_SMOKE + muluw(bottom, SMOKE_ROW)); for (UWORD i = SMOKE_ROW / 4; i; i--) *c++ = 0; }
-    struct Plume *p = plume + turn; plume_line(p);
-    WORD at = bottom - 1 - p->late; if (at < 0) at += SMOKE_ROWS; UBYTE *c = CHIP_SMOKE + muluw(at, SMOKE_ROW) + 4 + p->word * 2; UWORD n = smoke_row - p->late; UBYTE *low = CHIP_SMOKE; UWORD far = p->word > 18;   // a line of the picture is 2 words, then 384 pixels, then the same again. The 2 words are the end of the 384
-    for (const ULONG *t = appear[0]; t < appear[AGES]; t += 48) {   // every third line: the others have their turn when it has moved up
-        n--; const ULONG *k = p->kept[n & (KEPT - 1)]; ULONG m = t[n & 15], a = k[0] & m, b = k[1] & m;
-        if (a) { a |= *(ULONG *)c; *(ULONG *)c = a; *(ULONG *)(c + 48) = a; } if (b) { b |= *(ULONG *)(c + 4); *(ULONG *)(c + 4) = b; *(ULONG *)(c + 52) = b; if (far) *(ULONG *)(c - 44) = b; }
-        n -= 2; c -= SMOKE_ROW * 3; if (c < low) c += SMOKE_BYTES;
+    UWORD turn = smoke_turn++ & (PLUMES - 1);
+    if (!turn) { smoke_row++; ULONG *c = (ULONG *)(ring_at(risen) - 4); if (++risen == SMOKE_ROWS) risen = 0; for (UWORD i = SMOKE_ROW / 4; i; i--) *c++ = 0; for (UWORD i = 0; i < PLUMES; i++) { ULONG *s = plume[i].strip + (smoke_row & (STRIP_LINES - 1)) * 2; s[0] = s[1] = 0; } }   // the line that was at the top is now the lowest
+    struct Plume *p = plume + turn; plume_line(p); UWORD n = smoke_row, at = p->foot + risen; if (at >= SMOKE_ROWS) at -= SMOKE_ROWS;
+    UBYTE *c = ring_at(at) + p->word * 2, *low = CHIP_SMOKE; const WORD by = again(p->word); const ULONG *in = cone[0]; const UWORD shown = p->shown;
+    for (const ULONG *t = appear[0]; t < appear[AGES]; t += 48, in += 6) {   // every third line: the others have their turn when it has moved up
+        const ULONG *k = p->kept[n & (KEPT - 1)]; ULONG m = t[n & 15], a = k[0] & m & in[0], b = k[1] & m & in[1], *s = p->strip + (n & (STRIP_LINES - 1)) * 2;
+        a |= s[0]; s[0] = a; b |= s[1]; s[1] = b; if (shown) { ((ULONG *)c)[0] = a; ((ULONG *)c)[1] = b; ULONG *d = (ULONG *)(c + by); d[0] = a; d[1] = b; }
+        n -= 3; c -= SMOKE_ROW * 3; if (c < low) c += SMOKE_BYTES;
     }
 }
 static SMALL void smoke_setup(void) {
-    step_words = chip(STEPS * 2);
-    for (UWORD i = 0; i < SWAYS; i++) sway_bytes[i] = smoke_sway[i & 63] << 4;
-    for (UWORD d = 0; d < 16; d++) { carry[d].n = 0; for (UWORD i = 0; i < LOOP; i++) { WORD by = ((d + smoke_sway[(i + 1) & 63]) >> 4) - ((d + smoke_sway[i]) >> 4); if (by) { if (carry[d].n == 8) stats.fault |= 64; else { carry[d].at[carry[d].n] = i; carry[d].by[carry[d].n++] = by * 2; } } } }
-    for (UWORD i = 0; i < STEPS; i++) step_words[i] = SMOKE_MOD + (smoke_stretch[(i + 1) & 63] - smoke_stretch[i & 63]) * SMOKE_ROW;
     for (UWORD i = 0; i <= 64; i++) { edge[i][0] = i < 32 ? 0xffffffff >> i : 0; edge[i][1] = i <= 32 ? 0xffffffff : i < 64 ? 0xffffffff >> (i - 32) : 0; }
+    memset(cone, 0, sizeof cone); for (UWORD i = 0; i < AGES; i++) plume_span(cone[i], MIDDLE - 3 - i, MIDDLE + 3 + i, 0xffffffff, 0xffffffff);
+    for (UWORD i = 0; i < 64 * BENDS; i++) sway_words[i] = smoke_sway[i] << 4;
     smoke_seed = 0x3b1d;
     memset(appear, 0, sizeof appear); for (UWORD y = 0; y < 16; y++) for (ULONG bit = 1; bit; bit <<= 1) { ULONG g = smoke_rnd() ^ smoke_rnd() >> 7, a = ((g >> 21 ^ g >> 3) & 31) * (AGES - 2) >> 5, b = ((g >> 26 ^ g >> 12) & 31) * (AGES - 2) >> 5; if (b < a) a = b; for (; a < AGES; a++) appear[a][y] |= bit; }   // more of them early on
-    memset(plume, 0, sizeof plume); for (UWORD i = 0; i < PLUMES; i++) { plume_start(plume + i); if (i) { plume[i].life = 0; plume[i].rest = i * 40; } }
-    smoke_free = 0; plume[0].word = OAK_WORD; plume[0].size = 13; plume[0].late = OAK_HIGH; plume[0].life = 30000;
-    risen = smoke_turn = smoke_row = 0; for (UWORD i = 0; i < SMOKE_ROWS * PLUMES; i++) smoke_step();
+    for (UWORD i = 0; i < PLUMES; i++) plume_strip[i] = chip(STRIP_LINES * 8);
+    water_chip = chip(sizeof ripple); memcpy(water_chip, ripple, sizeof ripple);
 }
-// The valley and the houses behind the street. The picture is as long as the stage, and packed. The bitplanes only hold the columns in view and one more on each side.
-// They are never moved: a line is STRIP_ROW bytes long, and further on in the stage the picture simply starts later in memory. Then a new column on the right takes the place of the one that has just gone out on the left, a line further down. So one word is drawn for each line and plane, every 64 pixels that she runs.
-enum { STRIP_ROW = 46, STRIP_LINE = STRIP_ROW * 3, STRIP_HAS = STRIP_ROW / 2, STRIP_FROM = 8, STRIP_LEFT = 12, STRIP_MOST = 132 };   // the column at the start of memory, the first one of the picture, and the furthest one there is room for
-static WORD strip_lo, strip_new; static UWORD strip_plane, strip_there;   // the first column that is there, the one being drawn, and how many of its planes are
-static void strip_draw(WORD c, UWORD p) {
-    WORD q = c - STRIP_LEFT; if (q < 0) q = 0; while (q >= STRIP_COLS) q -= STRIP_COLS;
-    const UWORD *s = strip + strip_at[q * 3 + p]; UBYTE *d = back_chip + p * STRIP_ROW + (c - STRIP_FROM) * 2, *e = d + STRIP_ROWS * STRIP_LINE;
-    while (d < e) { WORD n = *s++; if (n < 0) { n &= 0x7fff; UWORD v = *s++; do { *(UWORD *)d = v; d += STRIP_LINE; } while (--n); } else do { *(UWORD *)d = *s++; d += STRIP_LINE; } while (--n); }
+static SMALL void smoke_start(void) {                         // when it is known where the ground is. They are all there from the start
+    memset(plume, 0, sizeof plume); for (UWORD i = 0; i < PLUMES; i++) { struct Plume *p = plume + i; p->strip = plume_strip[i]; memset(p->strip, 0, STRIP_LINES * 8); plume_goes_to(p, i); for (UWORD k = 0; k < 4; k++) p->at[k] = smoke_rnd(); }
+    first_source = risen = smoke_turn = smoke_row = 0; for (UWORD i = 0; i < (STRIP_LINES + AGES) * PLUMES; i++) smoke_step();
 }
-static void strip_follow(WORD back_x) {                        // one plane of one column in each update
-    WORD lo = ((back_x + 15) >> 4) - 2; if (lo < STRIP_FROM) lo = STRIP_FROM; if (lo > STRIP_MOST - STRIP_HAS) lo = STRIP_MOST - STRIP_HAS;
-    if (!strip_there || lo > strip_lo + 2 || lo < strip_lo - 2) { strip_there = 1; strip_lo = lo; strip_plane = 0; for (WORD c = lo; c < lo + STRIP_HAS; c++) for (UWORD p = 0; p < 3; p++) strip_draw(c, p); return; }
-    if (!strip_plane) { if (lo == strip_lo) return; strip_new = lo > strip_lo ? strip_lo + STRIP_HAS : strip_lo - 1; }
-    strip_draw(strip_new, strip_plane); if (++strip_plane == 3) { strip_plane = 0; strip_lo += strip_new > strip_lo ? 1 : -1; }
-}
-// Here the lines count from where the sky starts, wherever that is on the screen
-INLINE UWORD *sky_at(struct CopList *l, UWORD y) { return line_at(l, y + DROP); }
-INLINE UWORD *back_slot(struct CopList *l, UWORD y) { return sky_at(l, y) + 4; }
-INLINE UWORD *step_slot(struct CopList *l, UWORD y) { return sky_at(l, y) + 25; }
-INLINE const UWORD *steps_in(UWORD *d, const UWORD *s, UWORD n, UWORD size) { do { d[0] = *s++; d[size] = *s++; d[size * 2] = *s++; d[size * 3] = *s++; d += size * 4; } while (--n); return s; }
-// The scroll of the back layer is the high half of the low byte, so adding to it goes round by itself
-INLINE const UBYTE *sways_in(UBYTE *d, const UBYTE *s, UWORD n, UWORD size, UBYTE add) {
-#define SWAY(i) a = *s++; a += add; d[size * 2 * i] = a;
-    UBYTE a; for (; n >= 4; n -= 4, d += size * 16) { SWAY(0) SWAY(1) SWAY(2) SWAY(3) SWAY(4) SWAY(5) SWAY(6) SWAY(7) } for (; n; n--, d += size * 4) { SWAY(0) SWAY(1) } return s;
-}
+// On each line, where the first of the two words that change is, the second, and the modulo
+INLINE UWORD *back_slot(struct CopList *l, UWORD y) { return line_at(l, y) + 4; }
+INLINE UWORD *step_slot(struct CopList *l, UWORD y) { return line_at(l, y) + 27; }
+enum { SLOT_B = 9 };
 static void patch_back(struct CopList *l, const struct View *v) {
-    // The houses move at the speed of the background, and the smoke at the street's, as it comes from the fires there.
-    // At the start of the street the sky is clear. The smoke of the burnt oak waits just outside the picture, until the view gets to where it comes in together with the tree
-    WORD sx = v->x; if (!smoke_free) { if (sx < OAK_SEEN) sx = OAK_SEEN; else smoke_free = 1; }
-    WORD at = ((v->back_x + 15) >> 4) - 1; UWORD front = -v->x & 15, d = -sx & 15, bw = ((sx + 15) >> 4) - 1; while (bw >= BACK_W / 16) bw -= BACK_W / 16; const UBYTE add = d << 4 | front, houses_add = (-v->back_x & 15) << 4 | front;
-    UWORD *t = sky_at(l, 0); struct Moved *m = l->steps;
-    while (m != l->moves) { m--; *m->at = m->was; }              // the modulos: first as they were without the changes below
-    if (l->stretch != stretch_at) {
-        const UWORD *s = step_words + stretch_at; l->stretch = stretch_at; s = steps_in(t + 25, s, SMOKE_LINES / 4, BLOCK_S); { UWORD *d = t + 25 + (SMOKE_LINES - 2) * BLOCK_S; d[0] = *s++; d[BLOCK_S] = *s; }
-    }
-    { const UBYTE *w = sway_bytes + sway_at; *l->scroll = (UBYTE)(*w++ + add);   // the scroll, on odd lines. The front layer's part of it is the same on all of them
-      w = sways_in((UBYTE *)(t + BLOCK_S + 5) + 1, w, SMOKE_LINES / 4, BLOCK_S * 2, add); ((UBYTE *)(t + (SMOKE_LINES - 1) * BLOCK_S + 5))[1] = *w + add; }
-    for (UWORD i = 0; i < carry[d].n; i++) { UWORD y = ((carry[d].at[i] - sway_at) & 63) * 2; for (; y < SMOKE_LINES; y += LOOP * 2) { UWORD *p = step_slot(l, y); m->at = p; m->was = *p; m++; *p -= carry[d].by[i]; } }
-    // The lowest line is always the newest one, however much the lines above it are stretched
-    WORD off = risen - smoke_stretch[(SMOKE_LINES + stretch_at) & 63], first = off + smoke_stretch[stretch_at]; if (first < 0) { first += SMOKE_ROWS; off += SMOKE_ROWS; } else if (first >= SMOKE_ROWS) { first -= SMOKE_ROWS; off -= SMOKE_ROWS; }
-    WORD y = SMOKE_ROWS - off - AHEAD_MOST, end = off + SMOKE_LINES + smoke_stretch[(SMOKE_LINES + stretch_at) & 63]; if (y < 1) y = 1;
-    while (y < SMOKE_LINES && off + y + smoke_stretch[(y + stretch_at) & 63] < SMOKE_ROWS) y++;     // the line where the ring starts again
+    const UWORD front = -v->x & 15, add = front << 4 | front; UWORD bw = ((v->x + 15) >> 4) - 1; while (bw >= BACK_W / 16) bw -= BACK_W / 16;
+    struct Moved *m = l->steps; while (m != l->moves) { m--; *m->at = m->was; }              // the modulos: first as they were without the changes below
+    // The scroll of the back layer is the high half of the byte. What it has over 16 goes to the modulo of the line before
+    const UWORD *w = sway_words + muluw(sway_at, BENDS), limit = 256 - add; UWORD c = *w++, over = c >= limit; *l->scroll = (UBYTE)(c + add);
+    UWORD first = risen + v->y - SKY_TOP; if (first >= SMOKE_ROWS) first -= SMOKE_ROWS;
+    ULONG smoke = (ULONG)ring_at(first) + bw * 2; if (over) smoke -= 2; put_ptr(l->planes + 4, smoke); put_ptr(l->planes + 12, smoke);
+    { UBYTE *d = (UBYTE *)(back_slot(l, 1) + 1) + 1; UWORD n = BENDS - 1, now = over;   // one loop for the lines that stay below 16 pixels, and one for the others
+      for (;;) {
+          if (!now) { while (c = *w, c < limit) { w++; c += add; *d = c; d += BLOCK_S * 4; if (!--n) break; } } else { while (c = *w, c >= limit) { w++; c += add; *d = c; d += BLOCK_S * 4; if (!--n) break; } }
+          if (!n) break; now ^= 1; UWORD *p = (UWORD *)(d - 1) - 5 - (BLOCK_S - 27); m->at = p; m->was = *p; m++; *p += now ? -2 : 2;
+      } over = now; }
+    UWORD y = SMOKE_ROWS - first, end = first + SMOKE_LINES;   // the line where the ring starts again
     if (y < SMOKE_LINES) { UWORD *p = step_slot(l, y - 1); m->at = p; m->was = *p; m++; *p -= SMOKE_BYTES; end -= SMOKE_ROWS; }
-    ULONG smoke = (ULONG)CHIP_SMOKE + 4 + bw * 2, houses = (ULONG)back_chip + muluw(v->back_y - ABOVE, STRIP_LINE) + (at - STRIP_FROM) * 2;
-    { UWORD *p = step_slot(l, SMOKE_LINES - 1); m->at = p; m->was = *p; m++; *p += (UWORD)(houses - STRIP_LINE * 2 - (smoke + muluw(end, SMOKE_ROW) - ((d + smoke_sway[(sway_at + SMOKE_LINES / 2) & 63]) >> 4) * 2)); }   // to the houses, which can be in the next 64 KB: the modulo gets both planes there, and then the copper sets the low half of the address for the second one
-    l->steps = m;
-    smoke += muluw(first, SMOKE_ROW); smoke -= ((d + smoke_sway[sway_at]) >> 4) * 2; { ULONG none = (ULONG)CHIP_SMOKE + SMOKE_BYTES; if (l->up < DROP) { t[17 - BLOCK] = smoke - none - 42; smoke = none; } }   // above the smoke is an empty line, over and over, and the last of them leads to it
-    put_ptr(l->planes + 4, smoke); put_ptr(l->planes + 12, smoke);
-    back_slot(l, SPLIT - 2)[1] = houses - STRIP_LINE * 2 + STRIP_ROW; put_ptr(l->planes + 20, houses + (SKY_LINES - SPLIT) * STRIP_LINE + STRIP_ROW * 2); back_slot(l, SPLIT - 1)[1] = houses_add;
+    const ULONG pic = (ULONG)back_chip; { UWORD *p = step_slot(l, SMOKE_LINES - 1); m->at = p; m->was = *p; m++; *p += (UWORD)(pic - ((ULONG)ring_at(0) + muluw(end, SMOKE_ROW) + bw * 2 - (over ? 2 : 0))); }   // to the picture, which can be in the next 64 KB: the modulo gets both planes there, and then the copper sets the low half of the address for the second one
+    l->steps = m; back_slot(l, SPLIT - 2)[1] = pic + PIC_ROW; put_ptr(l->planes + 20, pic + (THIRD - (SPLIT - 2)) * PIC_LINE + PIC_ROW * 2); back_slot(l, SPLIT)[1] = PIC_AT | front;
+    volatile struct Custom *chips = wait_blit(); TWO(bltcon0) = 0x09fc0000; TWO(bltafwm) = ~0UL; chips->bltbdat = front; chips->bltamod = 0; chips->bltdmod = BLOCK_S * 2 - 2;   // the water: how far each line is moved, together with the scroll of the front layer
+    chips->bltapt = (APTR)(water_chip + muluw(cfg.tick >> 3 & 15, WATER_LINES)); chips->bltdpt = line_at(l, WATER_AT) + SLOT_B; chips->bltsize = WATER_LINES << 6 | 1;
 }
 // An ember is one pixel of sprite 6 or 7, above the figures: the copper places the sprite on the line before, gives it the pixel, and takes it away again.
 // Each sprite's embers rise together, one behind the other, so two of them never want the same line. How far one has drifted depends on how high it is.
@@ -129,7 +111,7 @@ static SMALL void embers_start(void) {
         for (WORD y = 0; y < EMBER_TOP + EMBER_RUN + 4; y++) drift[k][y] = ember_swing[(k ? 128 : 64) + ((y * 3 >> k) & 63)] + ember_swing[y * (k ? 5 : 7) & 63] - ((EMBER_RUN - y) >> 3);   // the wind takes them to the left
     }
 }
-static void sky_step(UWORD t, UWORD over, UWORD busy) { if (!(t & (busy ? 3 : over))) smoke_step(); sway_at = t * 3 >> 3 & 63; /* the stretching waits while the figures are on top of each other, as then there is the least time. After a long update the smoke rises more slowly as well */ if (!over && !busy) stretch_at = ++stretch_time >> 2 & 63; }
+static void sky_step(UWORD t, UWORD over, UWORD busy) { if (!(t & (busy ? 3 : over))) smoke_step(); sway_at = t * 3 >> 4 & 63; }   // after a long update the smoke rises more slowly
 static void embers_undo(struct CopList *l) {
     const struct Lit *q = l->lit, *e = l->lits; l->lits = l->lit; if (l->own) { *(ULONG *)l->own = OFF; l->own = 0; }
     for (; q != e; q++) { UBYTE *p = q->at; UWORD s = q->stride; *(ULONG *)p = OFF; p += s; *(UWORD *)(p + 6) = 0; *(UWORD *)(p + 10) = 0; }
@@ -140,14 +122,14 @@ INLINE struct Lit *embers_of(struct Lit *q, UBYTE *lines, UWORD low, UWORD red, 
         UWORD y = e->y - up; if (y < EMBER_TOP) { y += EMBER_RUN; e->x = ember_x(); } e->y = y; if (y >= low || !((y + n) & 28) || y - 1 == red) continue;   // it gutters now and then
         UWORD x = e->x + way[y]; if (x < 128 || x > 443) continue; UWORD bit = k ? 0xc000 : 0x8000; if (x & 1) bit >>= 1;   // the faster ones are nearer, and 2 pixels wide
         ULONG at = place | x >> 1;
-        const UWORD s = BLOCK_S * 2; UBYTE *p = lines + slot_at[y - 1 + DROP] + k * 12; *(ULONG *)p = at; q->at = p; q->stride = s; q++; p += s + 10; *(UWORD *)p = bit;
+        const UWORD s = BLOCK_S * 2; UBYTE *p = lines + slot_at[y - 1] + k * 12; *(ULONG *)p = at; q->at = p; q->stride = s; q++; p += s + 10; *(UWORD *)p = bit;
     }
     return q;
 }
 static void embers_draw(struct CopList *l) {
     // Their red is in the colour that the torch and the heroine's hair have as orange. The copper changes it back before the first of those
-    WORD top = (l == list ? list[1] : list[0]).sprpos[1] >> 8, her_top = top ? top - TOP + l->up - DROP - JUMPS : 999; UWORD low = l->sw - DROP - 1, red = low + 1; if (low > SKY_LINES - 2) low = SKY_LINES - 2; UBYTE *lines = (UBYTE *)l->lines;
-    if (her_top < EMBER_TOP) her_top = EMBER_TOP; if (her_top < (WORD)red) red = her_top; if (red > SKY_LINES - 2) red = SKY_LINES - 2;
-    l->own = slots(l, red + DROP); l->own[0] = 0x1ba; l->own[1] = pal_hero[12];
+    WORD top = (l == list ? list[1] : list[0]).sprpos[1] >> 8, her_top = top ? top - TOP - JUMPS : 999; UWORD low = l->sw - 1, red = low + 1; if (low > LOW_LINES - 2) low = LOW_LINES - 2; UBYTE *lines = (UBYTE *)l->lines;
+    if (her_top < EMBER_TOP) her_top = EMBER_TOP; if (her_top < (WORD)red) red = her_top; if (red > LOW_LINES - 2) red = LOW_LINES - 2;
+    l->own = slots(l, red); l->own[0] = 0x1ba; l->own[1] = pal_hero[12];
     l->lits = embers_of(embers_of(l->lits, lines, low, red, 0), lines, low, 0xffff, 1);
 }

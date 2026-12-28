@@ -174,22 +174,25 @@ The map holds half of where each tile starts, in 16 bits, so it reaches 128 KB, 
 - **The tower is kept packed,** in 6 KB among the street's own tiles. Halfway through the village it is unpacked over the tiles that only the first part of the street used, 448 bytes in each update, or 128 in a long one. From then on she can't go back there. [`tower.h`](../prototype/step2/src/tower.h) does this.
 - **The gate has 16 tiles of its own,** drawn again by the blitter whenever it moves: the archway, and in it the gate, as far up as it is.
 - **Pieces are placed on steps of 16 pixels** wherever they can be, and houses share the tiles of their walls and thatch. The wall under the street repeats every 64 pixels and 32 lines, and the road rises in steps of 16, so that the stones interlock on the slopes too.
-- **Chip RAM is the limit now:** about 13 KB are left in the village, or 135 tiles.
+- **Chip RAM is the limit now:** about 21 KB are left in the village, or 220 tiles.
 
 ### The village's background
 
-**It is 1,280 pixels long, as long as the stage needs, so nothing in it comes twice.** The forest's is 384 pixels and repeats. It scrolls at a quarter of the speed of the street. [`village.py`](../art/village/village.py) draws it, and [`sky.h`](../prototype/step2/src/sky.h) shows it.
+**It is one picture, the crossing at last light, that stays where it is on the screen.** It has a river, a bridge, a mill and a burning village on the far bank, in 7 colours and the sky's. Until 2026-12-28 the background was 1,280 pixels long and scrolled at a quarter of the speed of the street. [`crossing.py`](../art/village/crossing.py) has the picture's colours, the river and the places that smoke, and [`sky.h`](../prototype/step2/src/sky.h) shows it.
 
-- **Only what is in view is in chip RAM,** as 23 columns of 16 pixels. The whole picture is in the expansion, packed to 10 KB. As she runs, a new column on the right takes the place of the one that went out on the left, one bitplane in each update.
-- **It has 7 colours and the sky from line 165 down,** with a third bitplane, and 3 above that. Each line also changes one of the colours. The copper used to draw a tower far away above that line. It was taken out on 2026-12-28.
-- **The third bitplane is off behind the stones of the street,** where nobody would see it. It slows down the processor and the blitter.
-- **In long updates, what can wait does:** the glow of the embers, some of the smoke, the colours and the next column.
+- **The river isn't stored.** Each of its lines is a line of the picture, from the bottom up, or one of 6 streaks. The copper's modulo picks it. The picture is 12 pixels wider than the screen on each side, so the scroll can move each line on its own, and the water ripples. One blit in each update writes the scroll of those 35 lines.
+- **Above the picture, both planes of the back layer show one bitplane of smoke.** It is a ring of 152 lines that moves with the street. The copper makes it sway.
+- **All smoke comes from something that burns.** There are 13 such places, over lit windows, hearths and burnt roofs. In three roofs it starts low in the hole, and is seen through the rafters.
+- **Four plumes serve all 13.** Each goes on rising in a strip of its own, 64 pixels wide. When a place is about to come into view, the blitter copies a plume there, whole. When it is out of view, the plume goes to the next place along the street. Two places must not need the same part of the ring at once, which `crossing.py` checks.
+- **The third bitplane starts at line 111,** where the picture first needs it. It slows down the processor and the blitter. It then stays on down to the bottom.
+- **In long updates, the smoke waits.** So does the glow of the embers.
 
 ### A street that rises
 
 - **Heights are in steps of 16 pixels between sections,** so the pieces on the higher street use the same tiles. The slopes share theirs too.
-- **The whole copper list moves with the street,** up and down, so the sky, the smoke and the houses in the background keep their places behind it, and a house has the same colours at any height. Nothing is shown above the top of the sky.
-- **The smoke moves sideways as fast as the street.** The first plume comes into view with the first burnt tree, so it seems to rise from it.
+- **The sky and the crossing stay where they are on the screen,** and the smoke moves with the street, sideways and up and down. Until 2026-12-28 the whole copper list went up and down with the street.
+- **The street's own colours move with it,** so a house has the same colours at any height.
+- **On a roof the view is up to 20 lines higher,** so the bottom of the smoke in a burnt roof would be behind the picture. It fades out over 10 lines there.
 - **The gold of the fires fades to moonlight** at the tower, a few lines in each update.
 - **The embers glow by changing their one colour** in that table, up and down in about 2 seconds. The beast's claws use the same colour, so they glow too.
 

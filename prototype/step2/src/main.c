@@ -450,27 +450,24 @@ static void hero_pose(UWORD frame, UWORD left) {
 
 // ---- the copper list: sprites, picture addresses, then the same five instructions for each line -----
 // sw: the line where sprites 6 and 7 change from the sky to the figures. was_y, was_e: the lines the beast's sprite and the brother's took. moved: the words that place them, to undo
-struct CopList { UWORD glow, *ember, *ash, *deep, thin, turn; WORD sw, was_y[2], was_e[2]; UWORD *moved[20], **last, *mem, *planes, *scroll, *sprptr, *sprpos, *lines, *side; WORD back_y, front_y; UWORD *patched; UWORD patched_was; struct Lit { UBYTE *at; UWORD stride; } lit[40], *lits; UWORD stretch; struct Moved { UWORD *at, was; } moves[48], *steps; UWORD *own; UWORD *pips, pips_show; WORD pips_at; UWORD pips_row, up, *enter; };
+struct CopList { UWORD glow, *ember, *ash, thin, turn; WORD sw, was_y[2], was_e[2]; UWORD *moved[20], **last, *mem, *planes, *scroll, *sprptr, *sprpos, *lines, *side; WORD back_y, front_y; UWORD *patched; UWORD patched_was; struct Lit { UBYTE *at; UWORD stride; } lit[40], *lits; struct Moved { UWORD *at, was; } moves[48], *steps; UWORD *own; UWORD *pips, pips_show; WORD pips_at; UWORD pips_row; };
 static struct CopList list[2]; static UBYTE *back_chip; static UWORD *back_cols, *front_cols;
-enum { EDGES = 4, BACK_MOD = BACK_ROW * 2 - 42, STRIP_MOD = 46 * 3 - 42 };
+enum { EDGES = 4, BACK_MOD = BACK_ROW * 2 - 42, SMOKE_MOD = SMOKE_ROW - 42 };
 #ifndef EDGE_R
 #define EDGE_R 0xdd
 #define EDGE_S 0xdb
 #define EDGE_L 0x3f
 #endif
 // The lines come in five lengths, in words. The first three show some sky, so only they have to change it. In the forest:
-// In the village the whole list goes up and down with the street, as all of it belongs there: the sky, the smoke, the houses and the colours. So it has DROP lines more at the top, of plain sky, and starts at one of them. See slide.
-// So a line here is not always a line of the screen: the list's line is up more than that. In the forest that is always 0.
 //   16 words    wait for the right edge, black, a back colour, a front colour, two words for the stars and moon, wait for the left edge, the sky. So the borders are black
 //   24          from B_AT down, where the beast and brother can be: the same, but six words for sprites 6 and 7
 //   34          from SUN_AT down: and one more wait, then four colours of the sky one after another, that draw the sun. See convert.py
-// The village has a modulo as well on each of these, for the smoke: 18 above the smoke, and 26 from there on. The last of them has more, for the houses' third plane. See sky.h
+// In the village they all have 28, down to where the hearts can start: wait for the right edge, black, a back colour or something else for the back layer, a front colour, another one for the back layer, the six words, wait for the left edge, the sky, and the modulo of the back layer. See crossing.py and sky.h
 // MID_BLOCK, down to where the hearts can start: wait, a back colour, a front colour, and the six words. LOW_BLOCK has room for two words, which they use.
 enum { PIPS_AT = 232, PIP_ROWS = 2 };                          // in the front layer: the two lines that set up the hearts, which start just below. See pips.h
-enum { SKY_LINES = SKY_ENDS, LOW_LINES = PIPS_AT - ABOVE - 18, B_AT = 72 - ABOVE, SUN_AT = 139 - ABOVE, BLOCK = 18, BLOCK_S = 26, DROP = 56, LIST_LINES = PIC_LINES + DROP, NO_LINE = 999, MID_BLOCK = 18, LOW_BLOCK = 10, FOREST_LIST = 10888, VILLAGE_LIST = 16400 };
-static const struct Lay { UWORD from[2], size[3]; } lays[STAGES] = { { { B_AT, SUN_AT }, { 16, 24, 34 } }, { { DROP, DROP + SKY_LINES }, { BLOCK, BLOCK_S, BLOCK_S } } };   // the lines where the length changes, and the lengths
-_Static_assert(DROP == B_AT, "both stages have the six words from this line on");
-static UWORD line_off[LIST_LINES + 1];                                    // in bytes from the first line
+enum { SKY_LINES = SKY_ENDS, LOW_LINES = PIPS_AT - ABOVE - 18, B_AT = 72 - ABOVE, SUN_AT = 139 - ABOVE, BLOCK_S = 28, NO_LINE = 999, MID_BLOCK = 18, LOW_BLOCK = 10, FOREST_LIST = 10888, VILLAGE_LIST = 12400 };
+static const struct Lay { UWORD from[2], size[3]; } lays[STAGES] = { { { B_AT, SUN_AT }, { 16, 24, 34 } }, { { LOW_LINES, LOW_LINES }, { BLOCK_S, BLOCK_S, BLOCK_S } } };   // the lines where the length changes, and the lengths
+static UWORD line_off[PIC_LINES + 1];                                    // in bytes from the first line
 INLINE UWORD *line_at(const struct CopList *l, UWORD i) {
     return (UWORD *)((UBYTE *)l->lines + line_off[i]);
 }
@@ -482,14 +479,13 @@ static UWORD star_def[PIC_LINES][3];                                 // what spr
 // the six words: place, high, low for sprite 6, then for sprite 7. Low goes last, because it switches the sprite on
 static const UWORD slot_reg[6] = { 0x170, 0x176, 0x174, 0x178, 0x17e, 0x17c };
 static struct Star { UWORD at, bits, y; } star_play[STARS + 2];   // in the order they flicker, and where the first of each one's words is
-static UWORD slot_at[LIST_LINES];                                     // in bytes from the first line
+static UWORD slot_at[PIC_LINES];                                     // in bytes from the first line
 INLINE UWORD *slots(const struct CopList *l, UWORD i) { return (UWORD *)((UBYTE *)l->lines + slot_at[i]); }
-INLINE UWORD list_drop(void) { return stage == VILLAGE ? DROP : 0; }
-INLINE UWORD sky_end(void) { return SKY_LINES + list_drop(); }
-INLINE UWORD low_from(void) { return LOW_LINES + list_drop(); }
+INLINE UWORD sky_end(void) { return stage == VILLAGE ? LOW_LINES : SKY_LINES; }   // from this line on, black is the colour of the sky
+INLINE WORD first_slot(void) { return stage == VILLAGE ? 2 : B_AT + 2; }          // the first line where the beast's and the brother's sprites can start
 INLINE UWORD stride(UWORD i) { return i >= sky_end() ? MID_BLOCK : stage == VILLAGE ? BLOCK_S : i < SUN_AT ? 24 : 34; }
-INLINE UWORD seg_end(UWORD i) { UWORD e = lays[stage].from[1]; return i >= sky_end() ? low_from() : i < e ? e : sky_end(); }
-struct View { WORD x, y, back_x, back_y, front_y, hop; };      // front_y: the first of the front layer's colours. In the village they go up with the street. hop: the part of y that is from how high up she is: 16 on the ground, and less further up. The rest follows the road uphill
+INLINE UWORD seg_end(UWORD i) { UWORD e = lays[stage].from[1]; return i >= sky_end() ? LOW_LINES : i < e ? e : sky_end(); }
+struct View { WORD x, y, back_x, back_y, front_y, hop; };      // front_y: the first of the front layer's colours. hop: the part of y that is from how high up she is: 16 on the ground, and less further up. The rest follows the road uphill
 INLINE void put_ptr(UWORD *c, ULONG a) { c[1] = a >> 16; c[3] = a; }
 #include "pips.h"
 INLINE UWORD *six_words(struct CopList *l, UWORD *c, UWORD i) { slot_at[i] = (UBYTE *)c - (UBYTE *)l->lines; for (UWORD k = 0; k < 6; k++) { *c++ = k % 3 ? slot_reg[k] : 0x1fe; *c++ = 0; } return c; }
@@ -504,34 +500,27 @@ static UWORD *forest_line(struct CopList *l, UWORD *c, UWORD i, UWORD sky) {   /
     if (i >= SUN_AT) { const UWORD *q = sun_table + (i - SUN_AT) * 5; *c++ = ((TOP + i) & 255) << 8 | (*q ? *q : 1); *c++ = 0xfffe; for (UWORD k = 1; k < 5; k++) { *c++ = *q ? sky : 0x1fe; *c++ = q[k]; } }
     return c;
 }
-static UWORD *village_line(struct CopList *l, UWORD *c, WORD i, UWORD sky) {   // i is negative above the place where the sky starts when the view is at its lowest
-    *c++ = sky; *c++ = 0; UWORD blue = i >= SKY_LINES - 1 ? 0 : sky_table[i < 0 ? 0 : i];
-    if (i < 0) { *c++ = 0x1fe; *c++ = 0; } else if (i < SPLIT - 2 && !(i & 1)) { *c++ = back_table[(i + ABOVE) * 2]; *c++ = back_table[(i + ABOVE) * 2 + 1]; } else { *c++ = i == SPLIT - 2 ? 0x0ee : i < SPLIT ? 0x102 : 0x1fe; *c++ = 0; }   // where the smoke gives way to the houses: see patch_back
-    *c++ = 0x1fe; *c++ = 0;
-    if (i < 0) for (UWORD k = 0; k < 2; k++) { *c++ = 0x1fe; *c++ = 0; } else c = six_words(l, c, i + DROP);
-    *c++ = EDGE_L; *c++ = 0xfffe; *c++ = sky; *c++ = blue;
-    *c++ = 0x10a; *c++ = i < 0 ? -42 : i < SPLIT - 2 ? SMOKE_ROW - 42 : STRIP_MOD;   // above the smoke the same empty line comes again and again
-    if (i == SKY_LINES - 1) { *c++ = EDGE_R; *c++ = 0xfffe; *c++ = 0x100; l->deep = c; *c++ = 0x6600; }   // from the next line on, the back layer has a third plane, so 7 colours
-    return c;
+static UWORD *village_line(struct CopList *l, UWORD *c, UWORD i, UWORD sky) {
+    *c++ = sky; *c++ = 0; *c++ = back_table[(i + ABOVE) * 2]; *c++ = back_table[(i + ABOVE) * 2 + 1]; *c++ = 0x1fe; *c++ = 0; *c++ = i >= WATER_AT && i < WATER_AT + WATER_LINES ? 0x102 : words_b[i * 2]; *c++ = words_b[i * 2 + 1];
+    c = six_words(l, c, i); *c++ = ((TOP + i) & 255) << 8 | EDGE_L; *c++ = 0xfffe; *c++ = sky; *c++ = sky_table[i]; *c++ = 0x10a; *c++ = i < SPLIT - 2 ? SMOKE_MOD : row_mod[i - (SPLIT - 2)]; return c;
 }
 static SMALL void build_list(struct CopList *l) {
     UWORD size = stage ? VILLAGE_LIST : FOREST_LIST, *c = l->mem = chip(size), sky = cfg.bars ? 0x1fe : 0x180; l->side = chip(64); l->back_y = l->front_y = -1; l->patched = 0; l->thin = l->turn = l->glow = 0;
-    l->up = stage ? 0xffff : 0; l->sw = NO_LINE; l->was_y[0] = l->was_y[1] = l->was_e[0] = l->was_e[1] = 0; l->last = l->moved; *c++ = 0x104; *c++ = stage ? 0x23 : 0x1b; l->lits = l->lit; l->stretch = 99; l->steps = l->moves; l->own = 0;   // the embers go behind the front layer and in front of the back one
+    l->sw = NO_LINE; l->was_y[0] = l->was_y[1] = l->was_e[0] = l->was_e[1] = 0; l->last = l->moved; *c++ = 0x104; *c++ = stage ? 0x23 : 0x1b; l->lits = l->lit; l->steps = l->moves; l->own = 0;   // the embers go behind the front layer and in front of the back one
     *c++ = 0x084; *c++ = (ULONG)l->side >> 16; *c++ = 0x086; *c++ = (ULONG)l->side; { for (UWORD i = 0; i < 12; i++) { *c++ = 0x1a2 + i * 2; *c++ = pal_hero[i]; } }   // the hearts change these, and impact.h
     l->ember = 0; for (UWORD i = 0; i < 7; i++) { *c++ = 0x182 + i * 2; if (stage == VILLAGE && 0x182 + i * 2 == EMBER_REG) l->ember = c; if (stage == VILLAGE && 0x182 + i * 2 == ASH_REG) l->ash = c; *c++ = pal_front[i]; }   // the front colours as they are at the top
     for (UWORD i = 0; i < (stage ? 7 : 3); i++) { *c++ = 0x192 + i * 2; *c++ = stage ? strip_top[i] : back_top[i]; }
-    if (stage == VILLAGE) { *c++ = 0x1ba; *c++ = 0xe10; *c++ = 0x10a; *c++ = SMOKE_ROW - 42; *c++ = 0x100; *c++ = 0x5600; }   // the embers' red, and the first line of smoke. Not before the heroine's colours, as impact.h counts from the top
+    if (stage == VILLAGE) { *c++ = 0x1ba; *c++ = 0xe10; *c++ = 0x10a; *c++ = SMOKE_MOD; *c++ = 0x100; *c++ = 0x5600; }   // the embers' red, and the first line of smoke. Not before the heroine's colours, as impact.h counts from the top
     l->sprptr = c; for (UWORD i = 0; i < 16; i++) { *c++ = 0x120 + i * 2; *c++ = 0; }
     l->scroll = c + 1; *c++ = 0x102; *c++ = 0;
     l->planes = c; for (UWORD i = 0; i < (stage ? 12 : 10); i++) { *c++ = 0x0e0 + i * 2; *c++ = 0; }
     *c++ = 20 << 8 | 0x41; *c++ = 0xfffe;                      // the sprites have loaded their empty headers: now place them by hand
     l->sprpos = c; for (UWORD i = 0; i < 8; i++) { *c++ = 0x140 + i * 8; *c++ = 0; *c++ = 0x142 + i * 8; *c++ = 0; }
     if (stage == VILLAGE) { *c++ = 0x174; *c++ = 0; *c++ = 0x17c; *c++ = 0; }   // switches sprites 6 and 7 on, with nothing in them
-    if (stage == VILLAGE) { *c++ = 0x086; l->enter = c; *c++ = 0; *c++ = 0x08a; *c++ = 0; }   // to the line where it starts
-    l->lines = c; const UWORD lines = PIC_LINES + list_drop(), low = low_from();
+    l->lines = c; const UWORD lines = PIC_LINES, low = LOW_LINES;
     for (UWORD i = 0; i < lines; i++) {
         line_off[i] = (UBYTE *)c - (UBYTE *)l->lines; *c++ = ((TOP - 1 + i) & 255) << 8 | EDGE_R; *c++ = 0xfffe;
-        if (i < sky_end()) { c = stage ? village_line(l, c, i - DROP, sky) : forest_line(l, c, i, sky); continue; }
+        if (i < sky_end()) { c = stage ? village_line(l, c, i, sky) : forest_line(l, c, i, sky); continue; }
         for (UWORD k = i < low ? 2 : 4; k; k--) { *c++ = 0x1fe; *c++ = 0; } if (i < low) c = six_words(l, c, i);
     }
     line_off[lines] = (UBYTE *)c - (UBYTE *)l->lines; *c++ = ((TOP + PIC_LINES - 1) & 255) << 8 | EDGE_R; *c++ = 0xfffe; *c++ = sky; *c++ = 0; *c++ = 0xffff; *c++ = 0xfffe;
@@ -603,7 +592,7 @@ static void acc_blank(struct CopList *l, UWORD who, WORD y, WORD e) { const UWOR
 INLINE void acc_move(struct CopList *l, UBYTE *base, ULONG reg, WORD y, WORD x) { UWORD *q = (UWORD *)(base + slot_at[y]); if (x < 50 || x > 232) x = 0; *(ULONG *)q = reg | (UWORD)x; *l->last++ = q; }
 static void acc_draw(struct CopList *l, UWORD who, WORD y, WORD e, const UWORD *s, const struct Accent *a, WORD x) {   // e: where it has to stop
     UBYTE *base = (UBYTE *)l->lines + (who ? 0 : 12); ULONG reg = who ? 0x1700000 : 0x1780000; const WORD *m = &a->move[0].line; WORD y0 = y, x0 = 0, t;
-    if (y < B_AT + 2) { s += (B_AT + 2 - y) * 3; y = B_AT + 2; } if (y >= e) return;
+    if (y < first_slot()) { s += (first_slot() - y) * 3; y = first_slot(); } if (y >= e) return;
     while (t = y0 + *m, t <= y) { x0 = m[1]; m += 2; }
     acc_move(l, base, reg, y, x + x0); for (; t < e; m += 2, t = y0 + *m) acc_move(l, base, reg, t, x + m[1]);
     acc_lines(l, who, y, e - y, s);
@@ -612,29 +601,29 @@ static void star_line(struct CopList *l, UWORD y, UWORD on) { UWORD *q = slots(l
 static void accents(struct CopList *l) {
     { UWORD **p = l->moved, **last = l->last; while (p != last) **p++ = 0x1fe; l->last = l->moved; }
     WORD oy[2], oe[2]; for (UWORD i = 0; i < 2; i++) { oy[i] = l->was_y[i]; oe[i] = l->was_e[i]; l->was_y[i] = l->was_e[i] = 0; }
-    const WORD LOW = low_from(), up = l->up; WORD old = l->sw; if (old < NO_LINE) { UWORD *q = slots(l, old); q[6] = 0x1fe; q[7] = 0; q[8] = 0x17e; q[9] = 0; q[10] = 0x17c; q[11] = 0; }
+    const WORD LOW = LOW_LINES; WORD old = l->sw; if (old < NO_LINE) { UWORD *q = slots(l, old); q[6] = 0x1fe; q[7] = 0; q[8] = 0x17e; q[9] = 0; q[10] = 0x17c; q[11] = 0; }
     UWORD ib = acc_b.frame * 2 + (acc_b.left != 0), ir = acc_r.frame * 2 + (acc_r.left != 0); const struct Accent *ab = &beast_accent[ib], *ar = &brother_accent[ir];
-    WORD yb = acc_b.y + ab->dy + up, eb = yb + ab->n, yr = acc_r.y + ar->dy + up, er = yr + ar->n, yf = fl_y + up;   // lines of the list
+    WORD yb = acc_b.y + ab->dy, eb = yb + ab->n, yr = acc_r.y + ar->dy, er = yr + ar->n, yf = fl_y;   // lines of the list
     WORD xb = acc_b.x + 128 + ab->odd, xr = acc_r.x + 128 + ar->odd, on_b = xb > 60 && xb < 500, on_r = xr > 60 && xr < 500; if (!cfg.company) on_b = on_r = 0;
     if (eb > LOW - 1) eb = LOW - 1; if (er > LOW - 1) er = LOW - 1;   // the line after each one's last has to be there too, to turn its sprite off
     static const struct Accent still = { .move = { { 0, 0 }, { 999, 0 } } }; UWORD lit = on_r && fl_f != OUT; WORD ef = yf + 16, gap = yr > LOW - 1 ? LOW - 1 : yr; if (ef > gap) ef = gap;   // when he is down on the ground, the flame can reach the last line too
-    WORD top = on_b ? yb : NO_LINE; if (on_r && (lit ? yf : yr) < top) top = lit ? yf : yr; if (top < B_AT + 2) top = B_AT + 2;
+    WORD top = on_b ? yb : NO_LINE; if (on_r && (lit ? yf : yr) < top) top = lit ? yf : yr; if (top < first_slot()) top = first_slot();
     WORD sw = top > LOW - 2 ? NO_LINE : top - 1; l->sw = sw;
     if (stage == FOREST && (old < 113 - ABOVE || sw < 113 - ABOVE)) for (WORD y = old < sw ? old : sw; y < 113 - ABOVE; y++) star_line(l, y, y < sw);
     if (sw == NO_LINE) { on_b = on_r = 0; }
-    WORD y0 = lit ? yf : yr; if (y0 < B_AT + 2) y0 = B_AT + 2; if (yb < B_AT + 2) { l->was_y[0] = B_AT + 2; } else l->was_y[0] = yb; l->was_y[1] = y0; l->was_e[0] = eb; l->was_e[1] = er;
+    WORD y0 = lit ? yf : yr; if (y0 < first_slot()) y0 = first_slot(); if (yb < first_slot()) { l->was_y[0] = first_slot(); } else l->was_y[0] = yb; l->was_y[1] = y0; l->was_e[0] = eb; l->was_e[1] = er;
     if (!on_b) l->was_y[0] = l->was_e[0] = 0; if (!on_r) l->was_y[1] = l->was_e[1] = 0;
     for (UWORD i = 0; i < 2; i++) {                                // blank what the last ones leave uncovered
         WORD a = l->was_y[i], b = l->was_e[i]; if (b <= oy[i] || a >= oe[i]) acc_blank(l, !!i, oy[i], oe[i]); else { if (oy[i] < a) acc_blank(l, !!i, oy[i], a); if (b < oe[i]) acc_blank(l, !!i, b, oe[i]); }
     }
     if (on_b) acc_draw(l, 0, yb, eb, acc_pose(0, beast_accents + ab->at, ab->n, ib), ab, xb >> 1);
-    if (on_r) { if (lit) { acc_draw(l, 1, yf, ef, flame_chip + fl_f * 48, &still, (fl_x + 128) >> 1); if (ef < gap) acc_blank(l, 1, ef < B_AT + 2 ? B_AT + 2 : ef, gap); } acc_draw(l, 1, yr, er, acc_pose(1, brother_accents + ar->at, ar->n, ir), ar, xr >> 1); }
+    if (on_r) { if (lit) { acc_draw(l, 1, yf, ef, flame_chip + fl_f * 48, &still, (fl_x + 128) >> 1); if (ef < gap) acc_blank(l, 1, ef < first_slot() ? first_slot() : ef, gap); } acc_draw(l, 1, yr, er, acc_pose(1, brother_accents + ar->at, ar->n, ir), ar, xr >> 1); }
     if (sw < NO_LINE) { UWORD *q = slots(l, sw); q[6] = 0x104; q[7] = 0x24; q[8] = 0x17a; q[9] = xb & 1; q[10] = 0x172; q[11] = xr & 1; }
 }
 // The embers in the village glow brighter and dimmer. They have one colour, which changes on some of the lines, so those are all there is to change in the table: an eighth of them in each update. The lamps' orange stays as it is, and the beast's claws glow with them
 enum { BUSY = 19800 };                                         // 83% of an update
 static UWORD moon, ash_top; enum { MOON_STEPS = 8 }; static UWORD fade_to(UWORD a, UWORD b, UWORD k);   // the light: see tower.h
-static UWORD busy;                                             // the last update took long, so what can wait does: the embers' glow, some of the smoke and the colours, and most of the time the next column of the background
+static UWORD busy;                                             // the last update took long, so what can wait does: the embers' glow, some of the smoke and the colours
 static UWORD glow, ember_top, glow_n; enum { GLOW_LINES = PIC_LINES / 4, GLOWS = 128, SHADES = 5 }; static UWORD glow_at[GLOWS], glow_in[SHADES][GLOWS / 8][8];   // which colours in the table, and each of them in every brightness
 static UWORD glowing(UWORD c, UWORD k) { UWORD r = (c >> 8) + (k >> 1), g = (c >> 4 & 15) + k; if (r > 15) r = 15; return r << 8 | g << 4 | (c & 15); }
 static SMALL void glow_setup(void) {                           // the street can be higher, so the table goes on past its end
@@ -656,37 +645,19 @@ static void twinkle(struct CopList *l) {                        // every other u
 }
 #include "sky.h"
 static SMALL void line_colours(struct CopList *l, UWORD word, const UWORD *s, UWORD y, UWORD end) {   // a register and its colour for every line from y to end, from a table. word: where they go in the upper lines
-    const struct Lay *q = &lays[stage]; const UWORD to[5] = { q->from[0], q->from[1], sky_end(), low_from(), PIC_LINES + list_drop() }, size[5] = { q->size[0], q->size[1], q->size[2], MID_BLOCK, LOW_BLOCK };
+    const struct Lay *q = &lays[stage]; const UWORD to[5] = { q->from[0], q->from[1], sky_end(), LOW_LINES, PIC_LINES }, size[5] = { q->size[0], q->size[1], q->size[2], MID_BLOCK, LOW_BLOCK };
     for (UWORD i = 0; i < 5; i++) { if (i == 3) word -= 2; UWORD e = to[i] < end ? to[i] : end; if (y < e) { blit_copy(line_at(l, y) + word, s + y * 2, 2, e - y, size[i] * 2 - 4, 0); y = e; } }
 }
 // Behind the stones of the street nobody sees the back layer, so its third plane is switched off there, which leaves the blitter and the processor more time. It takes the place of the back layer's own colour change on that line. The street only rises to the right, or falls at the edge of a section, so the lowest of the two ends will do
 enum { UNDER = 16, RISES = 20 }; static WORD ground_at(WORD x);
-static void thin_out(struct CopList *l, const struct View *v, UWORD fresh) {
+static void thin_out(struct CopList *l, const struct View *v) {
     WORD a = ground_at(v->x), b = ground_at(v->x + 319), y = GROUND + 10 - (a < b ? a : b) - v->y; const UWORD *q; UWORD *c;
-    if (y >= pips_line(v) - 1 || y >= PIC_LINES) y = 0; else { y += l->up; if (y < sky_end()) y = sky_end(); } if (!fresh && y == l->thin) return;
-    wait_blit(); if (l->thin) { c = line_at(l, l->thin) + 2; q = back_cols + (l->thin - DROP + l->back_y) * 2; c[0] = q[0]; c[1] = q[1]; }
-    if (y) { c = line_at(l, y) + 2; c[0] = 0x100; c[1] = 0x5600; } l->thin = y;
-}
-// Puts the village's list where the street is. Every wait has its line in the high byte, so those are the bytes that change, and the blitter takes them from a table. The list then starts further up or down, and ends at the bottom of the picture
-static UWORD *wait_bytes; enum { WAITS_ABOVE = DROP + 8 };
-static SMALL void slide_setup(void) { wait_bytes = chip((WAITS_ABOVE + LIST_LINES + 8) * 2); for (WORD i = 0; i < WAITS_ABOVE + LIST_LINES + 8; i++) wait_bytes[i] = ((TOP - WAITS_ABOVE + i) & 255) << 8; }
-static void slide_waits(struct CopList *l, UWORD word, const UWORD *s, UWORD y, UWORD end, UWORD size) {
-    if (y >= end) return; UWORD *d = line_at(l, y) + word; wait_blit(); hw.bltcon0 = 0x0be2; hw.bltcon1 = 0; hw.bltafwm = hw.bltalwm = 0xffff; hw.bltbdat = 0xff00; hw.bltamod = 0; hw.bltcmod = hw.bltdmod = size * 2 - 2;
-    hw.bltapt = (APTR)(s + y); hw.bltcpt = d; hw.bltdpt = d; hw.bltsize = (end - y) << 6 | 1;
-}
-static void slide(struct CopList *l, UWORD up, WORD back_y) {
-    if (l->up == up) return; UWORD *c, e;
-    if (l->up == 0xffff) { l->back_y = back_y; line_colours(l, 4, back_cols + (back_y - DROP) * 2, DROP + SPLIT + 2, LIST_LINES); wait_blit(); }   // the houses' colours stay in their lines
-    else { c = line_at(l, l->up) + 8; c[0] = 0x1fe; c[1] = 0; e = l->up + PIC_LINES; if (e < LIST_LINES) { const UWORD *q = back_cols + (e - DROP + l->back_y) * 2; c = line_at(l, e) + 2; c[0] = q[0]; c[1] = q[1]; } }
-    l->up = up; e = up + PIC_LINES; c = line_at(l, up); l->enter[0] = (ULONG)c; c[8] = 0x086; c[9] = (ULONG)l->side;   // nothing else needs those two words there
-    if (e < LIST_LINES) { c = line_at(l, e) + 2; c[0] = 0xffff; c[1] = 0xfffe; }
-    const UWORD *s = wait_bytes + WAITS_ABOVE - up; const UWORD a = DROP, d = DROP + SKY_LINES, f = DROP + LOW_LINES;
-    wait_blit(); *(UBYTE *)(line_at(l, d - 1) + 26) = s[d - 1] >> 8; slide_waits(l, 20, s, a, d, BLOCK_S); slide_waits(l, 12, s, up, a, BLOCK); s--;
-    slide_waits(l, 0, s, up, a, BLOCK); slide_waits(l, 0, s, a, d, BLOCK_S); slide_waits(l, 0, s, d, e < f ? e + 1 : f, MID_BLOCK); slide_waits(l, 0, s, f, e + 1, LOW_BLOCK);
+    if (y >= pips_line(v) - 1 || y >= PIC_LINES) y = 0; if (y == l->thin) return;
+    wait_blit(); if (l->thin) { c = line_at(l, l->thin) + (l->thin < sky_end() ? 4 : 2); q = back_cols + (l->thin + ABOVE) * 2; c[0] = q[0]; c[1] = q[1]; }
+    if (y) { c = line_at(l, y) + (y < sky_end() ? 4 : 2); c[0] = 0x100; c[1] = 0x5600; } l->thin = y;
 }
 static void patch_list(struct CopList *l, const struct Layer *s, const struct View *v) {
     if (l->patched) { *l->patched = l->patched_was; l->patched[1] = 0xfffe; l->patched = 0; }
-    if (stage == VILLAGE) { WORD up = v->y + DROP - (16 + ABOVE + UNDER + MAP_PAD - 4); slide(l, up < 0 ? 0 : up > DROP ? DROP : up, v->back_y); }   // 4: the height of the street where it is lowest
     WORD xw = ((v->x + 15) >> 4) - 1, rel = v->y - s->y; static const UBYTE order[3] = { 0, 8, 16 };
     ULONG a = (ULONG)spot(s, xw, rel); for (UWORD i = 0; i < 3; i++, a += ROW) put_ptr(l->planes + order[i], a);
     if (stage == FOREST) {
@@ -695,24 +666,24 @@ static void patch_list(struct CopList *l, const struct Layer *s, const struct Vi
         twinkle(l);
     } else { patch_back(l, v); embers_undo(l); }
     accents(l); if (stage == VILLAGE) embers_draw(l);
-    WORD low = pips_line(v); if (l->pips_at != low || l->pips_row != low + l->up) pips_place(l, low); pips_fill(l);
+    WORD low = pips_line(v); if (l->pips_at != low || l->pips_row != low) pips_place(l, low); pips_fill(l);
     wait_blit(); WORD cut = s->split - rel;                                 // the line where the picture wraps round in memory
     if (cut > 0 && cut < PIC_LINES) {
-        UWORD *p = cut >= low && cut < low + PIP_ROWS ? pip_row(l, cut - low) : line_at(l, cut + l->up), *c = l->side; ULONG back = (ULONG)(p + 2);
+        UWORD *p = cut >= low && cut < low + PIP_ROWS ? pip_row(l, cut - low) : line_at(l, cut), *c = l->side; ULONG back = (ULONG)(p + 2);
         l->patched = p; l->patched_was = p[0]; p[0] = 0x08a; p[1] = 0;
         *c++ = (l->patched_was & 0xff00) | (EDGES ? EDGE_S : 0xd9); *c++ = 0xfffe; if (EDGES) { *c++ = 0x180; *c++ = 0; } a = (ULONG)spot(s, xw, s->split);
         for (UWORD i = 0; i < 3; i++, a += ROW) { *c++ = 0x0e2 + order[i]; *c++ = a; }   // the whole layer is in one 64 KB
         if (!EDGES) { *c++ = 0x084; *c++ = back >> 16; } *c++ = 0x086; *c++ = back; *c++ = 0x08a; *c++ = 0;
     }
-    pip_row(l, PIP_ROWS)[1] = cut == low + PIP_ROWS ? (ULONG)l->side : (ULONG)line_at(l, low + PIP_ROWS + l->up);
+    pip_row(l, PIP_ROWS)[1] = cut == low + PIP_ROWS ? (ULONG)l->side : (ULONG)line_at(l, low + PIP_ROWS);
     put_ptr(l->sprptr + 24, (ULONG)nothing); put_ptr(l->sprptr + 28, (ULONG)nothing);
     // When the view moves up or down, the colours of both layers move with it. That is slow, so only one of them does in an update, and the other follows in this list's next one
-    const WORD front = v->front_y - l->up; UWORD fresh = l->back_y != v->back_y, other = l->front_y != front; if (busy && l->back_y != -1 && ++l->turn & 1) fresh = other = 0; else if (fresh && other && l->back_y != -1) { l->turn++; if (l->turn & 1) fresh = 0; else other = 0; } if (fresh) {                              // the back layer's colours move with it
+    const WORD front = v->front_y; UWORD fresh = stage == FOREST && l->back_y != v->back_y, other = l->front_y != front; if (busy && l->front_y != -1 && ++l->turn & 1) fresh = other = 0; else if (fresh && other && l->back_y != -1) { l->turn++; if (l->turn & 1) fresh = 0; else other = 0; } if (fresh) {                              // the back layer's colours move with it
         l->back_y = v->back_y;
-        line_colours(l, 4, back_cols + v->back_y * 2, 0, PIC_LINES);   // only in the forest
+        line_colours(l, 4, back_cols + v->back_y * 2, 0, PIC_LINES);
     }
-    if (stage == VILLAGE) thin_out(l, v, fresh);
-    const UWORD first = front < 0 ? -front : 0, lines = PIC_LINES + list_drop(); if (other) { l->front_y = front; line_colours(l, 6, front_cols + front * 2, first, lines); }
+    if (stage == VILLAGE) thin_out(l, v);
+    const UWORD first = 0, lines = PIC_LINES; if (other) { l->front_y = front; line_colours(l, 6, front_cols + front * 2, first, lines); }
     else if (stage == VILLAGE && !fresh && !busy && (++l->turn & 3) == 0) { line_colours(l, 6, front_cols + front * 2, l->glow < first ? first : l->glow, l->glow + GLOW_LINES); l->glow += GLOW_LINES; if (l->glow == lines) l->glow = 0; }   // the embers' glow, some lines at a time, over and over
     if (l->ember) { *l->ember = ember_top; *l->ash = ash_top; }
 }
@@ -749,7 +720,7 @@ static void camera(struct View *v) {
     v->x = view_x; WORD h = ((her.h >> 4) - ground_at((WORD)(her.x >> 4))) >> 2; if (h < 0) h = 0;
     if (stage == FOREST && h > 8) h = 8; v->hop = 16 - h; v->y = v->hop + ABOVE + MAP_PAD; if (stage == VILLAGE) { WORD to = ground_at(v->x + 160), far = to - climbed; climbed = far > 24 || far < -24 ? to : toward(climbed, to, 2); // It rises with her up to the roofs, by RISES at most. The map's top is nearer on the hill, so there and at the tower it rises by 8
         WORD most = 16 + ABOVE + UNDER + MAP_PAD - climbed - 4; if (most > RISES) most = RISES; if (h > most) h = most; v->hop = 16 - h; v->y = v->hop + ABOVE + UNDER + MAP_PAD - climbed; }   // the edge of the street stays where it is on the screen
-    v->back_x = v->x >> 2; if (stage == FOREST) v->back_x %= BACK_W; v->back_y = ABOVE + (stage == VILLAGE ? 8 : v->hop >> 1); v->front_y = v->y - MAP_PAD; if (stage == VILLAGE) v->front_y += ground_at(v->x + 160);
+    v->back_x = v->x >> 2; if (stage == FOREST) v->back_x %= BACK_W; v->back_y = ABOVE + (v->hop >> 1); v->front_y = v->y - MAP_PAD; if (stage == VILLAGE) v->front_y += ground_at(v->x + 160);
 }
 
 // ---- input --------------------------------------------------------------------------------------------
@@ -788,7 +759,7 @@ static SMALL void flame_setup(void) {                          // each picture o
         const UWORD *s = flame_lines + i * 2; UWORD up = 15 - (i & 15), by = up * up / 48; d[1] = 0x174; for (UWORD j = 0; j < 2; j++) d[j * 2] = !k ? s[j] : k == 1 ? s[j] << by : s[j] >> by; }
 }
 static SMALL void setup(void) {
-    hw.dmacon = 0x7fff; chip_next = 0x400; chip_end = stage ? (ULONG)CHIP_SMOKE : (ULONG)chip_back; hw.intena = 0x7fff; pending = 0; key_down = 0;
+    hw.dmacon = 0x7fff; chip_next = 0x400; chip_end = stage ? (ULONG)CHIP_SMOKE - 8 : (ULONG)chip_back; hw.intena = 0x7fff; pending = 0; key_down = 0;
     memset((void *)&stats, 0, sizeof stats); stats.fast_data = sizeof brother_mem + sizeof hero_bin + sizeof hero_left_bin + sizeof music_bin + sizeof map_bin + sizeof beast_accents + sizeof guard_bin + sizeof lent_bin + sizeof tables;
     back_n = 0; op_end = op_next = ops; stale_x = stale_y = 32767;   // nothing left over from the last run
     LINES = MAX_LINES; TOTAL = (LONG)LINES * LINE; pending_row = 0;
@@ -796,13 +767,13 @@ static SMALL void setup(void) {
     hw.dmacon = DMAF_SETCLR | DMAF_MASTER | DMAF_BLITTER | DMAF_BLITHOG;
     // Picture memory and the two lists each have to be in one 64 KB. In the village, what is between the lists fills most of the rest of the first
     if (stage == FOREST) { build_list(&list[0]); build_list(&list[1]); if ((chip_next ^ (chip_next + TOTAL + GUARD + PAD)) >> 16) chip_next = (chip_next | 0xffff) + 1; }
-    screen.mem = (UBYTE *)chip(TOTAL + GUARD + PAD) + PAD; if (stage == VILLAGE) { build_list(&list[0]); smoke_setup(); stretch_time = 0; sky_step(0, 0, 0); }
-    guard_setup(); if (stage == VILLAGE) slide_setup(); back_cols = chip(sizeof back_table); memcpy(back_cols, back_table, sizeof back_table); glow_setup(); flame_setup();   // the flame is here because in the village there is a gap after it, up to the next 64 KB
+    screen.mem = (UBYTE *)chip(TOTAL + GUARD + PAD) + PAD; if (stage == VILLAGE) { build_list(&list[0]); smoke_setup(); }
+    guard_setup(); back_cols = chip(sizeof back_table); memcpy(back_cols, back_table, sizeof back_table); glow_setup(); flame_setup();   // the flame is here because in the village there is a gap after it, up to the next 64 KB
     if (stage == VILLAGE) { if ((chip_next ^ (chip_next + VILLAGE_LIST + 64 + 512)) >> 16) chip_next = (chip_next | 0xffff) + 1; build_list(&list[1]); }
     pips_setup();
     tiles = chip_tiles; for (blank = 0; blank < places[stage].tiles * 48U; blank += 48) { const UBYTE *t = TILE_AT(blank); UWORD i = 0; while (i < 96 && !t[i]) i++; if (i == 96) break; }
     map = ring; map_cols = RING; map_rows = MAP_ROWS;
-    back_chip = chip_back + 2;
+    back_chip = chip_back + (stage == FOREST ? 2 : 0); if (stage == VILLAGE) memcpy(back_chip, crossing, PIC_ROWS * PIC_LINE);
     if (stage == FOREST) { grass_art = chip(GRASS_BYTES * 2); const UWORD *from = grass_art_bin;   // the mask three times over, then the picture. grass_art_bin has only the picture
       for (UWORD k = 0; k < KINDS; k++) for (UWORD i = 0, done = 0xffff; i < 4; i++) { if (grass_kinds[k].at[i] == done || (i == 1 && grass_kinds[k].at[1] == grass_kinds[k].at[3])) continue; done = grass_kinds[k].at[i];
           UWORD h = grass_kinds[k].h; const UWORD *s = from + done / 2; UWORD *m = (UWORD *)(grass_art + done * 2), *a = m + h * 3; for (UWORD y = 0; y < h; y++, s += 3) { UWORD q = s[0] | s[1] | s[2]; *m++ = q; *m++ = q; *m++ = q; *a++ = s[0]; *a++ = s[1]; *a++ = s[2]; } } }
@@ -836,7 +807,7 @@ static SMALL void setup(void) {
     for (UWORD i = 0; i < 7; i++) hw.color[i + 1] = pal_front[i];
     for (UWORD i = 0; i < 15; i++) hw.color[i + 17] = pal_hero[i];
     memset(&her, 0, sizeof her); memset(shots, 0, sizeof shots); memset(sticks, 0, sizeof sticks); gale.life = 0; memset(&foe, 0, sizeof foe); memset(&bro, 0, sizeof bro); flash = 0; look = AHEAD;
-    if (stage == VILLAGE) { strip_there = 0; embers_start(); if (((ULONG)(chip_back - SMOKE_GAP) ^ (ULONG)(chip_back + 9 * STRIP_LINE + 260)) >> 16) stats.fault |= 32; }
+    if (stage == VILLAGE) { embers_start(); }
     rules_start(); her.x = PX(1) * (START * 256L + (stage == VILLAGE && !cfg.spare ? -86 : 80));   // in the village, before the grain store
 #ifdef BOT
     if (cfg.bot & 8) { her.x += PX(1) * (LENGTH - 2) * 256L; rules.fight = WON; }      // near the end, to look at it
@@ -847,7 +818,7 @@ static SMALL void setup(void) {
     if (cfg.bot & 32) rules.torch = 0;                           // as if his torch were out
 #endif
     foe.x = her.x + PX(1) * 130L; bro.x = her.x - PX(1) * 50L; order_n = 0; memset(thorn, 0, sizeof thorn); memset(works, 0, sizeof works); memset(mends, 0, sizeof mends); mending = lifted = 0; village_starts(); order_seed = cfg.demo ? cfg.demo : cfg.seed ? cfg.seed : (UWORD)(fields ^ beam() ^ timer()); boxes_at = -1; boxes_near(her.x >> 4); foe.here = cfg.company; mind_starts(foe.x); lad_starts(bro.x); foe.left = mind.left = 1;
-    moon = moon_at = 0; ash_top = pal_front[(ASH_REG - 0x182) / 2]; if (stage == VILLAGE) tower_follow((WORD)(her.x >> 4) - 160);
+    moon = moon_at = 0; ash_top = pal_front[(ASH_REG - 0x182) / 2]; if (stage == VILLAGE) { tower_follow((WORD)(her.x >> 4) - 160); smoke_start(); }
     if (rules.on) {                                              // the beast is already there, behind them, roaring
         her.x += PX(1) * 56L; her.h = floor_under(her.x >> 4, 127) << 4; mind_starts(her.x - PX(1) * 110L); mind.edge = ROARS; go_to(B_ROAR); foe.left = mind.left = 0; foe.frame = BF_ROAR; lad_starts(her.x + PX(1) * 48L); look = -SHARE;
     }
@@ -897,7 +868,7 @@ static void hero_step(struct CopList *l, const struct View *v, UWORD t, UWORD la
 // ---- one run of the test ----------------------------------------------------------------------------------
 static UWORD run(void) {                                       // returns 1 to start again straight away, 2 at the end of the stage, and 0 to show the results
     struct View v; struct Actor a; UWORD t = 0, k = 0, last_flip; const UWORD t0 = 0;
-    setup(); cfg.over = 0; camera(&v); WORD wx = ((v.x + 15) >> 4) - 1, wy = first_row(16, v.y); ring_start(wx); place(&screen, wx, wy);
+    setup(); cfg.over = 0; camera(&v); if (stage == VILLAGE) smoke_follow(v.x); WORD wx = ((v.x + 15) >> 4) - 1, wy = first_row(16, v.y); ring_start(wx); place(&screen, wx, wy);
     for (UWORD i = 0; i < 2; i++) { actor(&a, 1); prepare(&beast, a.frame, a.left, i ? 12 : 3); if (i) { set_side(&beast, a.frame, a.left); beast.use ^= 1; } }
     for (UWORD i = 0; i < 2; i++) { actor(&a, 2); prepare(&brother, a.frame, a.left, i ? 12 : 3); if (i) { set_side(&brother, a.frame, a.left); brother.use ^= 1; } }
     hero_pose(F_IDLE, 0); patch_list(&list[0], &screen, &v); patch_hero(&list[0], 0, -99); memset((void *)&lag, 0, sizeof lag); lag.least = 999; wait_blit();
@@ -914,7 +885,7 @@ static UWORD run(void) {                                       // returns 1 to s
         UWORD c = key(); if (c != 0xff && handle_key(c)) return 1; if (c == 0x45) return 0;
         if (cfg.run && t >= cfg.run) return 0;
         if (cfg.hold && t >= cfg.hold) { hw.intena = 0x7fff; cfg.over = 2; while (cfg.over == 2) {} hw.intena = INTF_SETCLR | INTF_INTEN | INTF_VERTB | INTF_EXTER; last_flip = fields; job_last = timer(); }   // test scripts stop here to look
-        boxes_near(her.x >> 4); others(t); if (rules.on && rules_step()) return 2; camera(&v); wx = ((v.x + 15) >> 4) - 1; wy = first_row(wy, v.y); ring_follow(wx); if (stage == VILLAGE) { tower_follow(v.x); job(J_COPPER); moon_follow(v.x); sky_step(t, big_over, busy); if (!busy) glow_step(t); if (!busy || t & 1) strip_follow(v.back_x); }
+        boxes_near(her.x >> 4); others(t); if (rules.on && rules_step()) return 2; camera(&v); wx = ((v.x + 15) >> 4) - 1; wy = first_row(wy, v.y); ring_follow(wx); if (stage == VILLAGE) { tower_follow(v.x); job(J_COPPER); moon_follow(v.x); sky_step(t, big_over, busy); smoke_follow(v.x); if (!busy) glow_step(t); }
         // the beast starts a pose on one update and the brother on the next, two updates before it is shown
         UWORD pb = t & 1, pr = pb ^ 1;
         job(J_BEAST);

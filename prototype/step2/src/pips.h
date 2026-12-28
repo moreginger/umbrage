@@ -25,8 +25,8 @@ static void pips_setup(void) { pip_chip = chip(sizeof pip_words); copy(pip_chip,
 INLINE UWORD *pip_row(struct CopList *l, UWORD y) { return l->pips + PIP_ENTRY + muluw(y, PIP_ROW * 2) / 2; }
 static void pips_place(struct CopList *l, WORD at) {             // at: the line of the screen where those two lines are
     UWORD *c;
-    const UWORD low = low_from(), was = l->pips_row, row = at + l->up;   // on the hill they are among the lines that have six words for the figures, the first four of which they borrow
-    if (l->pips_at >= 0 && was != row) { c = line_at(l, was - 1); c[6] = 0x1fe; c[7] = 0; c[8] = was - 1 < low ? slot_reg[1] : 0x1fe; c[9] = 0; if (l->pips_at + PIP_ROWS < PIC_LINES) { c = line_at(l, was + PIP_ROWS); c[6] = 0x1fe; c[7] = 0; } }
+    const UWORD was = l->pips_row, row = at;
+    if (l->pips_at >= 0 && was != row) { c = line_at(l, was - 1); c[6] = 0x1fe; c[7] = 0; c[8] = 0x1fe; c[9] = 0; if (l->pips_at + PIP_ROWS < PIC_LINES) { c = line_at(l, was + PIP_ROWS); c[6] = 0x1fe; c[7] = 0; } }
     l->pips_at = at; l->pips_row = row; c = line_at(l, row - 1); c[6] = 0x086; c[7] = (ULONG)l->pips; c[8] = 0x08a; c[9] = 0;
     if (at + PIP_ROWS < PIC_LINES) { c = line_at(l, row + PIP_ROWS) + 6; c[0] = 0x086; c[1] = (ULONG)l->side; }   // the picture may still have to wrap round below
     UWORD line = TOP + at - 1; l->pips[2] = (line & 255) << 8 | 0xd1; c = l->pips + PIP_ENTRY;

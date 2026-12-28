@@ -76,7 +76,7 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 | `src/village.h` | Barred doors, falling lamps, and the settings of the fight at the gate |
 | `src/siege.h` | The fight at the gate |
 | `src/tower.h` | Unpacks the tower on the way to it, moves its gate, and fades the light to the moon's |
-| `src/sky.h` | The village's sky: smoke made as it goes, embers, and the long background |
+| `src/sky.h` | The village's sky: smoke from what burns in the street, the river crossing, and embers |
 | `src/title.h` | The title, the credits and the hints while loading |
 | `src/bot.h` | A test player, to measure how hard the stage is. Only in builds made with `EXTRA=-DBOT`, which need 1 MB of expansion in the emulator (`--slow_memory=1024`) |
 | `src/main.c` | The engine, cut down from step 1 to its recommended version, with small changes to the drawing order |
@@ -100,4 +100,4 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 | [`music/effects`](../../music/effects/effects.py) | Turns the chosen recordings into sound effects. [Sources and licences](../../music/effects/CREDITS.md) |
 | [`art/heroine/heroine.py`](../../art/heroine/heroine.py) | Draws the heroine |
 | [`art/forest/forest.py`](../../art/forest/forest.py) | Draws the forest, lays out its sections and sets its colours |
-| [`art/village`](../../art/village) | The same for the village. `road.py` puts the street together, from the houses in `kit.py`, the burning house and the trees in `tall.py`, the tower in `keep.py`, and the smaller things in `street.py`. `village.py` has the back layer and the sky. What was traced from Tim's pictures of the tower and the fire is in `traced.npz` |
+| [`art/village`](../../art/village) | The same for the village. `road.py` puts the street together, from the houses in `kit.py`, the burning house and the trees in `tall.py`, the tower in `keep.py`, and the smaller things in `street.py`. `crossing.py` has the picture behind the street, the river, the sky, and where smoke rises. What was traced from Tim's pictures of the tower and the fire is in `traced.npz` |
