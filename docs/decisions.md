@@ -188,6 +188,11 @@
 | 2026-12-28 | The view rises with the road in the village, and the wall under a slope is built in level courses | Tim asked for it. Before, the climb showed more and more wall, and its stones slanted with the road |
 | 2026-12-28 | The heroine is shown with four sprites, except in the crawl and the fall, and lends the other two to her brother whenever she can. Her sickle swing is now a hop, her slide is on her knees, and the end of her chop from the air has her legs tucked forward | He gets his own colours, red hair included, for about 1.5% of an update. Changing poses, not pixels, means that they can still be redrawn |
 | 2026-12-28 | The picture is 312×224, in the middle of the screen, instead of 316×240 | TVs may hide the edges, and the hearts were as little as 1 line from the bottom. The black bars are now even. It also saves about 1% of an update |
+| 2026-12-28 | The village is one fixed street, with larger houses, a tall house on fire, two great oaks and two smaller trees. The foreground was not as impressive as the first stage's | Tim: larger buildings or a larger tree, over budget on memory if needed. It has fewer different pieces in return |
+| 2026-12-28 | The tower has great stones, a carving of a bell procession and a lamp on a stone of its own, after a picture from Tim. It is kept packed until she is halfway through the village, and from then on she can't go far back | There is no memory for it and the whole street at once |
+| 2026-12-28 | The copper's tower in the distance is out | Tim: there is enough to see, and it still glitched |
+| 2026-12-28 | The village's smoke moves with the street, up and down as well, and starts at the first burnt oak | It came loose from the street, and had no source |
+| 2026-12-28 | The sound of brambles and the whirl are no longer loaded in the village | Neither is used there. It makes room for tiles |
 
 ## Open
 

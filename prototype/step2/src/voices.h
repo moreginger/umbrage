@@ -26,7 +26,9 @@ static struct {                                                            // th
 static UBYTE *nothing;                                                     // zeros, in chip memory
 static const struct Start silent = { 0, 1, 0, 1 };
 
+INLINE UBYTE *sound_of(UWORD n) { return n == X_BRAMBLES ? chip_brambles : (UBYTE *)chip_samples + SAMPLE_BYTES + ((ULONG)effects[n].at << 1); }   // the brambles are only there in the forest
 static SMALL void cue(UWORD n) {                                           // called by the game, not by the interrupts
+    if (n == C_BRAMBLES && stage != FOREST) return;
     const struct Cue *q = &cues[n]; UWORD v, fits = q->speed == DRUM_SPEED;
     if (n == C_LOOSE && voice[0].left && voice[0].cue == C_DRAW) v = 0;    // letting go ends the creak of the bow
     else if (n == C_LOOSE && voice[1].left && voice[1].cue == C_DRAW) v = 1;
@@ -66,11 +68,11 @@ static SMALL UWORD voices_tick(void) {                                     // st
     if (wide) { hw.aud[3].ac_vol = sway[wide % SWAY]; hw.aud[2].ac_vol = sway[(wide + SWAY / 2) % SWAY]; wide++; }
     if ((q = voice[ECHO_VOICE].ask)) {
         voice[ECHO_VOICE].ask = 0; volatile struct AudChannel *a = hw.aud + 3; hw.dmacon = 8; off |= 8; music_loop[3] = &silent;
-        a->ac_ptr = (UWORD *)(music.samples + SAMPLE_BYTES) + effects[q->sound].at; a->ac_len = effects[q->sound].words; a->ac_per = q->speed; a->ac_vol = q->volume;
+        a->ac_ptr = (UWORD *)sound_of(q->sound); a->ac_len = effects[q->sound].words; a->ac_per = q->speed; a->ac_vol = q->volume;
         if (q->sound == X_SHRIEK) { a->ac_vol = sway[0]; hw.dmacon = 4; off |= 4; music_loop[2] = &silent; wide = 1; a--; a->ac_ptr = (UWORD *)(music.samples + SAMPLE_BYTES) + effects[X_SHRIEK].at; a->ac_len = effects[X_SHRIEK].words; a->ac_per = SHRIEK_RIGHT; a->ac_vol = sway[SWAY / 2]; }
     }
     if ((q = voice[DRUM_VOICE].ask)) {
-        voice[DRUM_VOICE].ask = 0; mix.sound = music.samples + SAMPLE_BYTES + ((ULONG)effects[q->sound].at << 1); mix.sound_left = effects[q->sound].words / (MIX_GROUP / 2);
+        voice[DRUM_VOICE].ask = 0; mix.sound = sound_of(q->sound); mix.sound_left = effects[q->sound].words / (MIX_GROUP / 2);
         if (mix.state != MIXING) {
             volatile struct AudChannel *a = hw.aud; hw.intena = INTF_AUD0; hw.dmacon = 1; off |= 1; music_loop[0] = 0;
             if (mix.hit) drum_from((ULONG)mix.since * TICK_BYTES & ~3); else mix.drum_left = 0;

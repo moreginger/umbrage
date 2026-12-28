@@ -91,7 +91,11 @@ static UWORD bot_stick(void) {
         if (siege.state < S_OPEN && he > GATE_AT - 60) { WORD off = GAP - 80 - me; if (off > 16 || off < -16) { if (h == ground_at(me)) return off < 0 ? STICK_LEFT : STICK_RIGHT; } else return 0; }   // guards him while he winds
         const struct Box *g = 0; for (const struct Box *b = boxes; b != boxes_end; b++) if (b->bottom == BARRED && he < b->x0 && b->x0 - he < 60) g = b;
         if (g && me > g->x1 && up < 40) { WORD off = me - g->x0 - 160; return off > -26 && off < 40 ? STICK_LEFT | STICK_DOWN : STICK_LEFT; }   // back in under the other door, and up to this one
-        if (g) { if (up > 40) return STICK_RIGHT; if (g->x0 - me > 0 && g->x0 - me < 30) return bot_does(STICK_UP | STICK_RIGHT, 16, STICK_RIGHT); return STICK_RIGHT; }
+        if (g && up < 15) {                                              // the roof is too high from the ground: up onto what stands next to it first
+            static UWORD backs; const struct Box *q = 0; for (const struct Box *b = boxes; b != boxes_end; b++) if (b->kind == LEDGE && b->x1 <= g->x0 + 2 && b->x1 > g->x0 - 40 && b->top < g->top - 20) q = b;
+            if (q) { WORD off = q->x0 - me; if (off < 16) backs = 1; if (off > 26) backs = 0; if (backs) return STICK_LEFT; return off < 34 ? bot_does(STICK_UP | STICK_RIGHT, 12, STICK_RIGHT) : STICK_RIGHT; }
+        }
+        if (g) { if (up > 40) return me > g->x0 + 170 ? STICK_LEFT : STICK_RIGHT; if (g->x0 - me > 0 && g->x0 - me < 30) return bot_does(STICK_UP | STICK_RIGHT, 16, STICK_RIGHT); return STICK_RIGHT; }
     }
     UWORD back = lad.waits && me > lad.edge + 14; UWORD on = back ? STICK_LEFT : STICK_RIGHT; if (rules.fight == FIGHTING) { WORD off = CAVE * 256 + 10 - me; if (h > 44 && there && mind.state == B_GO && !mind.waves) return d < 0 ? STICK_LEFT : STICK_RIGHT; back = off < 0; on = back ? STICK_LEFT : STICK_RIGHT; if ((off < 30 && off > -30) || there) return room(TALL) ? 0 : STICK_DOWN | on; }   // he is stuck below something she has passed
     if (rules.fight != FIGHTING && !lad.waits && !housed(me, h) && me > he - 24 && h == ground_at(me) && room(TALL)) return 0;   // he goes first

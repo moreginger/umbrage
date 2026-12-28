@@ -5,7 +5,7 @@ enum {
     BAR_FOR = 45, BAR_NEAR = 12, HEAVE = 15, PUSHES = 10 + HALF_WIDTH,     // how long she leans on the door, how near it she has to be to start, how long each heave takes, and how far from it her feet are meanwhile
     LAMP_HIGH = GROUND - 136, LAMP_NEAR = 8, LAMP_TALL = 9,               // where the glass is above the street, and how near an arrow has to come
     FIRE_FOR = 180, FIRE_WIDE = 34, LAMP_BLOW = 2,                        // how long the oil burns, how near the middle of it the beast comes, and how much of its nerve a lamp on the head takes
-    TOO_TALL = 110                                                        // the beast climbs nothing higher than this above the street
+    TOO_TALL = 115                                                        // the beast climbs nothing higher than this above the street
 };
 static struct { WORD x, h, v; UWORD falls; } dropped;                      // a lamp on its way down, or his torch if he has thrown it: see torch_flies() in siege.h. falls: 1 or 2
 static struct { WORD x, h; UWORD left; } blaze;                            // the burning oil, and for how many more updates
@@ -13,7 +13,7 @@ static UWORD unbars; static WORD bar_x;                                    // fo
 static struct { UWORD state, wound, falls, stalks, on_her, hushed, thrown, breaks; LONG x; WORD along; } siege;    // the gate fight: see siege.h. hushed: he has stopped winding, because the beast is near. The rest is his torch in the air: for how many updates, when its splinters fly after it has hit, where, and how fast
 enum { S_BEFORE, S_WINDS, S_OPEN, S_SHUT };
 enum {
-    GATE_AT = (START + VILLAGE_LENGTH - 1) * 256, GAP = GATE_AT + GAP_X, GATE = GATE_AT + GATE_X, INSIDE = GATE + 33, BARS = GATE_AT + 224, ESCORT = GATE_AT - 2 * 256 + 200, ARENA = GATE_AT - 50,   // the section, the hole he crawls in through, the gate itself, where he waits for her inside, the middle of the gate, which is what the beast claws at to get to him, where the beast begins to go for him all the time (as he comes out of the drain), and how far back she can go meanwhile
+    GATE_AT = START * 256 + GATE_AT_X, GAP = GATE_AT + GAP_X, GATE = GATE_AT + GATE_X, INSIDE = GATE + 33, BARS = GATE_AT + 224, ESCORT = GATE_AT - 2 * 256 + 200, ARENA = GATE_AT - 50,   // the section, the hole he crawls in through, the gate itself, where he waits for her inside, the middle of the gate, which is what the beast claws at to get to him, where the beast begins to go for him all the time (as he comes out of the drain), and how far back she can go meanwhile
     GATE_VIEW = GATE_AT + 14, GATE_BACK = GATE_AT - 64,                  // the view stays between these, so that the gate is always in it. It never goes past the first, and only a part of the tower shows
     WIND_FOR = 1350, WIND_STEPS = 14, SLIPS = 255, HEARS = 76,            // how long the winding takes, in updates, in how many steps the gate goes up, how much of it is lost if she falls, and how near the gate the beast has to be for him to stop and keep quiet
     LOBS = 12, LOB_AT = 4,                                                // the throw of his torch: how many pictures he is out in the hole for, and in which one he lets go

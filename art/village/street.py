@@ -20,7 +20,6 @@ N = lambda sx, sy, seed: noise(WID, HGT, sx, sy, seed)
 def tone(v, ramp, grain=.9):
     """Values 0 to 1 into colours, mixed in scattered grains."""
     z = np.clip(v, 0, .999)*len(ramp)-.5+(sq-.5)*grain; return np.array(ramp)[np.clip(np.round(z), 0, len(ramp)-1).astype(int)]
-def put(pic, m, c): pic[m] = c[m] if isinstance(c, np.ndarray) else c
 
 def beam(pic, a, b, t, burnt=0.0, seed=0, lit=True):
     """A squared timber from a to b, t thick. burnt: how charred, 0 to 1. Charred wood is black and cracked into scales, with a little red in the cracks."""
@@ -51,51 +50,6 @@ def dark_inside(pic, m, x, y, r, seed):
 eete.tee.eetee.eteeeete
 #e#de#e#de#te#e#ed#e#d#'''
     K.rows(q, int(x)-11+seed % 3, int(GROUND if y > GROUND-10 else y)-5, w, K.KEY); on = m & (q > 0); pic[on] = q[on]
-def house(pic, x0, x1, eave, ridge, seed, door=None, window=None, hole=None):
-    """A long low house seen from the street. eave, ridge: heights above the ground. hole: (middle, half width) of what has burnt out of the roof."""
-    r = random.Random(seed); ye, yr = GROUND-eave, GROUND-ridge; wx0, wx1 = x0+9, x1-9
-    m = (xx >= wx0) & (xx < wx1) & (yy >= ye-2) & (yy < GROUND); plaster(pic, m, wx0, wx1, ye, seed)
-    foot = (xx >= wx0-2) & (xx < wx1+2) & (yy >= GROUND-9-np.where((N(16, 999, seed+20) > .55), 3, 0)) & (yy < GROUND)                                     # stones under the walls
-    q = np.zeros_like(pic); K.lay(q, K.wall(wx1-wx0+4, 15, seed+20, (7, 6), (8, 17), lambda X, Y: 1.6+.8*X/(wx1-wx0)), wx0-2, GROUND-13); pic[foot] = q[foot]
-    if door:
-        dx, dw, dh = door; m = (np.abs(xx+.5-dx) < dw/2) & (yy >= GROUND-dh) & (yy < GROUND); dark_inside(pic, m, dx+2, GROUND+1, dw*.75, seed+30)
-        beam(pic, (dx-dw/2-1, GROUND-dh-3), (dx-dw/2-1, GROUND), 5, .25, seed+1); beam(pic, (dx+dw/2+1, GROUND-dh-3), (dx+dw/2+1, GROUND), 5, .35, seed+2); beam(pic, (dx-dw/2-5, GROUND-dh-2), (dx+dw/2+6, GROUND-dh-1), 6, .5, seed+3)
-        X0 = int(dx-dw/2-13)                                                  # the door hangs open, against the wall
-        for y in range(GROUND-dh+2, GROUND-1):
-            for x in range(X0, X0+12): p = (x-X0) % 4; k = (x-X0)//4; pic[y, x] = INK if p == 0 or y == GROUND-2 else TAN if p == 3 and (y*3+k*7) % 13 > 2 else DARK if p == 1 and (y+k*9) % 23 < 9 else WOOD
-        for y in (GROUND-dh+6, GROUND-14): K.rows(pic, X0-1, y, '#############\n#asssassaass#\n#ddsdddsddd##\n#############', K.KEY)
-    posts = [wx0+3, wx1-3]+[wx0+3+(wx1-wx0-6)*k/3 for k in (1, 2)]
-    for i, X in enumerate(posts):
-        if door and abs(X-door[0]) < door[1]/2+9: continue
-        beam(pic, (X, ye-2), (X, GROUND-7), 6, .3 if not hole or abs(X-hole[0]) > hole[1]+14 else .95, seed+i+4)
-    mid = GROUND-int(eave*.52)
-    for a, b in zip(sorted(posts), sorted(posts)[1:]):
-        if door and a < door[0] < b: continue
-        if window and a < window[0] < b:
-            X, ww, wh = window; m = (np.abs(xx+.5-X) < ww/2) & (yy >= mid-wh) & (yy < mid-2); dark_inside(pic, m, X, mid-1, ww*.7, seed+40); beam(pic, (X-ww/2-3, mid), (X+ww/2+4, mid), 4, .2, seed+41); beam(pic, (X-ww/2-1, mid-wh-1), (X-ww/2-1, mid-1), 3, .3, seed+42); beam(pic, (X+ww/2+1, mid-wh-1), (X+ww/2+1, mid-1), 3, .3, seed+43); beam(pic, (X, mid-wh), (X, mid-2), 2, .6, seed+44); beam(pic, (X-ww/2-2, mid-wh-1), (X+ww/2+2, mid-wh-1), 3, .4, seed+45)
-        else: beam(pic, (a+3, GROUND-10), (b-3, mid-(eave-(GROUND-mid))+8 if seed % 2 else ye+6), 4.5, .3, seed+46)
-    beam(pic, (wx0, ye+1), (wx1, ye+1), 5, .4, seed+50)
-    # ---- the roof
-    t = (xx-x0)/(x1-x0); sag = 3.2*np.sin(np.clip(t, 0, 1)*math.pi)+2.2*(N(40, 999, seed+60)-.5); top = yr+sag; slant = np.clip((yy-top)/(ye-yr), 0, 1.2); left, right = x0+13*(1-slant), x1-13*(1-slant)
-    fringe = ye+6+3.4*(noise(WID, 8, 3, 8, seed+61)[0]-.4)+2.6*(noise(WID, 8, 17, 8, seed+62)[0]-.5); m = (yy >= top) & (yy < fringe[None, :]) & (xx >= left+2*(N(5, 4, seed+63)-.5)) & (xx < right+2*(N(5, 4, seed+64)-.5))
-    slip = np.clip(xx+((t-.5)*(yy-yr)*-.30).astype(int), -999, 9999) % WID; stalk = noise(WID, HGT, 1, 10, seed+65)[yy, slip]; tuft = noise(WID, HGT, 4, 16, seed+66)[yy, slip]; big = N(34, 22, seed+67)
-    jag = noise(WID, 8, 2, 8, seed+68)[0][slip]; deep_ = (yy-top)+7*(jag-.5)+3*np.sin(xx/19.+seed); course = (deep_ % 15)/15; first = yy-top < 7      # laid in rows. The ragged foot of each hangs over the next
-    v = .50+.20*(t-.5)+.52*(stalk-.5)+.26*(tuft-.5)+.50*(big-.5)-.16*slant+.20*(course-.45); v = np.where(course < .10, .10+.3*stalk, v); v = np.where(first, .74+.45*(stalk-.5)-.05*(yy-top), v)
-    burn = np.zeros_like(v)
-    if hole: hx_, hw = hole; far = np.hypot((xx-hx_)/hw, (yy-(yr+ye)/2+4)/((ye-yr)*.62)); edge = far+.55*(N(12, 9, seed+70)-.5)+.25*(N(4, 4, seed+71)-.5); burn = np.clip(1.9-edge, 0, 1); v = v-.55*burn
-    q = tone(v, [INK, DARK, DARK, WOOD, SLATE, SLATE, ASH], .30); q[(yy < top+1.2) & (burn < .5) & (stalk > .3)] = ASH; q[(yy-top >= 7) & (yy-top < 8.2+2*jag)] = INK; q[(yy > fringe[None, :]-1.6)] = INK
-    late = (stalk > .74) & (big > .52) & (burn < .2) & ~first & (course > .3); q[late] = TAN                                                              # straw that never burnt
-    pic[m] = q[m]
-    under = (yy >= fringe[None, :]) & (yy < fringe[None, :]+6) & (xx > wx0) & (xx < wx1) & (sq > (yy-fringe[None, :])/6.5); pic[under] = INK                       # its shadow on the wall
-    if hole:
-        gone = m & (edge < 1); inner = gone & (yy > (yr+ye)/2+4); pic[gone] = 0
-        q = np.where(sq > .80, DARK, INK); low = gone & (yy > ye-11-6*(N(14, 9, seed+72)-.5)); pic[low] = q[low]                                   # what is left of the loft
-        glow = low & (N(8, 5, seed+73) > .60) & (sq > .45); pic[glow] = EMBER
-        old = pic.copy()
-        for X in np.arange(hx_-hw*1.25, hx_+hw*1.3, 13): dx = r.uniform(-2, 2); up = r.choice((0, 0, .28, .5)); beam(pic, (X+dx, yr+3+(ye-yr)*up), (X+dx*2.5, ye+1), 3.4, .95, seed+int(X), False)
-        beam(pic, (hx_-hw*1.35, yr+5), (hx_+hw*.35, yr+7), 4, .9, seed+81, False); beam(pic, (hx_-hw*1.3, (yr+ye)/2+2), (hx_+hw*1.3, (yr+ye)/2+4), 3, .95, seed+82, False)
-        keep = ~(gone); pic[keep] = old[keep]
-        rim = m & (edge >= 1) & (edge < 1.13); pic[rim] = INK; pic[rim & (edge < 1.08) & (N(9, 7, seed+74) > .52) & (sq > .25)] = EMBER
 def bell_hole(pic, X):
     """Where they broke through the front of a house to get a bell out: one can see through it, in the shape of the bell."""
     z = GROUND-1-yy; w = np.interp(z, (0, 5, 9, 18, 34, 41, 45), (28, 26, 19, 14, 12.5, 9, 0))+2.2*(N(4, 5, 461)-.5); d = np.abs(xx+.5-X); m = (z >= 0) & (z < 45); rim = m & (d < w+3) & (d >= w); pic[rim] = np.where(d < w+1.4, INK, np.where((yy//3+xx) % 3 == 0, WOOD, DARK))[rim]; pic[m & (d < w)] = 0
@@ -318,10 +272,6 @@ def hay(pic, x):
                 K.dot(pic, x+X, g-1-h, CLAY[max(0, min(3, v))])
     for X, Y, c in ((9, 27, EMBER), (10, 26, EMBER), (15, 23, EMBER)): K.dot(pic, x+X, g-Y, c)
     K.rows(pic, x+3, g-2, '.t..............................t.ww....\ntwtw..............................wtttwt.', K.KEY)
-def masonry(pic, m, seed, tall=6, wide=13, light=0.0, dark=None):
-    """Rough stones in rows, over the whole of m. dark: how much darker each pixel is, if some are."""
-    row = (GROUND-1-yy)//tall; sx = xx+row*8+(N(20, 9, seed)*5).astype(int); u, v = (sx % wide)/wide-.5, ((GROUND-1-yy) % tall)/tall-.5; each = noise(64, 64, 1, 1, seed+3)[row % 64, (sx//wide) % 64]
-    q = tone(.46+light+.26*u+.34*v+(N(5, 4, seed+1)-.5)*.6+(each-.5)*.34+(N(34, 26, seed+2)-.5)*.4-(0 if dark is None else dark), [INK, DARK, SLATE, SLATE, ASH, ASH], .7); q[(sx % wide == 0) | ((GROUND-1-yy) % tall == 0)] = INK; pic[m] = q[m]
 def fence(pic, x):
     """A fence of split rails. One of them has come down at its end. From 16 to 96."""
     g = GROUND
@@ -329,13 +279,6 @@ def fence(pic, x):
     for X, h, d in ((24, 35, 0), (50, 33, 1), (76, 39, -1)):
         K.timber(pic, (x+X+d, g-h), (x+X, g), 7, 175+X, 0, 2, False); K.rows(pic, x+X-4+d, g-h-3, '....##..\n..##wt#.\n.#wwttt#', K.KEY)
     for X, h in ((24, 26), (50, 28), (76, 30), (24, 13), (50, 14)): K.rows(pic, x+X-2, g-h-1, 'ds\n#d', K.KEY)
-def stone_wall(pic, x, w=64, h=34):
-    """A field wall of stones without mortar, with flat ones along the top. Its ends have crumbled."""
-    g = GROUND; q = K.wall(w-2, h-5, 122, (8, 7, 8, 6), (7, 15), lambda X, Y: 1.8+.5*X/w-.02*Y); K.lay(pic, q, x, g-h+5); r = random.Random(125); X = x
-    pic[g-1, x+1:x+w-2] = INK; pic[g-h+5:g, x+w-2] = INK
-    while X < x+w-3:
-        n = min(r.randrange(9, 16), x+w-1-X); n = x+w-1-X if x+w-1-X-n < 6 else n; a = K.Stone(n, 7, r.choice((2, 3)), r.random()).a; up = r.choice((0, 0, 1)); K.lay(pic, a, X, g-h-up); X += n
-    pic[g-h-1:g-h+3, x] = 0; pic[g-h-1:g-h+6, x+w-1:] = 0
 def again32(a): return a[:, :32][:, xx[0] % 32]                               # the first 32 pixels over and over, so that a wide thing shares its tiles
 ROOF, CEILING, UNDER = 76, 54, 30                                              # a building across the way: how high its roof and its ceiling are, and the bottom of the half of its back door that is jammed
 def front_door(pic, x, shut=True, bar=True):
@@ -423,119 +366,8 @@ def across(pic, x, barn):
     front_door(pic, x0)
 TOWER_X, WAY_L, WAY_R = 16, 192, 256                                         # in the section of the gate: where the tower begins, and the way in. That is four whole columns, so its gate needs few tiles
 LIFT_X, LIFT_ALL, GAP_X = 203, 56, 150                                                    # the big gate: where people wait for it, and how far it goes up. And the hole in the wall that her brother crawls in through
-FACES = {}
-def buttress(a, x0, w, seed, tall):
-    """A pier that stands out from the wall: big dressed blocks, two steps back on the way up, and a foot that slopes out."""
-    g = GROUND; r = random.Random(seed); h = 13; k = 0; steps = (67, 141)
-    while h < tall:
-        t = (15, 13, 14, 12)[k % 4]; cut = 3*sum(h >= q-1 for q in steps); l, q = x0+cut, x0+w-cut; n = int((q-l)*(.62 if k % 2 else .38)); tn = lambda u: int(np.clip(round(2.3+u+r.uniform(-.5, .5)), 1, 3)); t = min(t, tall-h)
-        K.lay(a, K.Stone(n, t, tn(-.3), r.random()).a, l, g-h-t); K.lay(a, K.Stone(q-l-n, t, tn(.25), r.random()).a, l+n, g-h-t)
-        a[g-h-t:g-h, l] = INK; a[g-h-t:g-h-1, l+1] = DARK; a[g-h-t:g-h, q-1] = [ASH if (Y+k) % 9 else SLATE for Y in range(g-h-t, g-h)]; h += t; k += 1
-    for i, q in enumerate(steps):                                             # a sloping sill where it steps back
-        l, e = x0+3*i, x0+w-3*i; Y = g-q; a[Y:Y+5, l-1:e+1] = np.array([INK, ASH, SLATE, DARK, INK])[:, None]; a[Y+1:Y+3, l+(e-l)//3] = INK; a[Y+1:Y+3, l+(e-l)*3//4] = INK; a[Y:Y+4, l-1] = INK; a[Y+1:Y+4, e] = INK
-    cuts = (0, w*3//8, w*3//4, w) if w > 32 else (0, w//2, w)
-    for n, (p, q) in enumerate(zip(cuts, cuts[1:])): b = K.Stone(q-p, 13, (2, 2, 3)[n], r.random(), .6).a; b[0, 1:] = 3; b[-2, 1:] = 1; K.lay(a, b, x0+p, g-13)
-    for h in range(11): e = (h < 9)+(h < 6)+(h < 3); a[g-1-h, x0-e:x0] = SLATE if h % 3 else DARK; a[g-1-h, x0-e] = INK; a[g-1-h, x0+w-1:x0+w+e] = ASH; a[g-1-h, x0+w+e] = INK
-def gap(a, c):
-    """Where stones have fallen out of the foot of the wall: just big enough to crawl through. c: its middle."""
-    g = GROUND; left = (3, 7, 9, 9, 10, 10, 13, 13, 12, 12, 12, 11, 11, 14, 14, 14, 14, 13, 13, 13, 13, 13, 13, 13); right = (4, 5, 6, 10, 10, 11, 11, 11, 10, 10, 13, 13, 13, 13, 12, 12, 12, 12, 14, 14, 14, 14, 14, 14)
-    for j, (l, q) in enumerate(zip(left, right)):
-        Y = g-24+j; a[Y, c-l-1:c+q+1] = INK
-        if j > 2: a[Y, c-l:c-l+3] = (ASH, SLATE, DARK) if j % 7 else (SLATE, DARK, DARK)                                           # the thickness of the wall. The light falls on its left side
-        if j > 3: a[Y, c+q-1] = DARK
-    K.rows(a, c-20, g-5, """
-..####.................................
-.#aaas#.....##...............###.......
-#ssaasd#...#as#.............#aas#..###.
-#dsssdd#.###sdd#...........##ssdd##aas#
-#ddddd###as#ddd#...........#sdddd#ssdd#""", K.KEY)                               # what fell out
 DITHER = (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])+.5)/16       # the light fades out in a pattern of dots, as it has only the one colour
-def gap_light(pic, c):
-    """His torch, seen through the hole: the upper and right edges of the stones inside catch it, and those nearest to it are lit all over."""
-    g = GROUND
-    for Y in range(g-20, g):
-        for X in range(c-9, c+13):
-            if pic[Y, X] != INK or pic[Y, X-1] not in (INK, DARK, WOOD, EMBER, TAN) or (Y > g-6 and abs(X-c) > 7): continue
-            up = g-1-Y; row = up//5; v = up % 5; u = (X+row*4) % 9; d = math.hypot(X-c-10, (Y-g+8)*1.1)
-            if v == 4 or u == 8 or d > 19: continue
-            edge = v == 3 or u == 7; lit = 1.05-d/16+.22*edge; pic[Y, X] = EMBER if lit > DITHER[Y % 4][X % 4] else DARK if d < 16 else INK
 GLOW_LINES, GLOW_X = 56, 236
-def glow():
-    """The same through the gate, 16 wide: the wall inside it, lit from the right, all in the colour of the embers. The game leaves the bars out and draws it over the tower. See torchlight() in siege.h."""
-    a = np.zeros((GLOW_LINES, 16), int); c = (WAY_L+WAY_R)//2
-    for j in range(GLOW_LINES):
-        h = GLOW_LINES-1-j; row = h//7; v = h % 7
-        for i in range(16):
-            X = GLOW_X+i; u = (X+row*5) % 12; edge = 28 if X > c else 24; d = math.hypot((X-256)*.8, (h-22)*.62)
-            if (h > 36 and math.hypot(X+.5-c, h-35.5) > edge) or v == 6 or u == 11: continue
-            top = v == 5 and u > 0; side = u == 10 and v > 0; a[j, i] = 1.12-d/24+.2*(top or side) > DITHER[j % 4][i % 4]
-    return a
-def face():
-    """The foot of the tower, seen from straight in front, as the street is. Two sections wide, and all of the height one can see. What is in the way in is left clear: tower() draws it.
-    A plain wall between great buttresses that go all the way up, as on the old square keeps, with one thin course of stone across it. The light is low on the right, so every buttress throws its shadow over the wall on its left."""
-    if FACES: return FACES['a']
-    a = np.zeros((HGT, 512), int); g = GROUND; L, R = TOWER_X, 344; course = 126; piers = ((L, 30), (96, 30), (276, 42))
-    K.lay(a, K.wall(R-L-12, course-39, 501, (13, 11, 14, 12, 16), (14, 27), lambda X, Y: 1.85+.1*math.sin(X/23)+(.15 if Y > 70 else 0)), L+12, g-course+39)
-    mid = K.wall(64, 39, 507, (13, 12, 14), (12, 26), lambda X, Y: 1.9, loop=True); K.lay(a, np.tile(mid, 6)[:, L+12:R], L+12, g-course)
-    up = K.wall(64, 110, 506, (12, 16, 11, 13), (15, 30), lambda X, Y: 2, loop=True); K.lay(a, np.tile(up, 6)[:, L+12:R], L+12, g-course-110)      # above the course that and a little below it, it comes again every 64 pixels
-    a[g-course-5:g-course, L+12:R] = np.array([INK, ASH, SLATE, INK, DARK])[:, None]
-    for X in range(L+12, R): a[g-course-4:g-course-2, X] = INK if X % 32 == 9 else a[g-course-4:g-course-2, X]
-    dark = {ASH: DARK, SLATE: DARK, DARK: DARK, INK: INK, 0: 0}               # in shadow the stones are dark and have no light on their edges
-    def shade(X, Y): a[Y, X] = dark[a[Y, X]]
-    for h in range(g):
-        for X in range(L+12, R):
-            if any(x0-10+3*(h > 67)+3*(h > 141)+(h % 13 < 6) < X < x0+6 for x0, _ in piers[1:]): shade(X, g-1-h)
-    # tall windows: narrow, with a pointed head, and a sill that catches the light
-    def window(X, h0, tall, w=3, trim=4):
-        for Y in range(g-h0-tall-trim-3, g-h0+4):
-            for i in range(-w-trim, w+trim):
-                u = i+.5; v = g-h0-tall-Y-.5; d = abs(u) if v <= 0 else math.hypot(abs(u)+2, v*.75)-2
-                if Y >= g-h0: c = INK if Y == g-h0+3 or i in (-w-trim, w+trim-1) else ASH if Y == g-h0 else SLATE
-                elif d < w: c = INK if not (u < 0 and d > w-1.2) else DARK
-                elif d < w+trim-.6: c = (INK if (Y-g) % 9 == 0 and v <= 0 else (ASH if d < w+1.2 or d > w+trim-1.8 else SLATE) if u > 0 else (SLATE if d > w+1 else DARK))
-                elif d < w+trim+.4: c = INK
-                else: continue
-                K.dot(a, X+i, Y, c)
-    window(71, 48, 30, 4, 4); window(208, 146, 30); window(240, 146, 30)
-    # the way in, with a ring of small stones round the big ones
-    c, spring, half = (WAY_L+WAY_R)//2, g-36, (WAY_R-WAY_L)//2
-    K.ring(a, c, spring, half+11, half+14, 17, 531, lambda t: 2.4, ramp=(INK, INK, DARK, SLATE, ASH)); K.ring(a, c, spring, half, half+12, 15, 532, lambda t: 2.25+.5*math.cos(t)); Y = spring
-    for k, (h, w, e) in enumerate(((12, 17, 13), (12, 12, 17), (12, 17, 14))): K.lay(a, K.Stone(w, h, 2 if k != 1 else 3, 540+k, .8).a, WAY_L-w, Y); K.lay(a, K.Stone(e, h, 3 if k != 1 else 2, 550+k, .8).a, WAY_R, Y); Y += h
-    gap(a, GAP_X)
-    for k, (x0, w) in enumerate(piers): buttress(a, x0, w, 511+k//2*10, g)
-    way = np.zeros_like(a, bool)
-    for Y in range(g-70, g):
-        for X in range(WAY_L, WAY_R): u, v = X+.5-c, spring-Y-.5; way[Y, X] = v <= 0 or math.hypot(u, v) < half
-    a[way] = 0; FACES.update(a=a, way=way); return a
-def tower(pic, x, up=None):
-    """The tower, from x of its picture on. up: how far the gate is up. None leaves it out."""
-    a = face()[:, x:x+WID]; on = a > 0; pic[on] = a[on]
-    if up is None: return
-    g = GROUND; way = FACES['way'][:, x:x+WID]; pic[way] = INK; X = xx-WAY_L; h = g-1-yy; c = (WAY_R-WAY_L)//2; d = np.where(h > 36, c-np.hypot(X+.5-c, h-36+.5), np.minimum(X+.5, 2*c-X-.5))   # d: how far it is from the edge of the way in
-    left = way & (d < 8) & (X < c); joint = (h % 12 == 0) & (h < 37) | (h > 36) & (np.floor(np.degrees(np.arctan2(h-36, c-X))/12) != np.floor(np.degrees(np.arctan2(h-35, c-X-1))/12)); pic[left] = np.where(joint | (d >= 7), INK, np.where(d < 1.5, ASH, np.where(d < 5, SLATE, DARK)))[left]   # the thickness of the wall. The light falls on its left side
-    right = way & (d < 4) & (X >= c); pic[right] = np.where((d >= 3) | (d < 1), INK, DARK)[right]
-    # the gate: an oak grating, bolted together with iron, and shod with iron points. Seen from in front it is level, and it comes again every 16 pixels each way
-    m = way & ~left & ~right; z = h-up; b = X % 16
-    y = (z-9) % 16; rail = m & (z >= 9) & (y < 6); v = np.array([INK, DARK, WOOD, WOOD, TAN, INK]+[0]*10)[y]; v = np.where((y == 2) & (b < 5), DARK, v); v = np.where((y == 4) & (b == 13), WOOD, v); pic[rail] = v[rail]
-    foot = z >= np.array([99]*4+[7, 5, 4, 2, 0, 2, 5, 7]+[99]*4)[b]; bar = m & foot & (b > 3) & (b < 12)
-    v = np.array([0]*4+[INK, DARK, WOOD, WOOD, WOOD, WOOD, TAN, INK]+[0]*4)[b]; v = np.where((b == 7) & ((z+3) % 16 < 5) | (b == 6) & ((z+12) % 16 < 4), DARK, v); v = np.where((b == 10) & (z % 16 == 5), WOOD, v)
-    v = np.where(z < 7, np.array([0]*4+[INK, DARK, DARK, SLATE, SLATE, ASH, ASH, INK]+[0]*4)[b], v); v = np.where(z == 7, INK, v)
-    for i, j, q in ((7, 3, ASH), (8, 3, ASH), (7, 2, SLATE), (8, 2, SLATE), (7, 1, INK), (8, 1, INK), (6, 2, INK), (6, 3, INK), (9, 2, INK), (9, 3, INK), (7, 4, INK), (8, 4, INK)): v = np.where((z >= 9) & (b == i) & (y == j), q, v)
-    pic[bar] = v[bar]
-def pic_ends(pic, x):
-    """Nothing from here on is ever in view, so it needs no tiles of its own."""
-    pic[:, x:] = 0
-def dead_tree(pic, x):
-    """What the fire has left of the old tree by the road to the tower: a hollow trunk that leans, and boughs that were broken off. 96 wide."""
-    g = GROUND; a = np.zeros((HGT, WID), int)
-    T = W.gnarl([(50, g+4, 13), (47, g-14, 10.5), (41, g-34, 9), (47, g-54, 8), (59, g-70, 6), (60, g-88, 4), (68, g-104, 1.6)], 3, .55, 16)
-    L = [(T, 3, 0, 0), ([(49, g-12, 8), (38, g-5, 6), (26, g-2, 3.5), (12, g+2, 1.8)], 11, 0, 0), ([(51, g-12, 8), (62, g-5, 6), (74, g-2, 3.2), (86, g+2, 1.6)], 12, 0, 0), ([(49, g-10, 7), (46, g, 6), (41, g+6, 4)], 13, 0, 3),
-         W.sprout(T, g-38, -.9, [(33, g-52, 5.2), (22, g-60, 4.2), (19, g-74, 3), (9, g-82, 2.1), (6, g-94, .9)], 5, .9), W.sprout(T, g-56, .9, [(66, g-66, 4), (77, g-70, 3.2), (82, g-80, 2.2), (92, g-85, 1)], 6, .9, 5)]
-    L += [([(21, g-66, 2.4), (29, g-76, 1.8), (28, g-86, .8)], 14, 0, 1), ([(79, g-72, 2.2), (88, g-70, 1.5), (93, g-65, .8)], 15, 0, 1), ([(60, g-82, 2.6), (51, g-92, 1.8), (52, g-101, .8)], 16, 0, 1)]
-    W.grow(a, L); W.hollow(a, 45, g-31, 4.4, 9)
-    q = np.array([0, INK, SLATE, ASH, ASH, DARK, DARK, INK, 0])[a]; foot = (a > 0) & (yy >= g) ; q[foot] = q[foot]; q = K.tidy(q, times=1)
-    pic[:, x:] = np.where(q > 0, q, pic[:, :WID])[:, :WID-x]
-    K.rows(pic, x+42, g-26, 'e.e.\n.ete\nee.e', K.KEY)                          # still glowing inside
 def milestone(pic, x):
     """A stone by the road to the tower, with a bell and three notches cut into it."""
     K.rows(pic, x+3, GROUND-35, '''
@@ -618,7 +450,7 @@ def road_cart(pic, x):
     K.rope(pic, [(x+27, g-72), (x+34, g-70), (x+46, g-70), (x+53, g-72)], 2)
     for X in (3, 73): K.rows(pic, x+X, g-57, '#twt#\n#wtw#\n#twt#', K.KEY)                                                      # tied round the stakes
 def grain_store(pic, x):
-    """A small barn for grain, on stone feet shaped like mushrooms, which keep the rats out. 96 wide. The way under it is 30 high, but the beams under its floor hang down into it and the feet are low and broad."""
+    """A small barn for grain, on stone feet shaped like mushrooms, which keep the rats out. 96 wide. Its roof is in kit.py. The way under it is 30 high, but the beams under its floor hang down into it and the feet are low and broad."""
     g = GROUND; m = (xx >= x+10) & (xx < x+86) & (yy >= g-30) & (yy < g); pic[m] = INK
     for X, Y, n in ((29, 7, 6), (31, 6, 9), (60, 7, 5), (62, 6, 8), (28, 12, 4), (66, 11, 4)): pic[g-Y, x+X:x+X+n] = DARK
     for X in (17, 48, 79):
@@ -656,9 +488,6 @@ def grain_store(pic, x):
             X += n
     for X in (12, 34, 62, 84): K.timber(pic, (x+X, g-63), (x+X, g-35), 5, 408+X)
     pic[g-55:g-35, x+40:x+57] = INK; K.timber(pic, (x+38, g-56), (x+58, g-56), 4, 416); K.rows(pic, x+40, g-40, '....tw..........\n..twttt.........\n.wtttwttt.......\ntttwtttttwt.....\nttttttwttttttw..', K.KEY)            # its hatch is open, and there is a little grain left
-    u = np.abs(xx-x-48); top = g-88+np.clip(u-30, 0, 99)*1.5+2.5*(N(22, 99, 411)-.5); fringe = g-56+3*(N(3, 99, 412)-.5); m = (yy >= top) & (yy < fringe) & (u < 48)
-    lean = np.clip(xx+(yy-g+88)*np.where(xx > x+48, -1, 1)//3, 0, WID-1).astype(int); stalk = noise(WID, HGT, 1, 9, 413)[yy, lean]; big = N(20, 12, 414); row = ((yy-top+4*N(6, 99, 415)) % 10)/10
-    q = tone(.50+.5*(stalk-.5)+.4*(big-.5)+.25*(row-.45)+.004*(xx-x-48), [INK, DARK, DARK, WOOD, SLATE, ASH], 0); q[row < .12] = INK; q[(stalk > .75) & (big > .52)] = TAN; q[yy < top+1.4] = ASH; q[yy > fringe-1.6] = INK; pic[m] = q[m]
 def small_door():
     """The barred door for the loading screen's hint, 16 wide and 64 high: shut, and without its bar. She has no dark brown there to draw it with."""
     out = []
@@ -695,140 +524,13 @@ def fire(k):
                     if ((X+.5-x-1.5*math.sin(turn*q+n))/r)**2+((y-Y)/(r*1.4))**2 < 1: a[y, X] = max(a[y, X], 1)
     return np.array([0, EMBER, EMBER, TAN])[a]
 # ---- the pieces: how to draw each, its width, how far it reaches out on the left, and what she can stand on: (left, right, height) ------------------------------------------------
-H, S = {}, {}
 BARRED = -99                                                                  # instead of the bottom of a box: a door that can be opened. The game knows it by this
 def pieces():
-    solid = lambda l, r, h, b=0: (l, r, h, b, SOLID)
-    ACROSS = [solid(8, 168, ROOF, CEILING), solid(8, 18, CEILING, BARRED), solid(158, 168, CEILING, UNDER)]     # the roof comes first: the beast climbs whatever it finds first
     P = {
-     'house': (lambda a: house(a, 8, 168, 62, 104, 11, door=(92, 22, 44), window=(134, 14, 16), hole=(44, 26)), [(82, 154, 101)]),
-     'house2': (lambda a: (house(a, 8, 160, 58, 98, 24, hole=(118, 24)), bell_hole(a, 66)), [(22, 86, 95)]),
-     'long': (lambda a: house(a, 8, 184, 52, 92, 37, door=(136, 20, 42), window=(68, 14, 14)), [(20, 172, 89)]),
-     'shed': (lambda a: house(a, 8, 104, 38, 62, 42, door=(56, 20, 32)), [(18, 94, 60)]),
-     'lamp': (lambda a: (lamp(a, 24, GLASS, 15), glass(a, 24, GLASS, 0)), []), 'barrel': (lambda a: barrel(a, 16), [(8, 24, 24)]), 'cart': (lambda a: cart(a, 0), [(4, 66, 30)]),
-     'frame': (lambda a: frame(a, 0), [(6, 102, 59)]), 'hay': (lambda a: hay(a, 0), [(8, 40, 31)]), 'fence': (lambda a: fence(a, 0), []),
-     'wall': (lambda a: stone_wall(a, 0), [solid(2, 62, 34)]), 'barn': (lambda a: across(a, 0, True), ACROSS), 'home': (lambda a: across(a, 0, False), ACROSS),
-     'gatehouse': (lambda a: tower(a, 0, 0), []),
-     'tree': (lambda a: dead_tree(a, 0), []), 'milestone': (lambda a: milestone(a, 0), []), 'road cart': (lambda a: road_cart(a, 0), [solid(4, 76, 46, UNDER)]), 'store': (lambda a: grain_store(a, 0), [solid(10, 86, 82, UNDER)]), 'wall of the tower': (lambda a: (tower(a, 256), pic_ends(a, 80)), [solid(20, 256, 220)]), 'mould': (lambda a: mould(a, 0), [solid(2, 28, 24), solid(28, 62, 44)])}
+     'lamp': lambda a: (lamp(a, 24, GLASS, 15), glass(a, 24, GLASS, 0)), 'barrel': lambda a: barrel(a, 16), 'cart': lambda a: cart(a, 0), 'frame': lambda a: frame(a, 0), 'hay': lambda a: hay(a, 0),
+     'fence': lambda a: fence(a, 0), 'milestone': lambda a: milestone(a, 0), 'road cart': lambda a: road_cart(a, 0), 'mould': lambda a: mould(a, 0)}
     out = {}
-    for n, (draw, tops) in P.items(): a = np.zeros((HGT, WID), int); draw(a); a[GROUND:] = 0; out[n] = a, tops
+    for n, draw in P.items(): a = np.zeros((HGT, WID), int); draw(a); a[GROUND:] = 0; out[n] = a
     return out
-class Section:
-    lawn = [None]*16
-    def __init__(s, group, name, *what, level=0, rises=(), cellars=()):
-        """what: (piece, column it starts at), from the back to the front. level: how high the ground is where the section starts. rises: (first column, columns, how much), where it goes up. Both in steps of 16, so that what stands on it keeps its tiles."""
-        s.group, s.name, s.boxes, s.lamps, s.what, s.cellars, s.rises = group, name, [], [], what, cellars, rises; s.edges = [level]*17
-        for c, n, up in rises:
-            for i in range(17): s.edges[i] += up*min(max(i-c, 0), n)//n
-        s.level = level; s.lamp_y = None; s.pic = s.draw()
-        for n, c in what:
-            x = c*16; e = s.under(n, c)
-            for l, r, h, *more in PIECES[n][1]:
-                b, kind = more or (h-8, LEDGE); s.boxes.append((l+x, r+x, h+e, b if b == BARRED else b+e if b or kind == LEDGE else 0, kind))
-            if n == 'lamp': s.lamps.append(x+24); s.lamp_y = GLASS-e; assert len(s.lamps) == 1
-    def under(s, n, c):
-        """How high the ground is under a piece. It has to be level there."""
-        x = np.where(PIECES[n][0].any(0))[0]; e = {s.edges[i] for i in range(max(0, c+x[0]//16), min(16, c+x[-1]//16+1)+1)}; assert len(e) == 1 or n == 'fence', (s.name, n, e); return min(e)
-    def ground(s):
-        """The street, with the cellars under it that this section has, where the ground is level and high enough to show them."""
-        a = STREET
-        for k, kind in enumerate(s.cellars):
-            if kind: a = a.copy() if a is STREET else a; assert len(set(s.edges[k*4:k*4+5])) == 1 and s.edges[k*4]; a[GROUND+12:, k*64:k*64+64] = VAULTS.setdefault(kind, vault(kind))[GROUND+12:]
-        return a
-    def draw(s, name=None, other=None):
-        """The picture. other: draws the piece called name in another way."""
-        T = HGT+2*PAD; front = np.zeros((T, WID), int); e = np.array(s.edges); x = np.arange(WID); high = e[x//16]+(e[x//16+1]-e[x//16])*(x % 16)//16; y = np.arange(T)[:, None]-PAD
-        at = y+high[None, :]; road = s.ground()                               # the flagstones go up with the road, and the wall under them stays level: on a slope it is already the one of the higher part
-        ref = high.copy()
-        for c, n, up in s.rises: ref[c*16:(c+n)*16] = e[c+n]
-        pic = np.where((at < 0) | (at >= len(road)), 0, np.where(at <= GROUND+9, road[np.clip(at, 0, len(road)-1), x], road[np.clip(y+ref[None, :], 0, len(road)-1), x]))
-        deep = y+ref[None, :]; pic = np.where(deep >= GROUND+60, STREET[np.clip(GROUND+28+(deep-GROUND-60) % 32, 0, len(road)-1), x], pic)      # so far down is only seen for a moment at the right as the road climbs, so it needs no tiles of its own
-        for c, n, up in s.rises: pier(pic, c*16, PAD+GROUND-e[c]+9)
-        for n, c in s.what:
-            a = PIECES[n][0]
-            if n == name: a = np.zeros((HGT, WID), int); other(a); a[GROUND:] = 0
-            up = s.under(n, c); q = y[:, 0]+up; b = np.where(((q >= 0) & (q < HGT))[:, None], a[np.clip(q, 0, HGT-1)], 0); assert not a[:max(0, up-PAD)].any() or 'tower' in n or n == 'gatehouse', n; front_put(front, b, c*16)
-        pic[front > 0] = front[front > 0]
-        if not name: s.tall = pic
-        return pic[PAD:PAD+HGT]
-def pier(pic, x, top):
-    """Where the road starts to climb, the wall under it does too, so two walls meet: a pier of dressed stones covers the joint. Its right edge is at x."""
-    Y = top; k = 0
-    while Y < len(pic):
-        h = (11, 13, 10, 12)[k % 4]; w = 16 if k % 2 else 13; q = K.Stone(w, h, 3 if k in (0, 2) else 2, 700+k, .5).a; pic[Y:Y+h+1, max(0, x-w-1):x+1] = INK; K.lay(pic, q[:max(0, len(pic)-Y)], x-w, Y); Y += h; k += 1
-def front_put(front, a, x):
-    b = np.zeros_like(front)
-    if x >= 0: b[:, x:] = a[:, :WID-x]
-    else: b[:, :WID+x] = a[:, -x:]
-    front[b > 0] = b[b > 0]
 STREET = PIECES = None
-VAULTS = {}
-KEEP = []
-FIELDS, MAIN, FIXED, DEMO = range(4)                                          # where in the village a section can turn up. The fixed ones each have a place of their own: see order_up_to() in sections.h
-def sections():
-    """The street climbs: the fields are at the foot of the hill, most of the village is 32 higher, and the tower is 48 up."""
-    global STREET, PIECES
-    if KEEP: return KEEP
-    STREET, PIECES = cobbles(), pieces(); Q = Section; UP, TOP = 32, 48
-    KEEP.extend([Q(DEMO, 'the edge of the village, again', ('fence', 0), ('frame', 5), ('hay', 13), level=UP, cellars=('', 'roots', '', '')),   # the first five are the ones in the demo, all at the same height
-            Q(MAIN, 'a shed against a house', ('house', 5), ('shed', 1), level=UP, cellars=('', '', 'casks', '')),
-            Q(MAIN, 'a cart by a fence', ('lamp', 1), ('fence', 4), ('cart', 10), level=UP, cellars=('', '', 'empty', '')),
-            Q(MAIN, 'a long house', ('lamp', 1), ('long', 3), ('hay', 13), level=UP, cellars=('', 'fire', '', '')),
-            Q(MAIN, 'where a bell was dragged out', ('house2', 0), ('shed', 9), level=UP, cellars=('', 'flooded', '', '')),
-            Q(FIELDS, 'a field', ('fence', 0), ('cart', 6), ('hay', 13)),
-            Q(FIELDS, 'a farm', ('shed', 1), ('barrel', 8), ('wall', 12)),
-            Q(FIXED, 'a barn across the way', ('fence', 0), ('barn', 3)),
-            Q(FIXED, 'up into the village', ('mould', 6), rises=((2, 4, 16), (10, 4, 16))),
-            Q(FIXED, 'a house across the street', ('barrel', 1), ('home', 3), ('lamp', 13), level=UP, cellars=('', '', 'empty', '')),
-            Q(FIXED, 'the square', ('fence', 0), ('house2', 4), ('lamp', 13), level=UP, cellars=('', 'bones', '', '')),
-            Q(FIXED, 'the gate of the tower', ('gatehouse', 0), level=TOP),
-            Q(FIXED, 'up to the tower', ('hay', 1), ('barrel', 4), ('milestone', 14), level=UP, rises=((10, 4, 16),), cellars=('empty', '')),
-            Q(FIXED, 'a dead tree', ('tree', 3), ('fence', 9), ('lamp', 13), level=TOP, cellars=('', '', 'casks', '')),
-            Q(FIXED, 'a wagon across the road', ('fence', 1), ('road cart', 8), level=UP),
-            Q(FIXED, 'the tower', ('wall of the tower', 0), level=TOP),
-            Q(FIXED, 'a grain store', ('fence', 0), ('store', 5), ('hay', 13)),
-            Q(FIELDS, 'the edge of the village', ('fence', 0), ('frame', 5), ('hay', 13))]); return KEEP
 WIND, OPENS, BREAKS, LIFTS, LIFTS_FULL, LIFTS_LAST, LIGHTS = range(7)                          # what makes a tile change: gusts and flames, a door that is opened, a lamp that is shot down, the big gate as it goes up, and the torchlight in the hole beside it
-def cells():
-    """The tiles that change, as in forest.py: (column, row and what changes it, the tile for each pose)."""
-    out = []
-    for s in sections():
-        q = []
-        def differ(pics, why):
-            for x in range(16):
-                for y in range(16):
-                    t = [a[y*16:y*16+16, x*16:x*16+16].astype(np.uint8).tobytes() for a in pics]
-                    if len(set(t)) > 1: q.append((x, y+why*256, t+[t[-1]]*(4-len(t))))
-        for X in s.lamps:
-            y = s.lamp_y; pics = []
-            for k in range(4): a = s.pic.copy(); glass(a, X, y, k); pics.append(a)
-            differ(pics, WIND)
-            def bare(b): lamp(b, 24, GLASS, 15); b[GLASS-13:GLASS+8, 16:33] = np.where(np.isin(PIECES['lamp'][0][GLASS-13:GLASS+8, 16:33], (INK, SLATE, TAN, EMBER, WOOD)) & (np.abs(xx[GLASS-13:GLASS+8, 16:33]-24) < 8) & (yy[GLASS-13:GLASS+8, 16:33] > GLASS-12), 0, b[GLASS-13:GLASS+8, 16:33])
-            differ([s.pic, s.draw('lamp', bare)], BREAKS)
-        for n in ('barn', 'home'):
-            if any(m == n for m, _ in s.what):
-                def opened(b, n=n):
-                    global front_door
-                    keep = front_door; front_door = lambda pic, x: keep(pic, x, False); across(b, 0, n == 'barn'); front_door = keep
-                differ([s.pic, s.draw(n, opened)], OPENS)
-        if any(n == 'gatehouse' for n, _ in s.what):                          # in_: how far down in a tile the lower end of the gate is. See changes() in sections.h
-            def lit(b): tower(b, 0, 0); gap_light(b, GAP_X)
-            differ([s.pic, s.draw('gatehouse', lit)], LIGHTS)
-            at = {u: s.draw('gatehouse', lambda b, u=u: tower(b, 0, u)) for u in range(-48, 113, 4)}; base = GROUND-s.level
-            for c in range(WAY_L//16, WAY_R//16):
-                for y in range((base-80)//16, base//16+1):
-                    t = lambda in_: at[max(-48, min(112, base-y*16-in_))][y*16:y*16+16, c*16:c*16+16].astype(np.uint8).tobytes()
-                    assert t(24) == t(40) and t(-8) == t(-24)
-                    if len({t(k) for k in range(-8, 40, 4)}) > 1: q += [(c, y+LIFTS*256, [t(k) for k in (0, 4, 8, 12)]), (c, y+LIFTS_FULL*256, [t(k) for k in (32, 36, 24, 28)]), (c, y+LIFTS_LAST*256, [t(-8), t(-4), t(16), t(20)])]
-        out.append(sorted(q, key=lambda c: c[0]))
-    return out
-LATE = {11, 12, 13, 15}; BETWEEN = {10, 14}                                     # the sections that are only met after the square and the wagon, and those two
-def use():
-    """Puts the village where the tools look for the forest."""
-    done = cells(); W.STOPS, W.sections, W.cells, W.LINES = STOPS, sections, lambda: done, HGT+MOST_RISE
-if __name__ == '__main__':
-    from PIL import Image
-    import village as V
-    use(); q = sections(); _, col = W.front_lines(); pic = np.concatenate([s.pic for s in q], 1); high = np.concatenate([[s.edges[x//16] for x in range(256)] for s in q]); back = V.panorama(); y = np.arange(240)[:, None]; b = back[:240][:, np.arange(pic.shape[1]) % V.WIDE]; pal = np.array([V.SKY]+V.P[1:])*17
-    img = pal[b, y]; f = pic[8:248]; img = np.where(f[..., None] > 0, col[np.clip(y+8+high[None, :], 0, 255), f], img).astype(np.uint8); Image.fromarray(img).save(sys.argv[1])
-    print(len({t for s in q for t in W.tiles(s.pic)}), 'tiles', [len(c) for c in W.cells()])

@@ -122,11 +122,11 @@ The machine has no hardware flip, so facing the other way costs either memory or
 
 | Stage | Scrolls | Small drift |
 |---|---|---|
-| Forest, village | Sideways, and in the village up with the road: 48 lines in all | 16 lines up and down, for jumps |
+| Forest, village | Sideways, and in the village up with the road, 48 lines in all, and a little further when she is on a roof | 16 lines up and down, for jumps |
 | Tower climb | Up and down | 32 pixels sideways |
 | Tower roof | Not at all | |
 
-- **Front layer:** sections are maps of 16×16 tiles, 256 pixels wide, that can follow each other in any order. Only the strip about to appear is drawn, and the picture wraps around in memory, so a stage can be any length. The forest has 12 sections, made from 631 tiles, and 22 more for the leaves and the candle that move. **682 is the most a stage can have,** because the map stores where each one starts in 16 bits, and a tile is 96 bytes. Tiles that differ by only a pixel or two are stored once, which saves about 28 of them. Storing tile numbers instead would lift that, for a little more work on each tile drawn.
+- **Front layer:** sections are maps of 16×16 tiles, 256 pixels wide, that can follow each other in any order. Only the strip about to appear is drawn, and the picture wraps around in memory, so a stage can be any length. The forest has 12 sections, made from 631 tiles, and 22 more for the leaves and the candle that move. **1,365 is the most a stage can have,** because the map stores half of where each one starts in 16 bits, and a tile is 96 bytes. Tiles that differ by only a pixel or two are stored once, which saves about 28 of them.
 - **Which section comes next** is picked as it's needed, from the ones for the part of the music being played. The same one never comes twice in a row.
 - **Back layer:** a repeating picture that scrolls more slowly and needs almost no drawing. In the forest it is 384 pixels wide, so its trees are slow to repeat, and it scrolls at a quarter of the ground's speed. The colour behind it is the sky's. *(Proposed)* It can change between the opening, middle and closing sections, to bring the destination into view.
 - **The sky stays fixed to the screen.**
@@ -169,26 +169,28 @@ Each section gives the height of the ground at the edges of its 16 columns, and 
 
 ### More tiles than the map can number
 
-The map holds where each tile starts, in 16 bits, so it reaches 64 KB, or 682 tiles. The village has 1,018. The game sees 64 KB of them at a time:
+The map holds half of where each tile starts, in 16 bits, so it reaches 128 KB, or 1,365 tiles. Until 2026-12-28 it reached 64 KB, or 682. The village has 1,067 in chip RAM, and the tower would need another 286, more than there is memory for:
 
-- **The tiles are in three groups:** those only the street uses, those both parts use, and those only the last places before the tower and its gate use. The first two groups are 658 tiles, and the last two 560.
-- **The part in reach moves on** in the square, while nothing is in view but the square and the wagon after it, whose tiles are all in the middle group. It moves back if she does.
-- **Nothing is copied or loaded.** All the tiles are in chip RAM from the start. The numbers in the map are changed by the same amount, and the clean scenery behind the figures is drawn afresh.
-- **Room left:** none for the street, so a new piece there has to share tiles or replace something, and 116 for the tower. Chip RAM is the limit there: the village has about 3 KB, or 35 tiles, to spare.
+- **The tower is kept packed,** in 6 KB among the street's own tiles. Halfway through the village it is unpacked over the tiles that only the first part of the street used, 448 bytes in each update, or 128 in a long one. From then on she can't go back there. [`tower.h`](../prototype/step2/src/tower.h) does this.
+- **The gate has 16 tiles of its own,** drawn again by the blitter whenever it moves: the archway, and in it the gate, as far up as it is.
+- **Pieces are placed on steps of 16 pixels** wherever they can be, and houses share the tiles of their walls and thatch. The wall under the street repeats every 64 pixels and 32 lines, and the road rises in steps of 16, so that the stones interlock on the slopes too.
+- **Chip RAM is the limit now:** about 12 KB are left in the village, or 125 tiles.
 
 ### The village's background
 
 **It is 1,280 pixels long, as long as the stage needs, so nothing in it comes twice.** The forest's is 384 pixels and repeats. It scrolls at a quarter of the speed of the street. [`village.py`](../art/village/village.py) draws it, and [`sky.h`](../prototype/step2/src/sky.h) shows it.
 
 - **Only what is in view is in chip RAM,** as 23 columns of 16 pixels. The whole picture is in the expansion, packed to 10 KB. As she runs, a new column on the right takes the place of the one that went out on the left, one bitplane in each update.
-- **It has 7 colours and the sky from line 165 down,** with a third bitplane. Above that it has 3, as the copper needs the time for the tower. Each line also changes one of the colours.
+- **It has 7 colours and the sky from line 165 down,** with a third bitplane, and 3 above that. Each line also changes one of the colours. The copper used to draw a tower far away above that line. It was taken out on 2026-12-28.
 - **The third bitplane is off behind the stones of the street,** where nobody would see it. It slows down the processor and the blitter.
 - **In long updates, what can wait does:** the glow of the embers, some of the smoke, the colours and the next column.
 
 ### A street that rises
 
 - **Heights are in steps of 16 pixels between sections,** so the pieces on the higher street use the same tiles. The slopes share theirs too.
-- **The table with the front layer's colours moves with the ground** in the middle of the view, so a house has the same colours at any height.
+- **The whole copper list moves with the street,** up and down, so the sky, the smoke and the houses in the background keep their places behind it, and a house has the same colours at any height. Nothing is shown above the top of the sky.
+- **The smoke moves sideways as fast as the street.** The first plume comes into view with the first burnt tree, so it seems to rise from it.
+- **The gold of the fires fades to moonlight** at the tower, a few lines in each update.
 - **The embers glow by changing their one colour** in that table, up and down in about 2 seconds. The beast's claws use the same colour, so they glow too.
 
 ### Hearts in the earth

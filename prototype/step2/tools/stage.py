@@ -14,7 +14,9 @@ def frames(n): return [tuple(map(int, x.split(','))) for x in re.search(n+r'_fra
 
 # Bytes are stored down each column, plane by plane, so that similar ones sit together. ../../loader/src/art.h puts them back
 def picture(b, w, planes): return b''.join(b[p*w+x::planes*w] for x in range(w) for p in range(planes))
-def figures(n): b = rd(n); return b''.join(picture(b[o:o+h*w*6], w*2, 3) for o, w, h, _, _ in frames(n))
+def figures(n, more=False):
+    """more: only the pictures that one stage needs, which are counted back from the others."""
+    b = rd(n+'_more') if more else rd(n); return b''.join(picture(b[o:o+h*w*6], w*2, 3) for o, w, h in [(o+more*len(b), w, h) for o, w, h, _, _ in frames(n) if (o < 0) == more])
 def heroine(n):
     b = rd(n); out = b''
     for o, w, h, _, _ in frames('hero'):
@@ -37,8 +39,9 @@ def changes(b, c): return (np.frombuffer(b, np.uint8) ^ np.frombuffer(c, np.uint
 right = heroine('hero')
 parts = {'samples': rd('samples')+rd('effects'), 'right': right, 'lines': b''.join(rd('lines')[k::4] for k in range(4)), 'guards': guards(rd('guards')), 'lent': rd('lent'), 'left': changes(heroine('hero_left'), mirrored(right)), 'beast': figures('beast'),
          'brother': figures('brother'), 'music': rd('music')}
+parts['forest_more'] = figures('beast', True); parts['forest_sound'] = rd('brambles')
 STAGES = 'forest', 'village'                                                   # then what belongs to one stage
-for n in STAGES: parts.update({n+'_tiles': tiles(rd(n+'_tiles')), **({n+'_back': picture(rd(n+'_back'), int(re.search(r'BACK_W=(\d+)', A)[1])//8, 2)} if n == 'forest' else {}), n+'_tables': rd(n+'_tables'), n+'_map': rd(n+'_map')[0::2]+rd(n+'_map')[1::2]})
+for n in STAGES: parts.update({n+'_tiles': tiles(rd(n+'_tiles')) if n == 'forest' else rd(n+'_tiles'), **({n+'_back': picture(rd(n+'_back'), int(re.search(r'BACK_W=(\d+)', A)[1])//8, 2)} if n == 'forest' else {}), n+'_tables': rd(n+'_tables'), n+'_map': rd(n+'_map')[0::2]+rd(n+'_map')[1::2]})
 def pack(n):
     f = f'{P}/{n}'; b = parts[n]; kind, tool = ('.sound', sound.__file__) if n == 'samples' else ('.zx5', PACKER)      # sound has a packer of its own: ../../sound
     if not (os.path.exists(f+kind) and os.path.getmtime(f+kind) > os.path.getmtime(tool) and os.path.exists(f+'.bin') and open(f+'.bin', 'rb').read() == b):
@@ -61,5 +64,6 @@ for go, names in goes.items():
 arr = lambda n, v: f'static const UBYTE {n}[] = {{{",".join(map(str, v))}}};\n'
 hero = [f[2] for f in frames('hero')]
 h += f'#define FRAMES {len(hero)}\n#define TALLEST {max(hero)}\n'+arr('heights', hero)+arr('pairs', [f[1] for f in frames('hero')])+'#define PAIRS(f) pairs[f]\n'
-for n in ('beast', 'brother'): h += arr(n+'_size', [v for f in frames(n) for v in f[1:3]])
+for n in ('beast', 'brother'): h += arr(n+'_size', [v for f in frames(n) if f[0] >= 0 for v in f[1:3]])
+h += arr('more_size', [v for f in frames('beast') if f[0] < 0 for v in f[1:3]])
 open(f'{B}/stage.h', 'w').write(h); open(f'{B}/stage.bin', 'wb').write(pages+blob); print('stage file', len(blob), 'bytes, from', sum(map(len, parts.values())))

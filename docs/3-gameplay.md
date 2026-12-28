@@ -197,20 +197,20 @@ The village stands on a hill. The street rises twice, 32 pixels into the village
 
 ### How it runs
 
-A bit longer than the forest: 14 sections instead of 12. The barn across the way is the 4th, and the house the 7th.
+A bit longer than the forest. Since 2026-12-28 it is one fixed street, 4,144 pixels long, instead of 14 sections. The numbers are how far along it something is.
 
-| Sections | Place | What happens |
+| Pixels | Place | What happens |
 |---|---|---|
-| 1 to 4 | The fields at the foot of the hill, and the farms | The gallop, the grain store (2nd), the barn across the way, and the road up into the village |
-| 5 to 10 | Main street | Roofs, lamps, drops from above, and the house across the way |
-| 11 to 13 | The road to the tower | The wagon, then up the last slope. There the beast begins to go for her brother again and again, and she has to bring him through. The tower in the distance slides out of view to the right |
-| 14 | The foot of the tower | The long fight at its gate, which ends the stage. The tower is seen from straight in front and is wider than the screen, so only a part of it comes into view |
+| Up to 1,050 | The farms at the foot of the hill, with the first burnt oak | The gallop, the grain store, the barn across the way (576), and the road up into the village |
+| 1,050 to 2,500 | Main street, with a tall house on fire (1,264) | Roofs, lamps, drops from above, and the house across the way (1,952). The beam of the burning house can be walked on |
+| 2,500 to 3,700 | The road to the tower, with a second oak | The wagon, another grain store, then up the last slope. From the middle of this road she can't go far back. There the beast begins to go for her brother again and again, and she has to bring him through. |
+| From 3,700 | The foot of the tower | The long fight at its gate, which ends the stage. She can climb onto the stone that carries the lamp and the ledges below the carving of a bell procession. The tower is seen from straight in front and is wider than the screen, so only a part of it comes into view |
 
 His torch still has 3 strikes, so the extra length also makes it harder. To be tuned.
 
 ### The fight at the gate
 
-**Her brother winds the big gate open from inside the tower, and she keeps the beast away from it.** He crawls in through a gap where stones have fallen out of the wall. It is too small for the beast. From then on he is out of the picture, and the rising gate shows how far he has got. The light of his torch shows in the gap and through the bars. It goes dark when the beast comes near, as he covers it and stops.
+**Her brother winds the big gate open from inside the tower, and she keeps the beast away from it.** He crawls in through a thin gap where a stone is missing from the wall. It is too small for the beast. From then on he is out of the picture, and the rising gate shows how far he has got. The light of his torch shows in the gap and through the bars. It goes dark when the beast comes near, as he covers it and stops.
 
 - **He stops winding while the beast is near the gate.** He shouts, and then keeps quiet until it has gone. So she has to draw it off, not only survive.
 - **Her blows don't drive the beast off,** as at the cave. After two of them it springs away, and then throws shards or goes for her again. It throws twice in a row, and three times once the gate is half up.

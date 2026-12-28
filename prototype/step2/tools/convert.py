@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turns the art into data for the Amiga: small things for the program to include, and the rest for stage.py to pack.
 python3 convert.py OUTDIR      (writes *.bin, assets.h and preview.png)"""
-import math, os, struct, sys
+import subprocess, math, os, struct, sys
 import numpy as np
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '../../..')
@@ -11,6 +11,8 @@ from order import FRONT, HEROINE
 
 OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True)
 HGT = 256; GROUND = HGT-28; PAD = 16; tall = lambda q: getattr(q, 'tall', None) if getattr(q, 'tall', None) is not None else np.pad(q.pic, ((PAD, PAD), (0, 0))); hdr = []; I = d.IDX   # PAD: the map has a row of tiles more at the top and at the bottom than the forest needs, as the village climbs
+def road_glow():
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../art/village')); import road; return road.glow()
 def write(name, data): open(os.path.join(OUT, name+'.bin'), 'wb').write(data); print(f'{name:10} {len(data):7} bytes')
 def rgb4(c): return (int(c[0])//17) << 8 | (int(c[1])//17) << 4 | int(c[2])//17
 def table(name, vals, ctype='UWORD'): hdr.append(f'static const {ctype} {name}[] = {{{",".join(map(str, vals))}}};')
@@ -36,12 +38,15 @@ sys.path[:0] = [os.path.join(ROOT, 'art/beast'), os.path.join(ROOT, 'art/brother
 import lend, accents as M, spirit as S, thrown as T, brother as RB
 hdr.append('struct Accent { WORD dy; UWORD n, odd, at; struct { WORD line, x; } move[12]; };   // where it starts, from the feet, how many lines, whether at an odd place, its words, and where it moves to')
 LINES = {}; ACCENT_LINES = 74; hdr.append(f'enum {{ ACCENT_LINES={ACCENT_LINES} }};')
-def figure2(name, arts, OX=S.OX, OY=S.OY, sides=None):
-    """arts: for each picture, what the blitter draws and what the sprite draws. sides: which ways it can face, if not both."""
-    recs = []; blob = b''; spr = []; low = 0x17c if name == 'beast' else 0x174
+def figure2(name, arts, OX=S.OX, OY=S.OY, sides=None, forest=()):
+    """arts: for each picture, what the blitter draws and what the sprite draws. sides: which ways it can face, if not both.
+    forest: pictures that only the forest needs. They go in a file of their own, and in memory right before the others, so where they are counts back from those."""
+    recs = []; blob = more = b''; spr = []; low = 0x17c if name == 'beast' else 0x174
     for k, (b, sp) in enumerate(arts):
         ys, xs = np.where(b > 0); x0, x1, y0, y1 = xs.min(), xs.max()+1, ys.min(), ys.max()+1; a = b[y0:y1, x0:x1]; w = (x1-x0+15)//16
-        a = np.pad(a, ((0, 0), (0, w*16-(x1-x0)))); recs.append((len(blob), w, y1-y0, x0-OX, y0-OY)); blob += front(a)
+        a = np.pad(a, ((0, 0), (0, w*16-(x1-x0)))); recs.append((len(more)-1000000 if k in forest else len(blob), w, y1-y0, x0-OX, y0-OY))
+        if k in forest: more += front(a)
+        else: blob += front(a)
         if not (sp > 0).any(): spr += [None, None]; continue                  # nothing for a sprite to do
         xsr = M.path((sp > 0)*1.); rows = np.where(sp.any(1))[0]; r0, r1 = rows[0], rows[-1]+1
         for left in (0, 1):
@@ -55,7 +60,8 @@ def figure2(name, arts, OX=S.OX, OY=S.OY, sides=None):
                 if y == r0 or (o-p)//2 != mv[-1][1]: mv.append((y-r0, (o-p)//2))
             if r1-r0 > ACCENT_LINES or len(mv) > 11: print('accent', len(recs)-1, r1-r0, len(mv))
             assert len(mv) <= 11 and r1-r0 <= ACCENT_LINES; spr.append((r0-OY, r1-r0, o & 1, out, mv))
-    write(name, blob)
+    write(name, blob); recs = [(r[0]+1000000-len(more), *r[1:]) if r[0] < 0 else r for r in recs]
+    if forest: write(name+'_more', more); hdr.append(f'enum {{ {name.upper()}_MORE_BYTES={len(more)} }};')
     hdr.append(f'static const struct Frame {name}_frames[] = {{{",".join("{%d,%d,%d,%d,%d}" % r for r in recs)}}};')
     hdr.append(f'enum {{ {name.upper()}_FRAMES={len(recs)}, {name.upper()}_BYTES={len(blob)}, {name.upper()}_MAXW={max(r[1] for r in recs)}, {name.upper()}_MAXH={max(r[2] for r in recs)} }};')
     at = 0; rec = []; words = []
@@ -70,9 +76,9 @@ def on_canvas(a):
     """What it throws is packed with it, standing on the ground line."""
     q = np.zeros((S.H, S.W), int); y = S.OY-a.shape[0]+1; x = S.OX-a.shape[1]//2; q[y:y+a.shape[0], x:x+a.shape[1]] = a; return q, q*0
 THROWN = [on_canvas(q) for q in [T.stick(i) for i in range(T.WAYS)]+[T.whirl(i) for i in range(T.TURNS)]+[street.falling()]+[street.fire(i) for i in range(street.FIRES)]+[street.flying(i) for i in range(street.FLIES)]]
-figure2('beast', [M.split(q) for q in [S.walk(FI, i) for i in range(S.STEPS)]+[S.stand(FI)]+[S.claw(FI, i) for i in range(len(S.CLAW))]+[S.act(FI, S.HURT, i) for i in range(len(S.HURT))]+[S.climb(FI, k) for k in CL]+[S.leap(FI, i) for i in range(len(S.LEAP))]+[S.act(FI, S.FEAR, i) for i in range(len(S.FEAR))]+[S.held(FI, q) for q in S.HIGH+S.LOW+S.HURL+S.STIR]+[S.act(FI, S.ROAR, i) for i in range(len(S.ROAR))]+[S.act(FI, S.LOOM, i) for i in range(len(S.LOOM))]+[S.held(FI, q) for q in S.RUN+S.OVER]]+THROWN)
 at = {'WALK': 0, 'STAND': S.STEPS}; at['CLAW'] = S.STEPS+1; at['HURT'] = at['CLAW']+len(S.CLAW); c0 = at['HURT']+len(S.HURT); at.update({k.upper(): c0+i for i, k in enumerate(CL)}); at['LEAP'] = c0+len(CL); at['FEAR'] = at['LEAP']+len(S.LEAP); at['FLY'] = at['FEAR']+len(S.FEAR); at['SKID'] = at['FLY']+len(S.HIGH); at['HURL'] = at['SKID']+len(S.LOW); at['STIR'] = at['HURL']+len(S.HURL); at['ROAR'] = at['STIR']+len(S.STIR); at['LOOM'] = at['ROAR']+len(S.ROAR); at['RUN'] = at['LOOM']+len(S.LOOM); at['OVER'] = at['RUN']+S.BOUND; at['STICK'] = at['OVER']+len(S.OVER); at['WHIRL'] = at['STICK']+T.WAYS; at['LAMP'] = at['WHIRL']+T.TURNS; at['FIRE'] = at['LAMP']+1
-hdr.append(f'enum {{ FIRES={street.FIRES}, FLIES={street.FLIES}, RUN_STEPS={S.BOUND}, GALLOP={S.GALLOP}, BARRED={street.BARRED}, LIFT_ALL={street.LIFT_ALL}, GATE_X={street.LIFT_X}, GAP_X={street.GAP_X} }};   // the last three are the big gate of the village: how high it goes, where it is in its section, and where the hole in the wall next to it is'); hdr.append(f'enum {{ STICK_WAYS={T.WAYS}, STICK_MIDDLE={T.STICK_H//2}, WHIRL_TURNS={T.TURNS}, WHIRL_WORDS={T.WHIRL_W//16}, WHIRL_ROWS={T.WHIRL_H} }};'); hdr.append(f'enum {{ BEAST_STEPS={S.STEPS}, '+', '.join(f'BF_{k}={v}' for k, v in at.items())+' };'); table('beast_stride', [round(16*S.CYCLE*p/sum(S.PACE)) for p in S.PACE]); table('claw_ends', half(S.CLAW)); table('hurt_ends', half(S.HURT)); table('fear_ends', half(S.FEAR))
+figure2('beast', [M.split(q) for q in [S.walk(FI, i) for i in range(S.STEPS)]+[S.stand(FI)]+[S.claw(FI, i) for i in range(len(S.CLAW))]+[S.act(FI, S.HURT, i) for i in range(len(S.HURT))]+[S.climb(FI, k) for k in CL]+[S.leap(FI, i) for i in range(len(S.LEAP))]+[S.act(FI, S.FEAR, i) for i in range(len(S.FEAR))]+[S.held(FI, q) for q in S.HIGH+S.LOW+S.HURL+S.STIR]+[S.act(FI, S.ROAR, i) for i in range(len(S.ROAR))]+[S.act(FI, S.LOOM, i) for i in range(len(S.LOOM))]+[S.held(FI, q) for q in S.RUN+S.OVER]]+THROWN, forest=[*range(at['STIR'], at['ROAR']), *range(at['WHIRL'], at['LAMP'])])      # the whirl, and how it winds up for it
+hdr.append(f'enum {{ FIRES={street.FIRES}, FLIES={street.FLIES}, RUN_STEPS={S.BOUND}, GALLOP={S.GALLOP}, BARRED={street.BARRED}, LIFT_ALL={street.LIFT_ALL}, GATE_X={street.LIFT_X}, GAP_X=145 }};   // the last three are the big gate of the village: how high it goes, where it is in its section, and where the hole in the wall next to it is'); hdr.append(f'enum {{ STICK_WAYS={T.WAYS}, STICK_MIDDLE={T.STICK_H//2}, WHIRL_TURNS={T.TURNS}, WHIRL_WORDS={T.WHIRL_W//16}, WHIRL_ROWS={T.WHIRL_H} }};'); hdr.append(f'enum {{ BEAST_STEPS={S.STEPS}, '+', '.join(f'BF_{k}={v}' for k, v in at.items())+' };'); table('beast_stride', [round(16*S.CYCLE*p/sum(S.PACE)) for p in S.PACE]); table('claw_ends', half(S.CLAW)); table('hurt_ends', half(S.HURT)); table('fear_ends', half(S.FEAR))
 UPS = ['high', 'heave', 'low', 'knee', 'push', 'rise']; NEXT = {'high': 1, 'heave': 3, 'low': 3, 'knee': 4, 'push': 5, 'rise': 6}      # the order of a climb: from high up, from lower down, or only a step
 hdr.append('enum { CLIMB_HIGH=0, CLIMB_LOW=2, CLIMB_STEP=3, CLIMB_END=6 }; static const UBYTE beast_climb[][4] = {'+','.join('{%d,%d,%d,%d}' % (at[k.upper()], round(S.UNDER[k]*FI['size']), max(1, round(S.CLIMB[k][0]/2)), NEXT[k]) for k in UPS)+'};   // the picture, how far the corner is above the bottom of it, how long, and what comes next')
 # her brother: every picture facing right, then every one facing left, as the light stays on the right of the screen
@@ -183,7 +189,7 @@ for burn in (1.08, .8, .56):                                                  # 
         for row in flame(burn, k): hi, lo = (int(sum(0x8000 >> i for i in range(16) if row[i] == c)) for c in (2, 1)); FL += [hi, 0x174, lo]
 LINES['flame'] = FL; hdr.append(f'enum {{ FLAMES={FLAMES}, FLAME_FRAMES={len(FL)//48} }};')
 # all the lines of those sprites go on the disk, without the register, which main.c puts back
-hdr.append(f'enum {{ SHINE_LINES={street.GLOW_LINES}, SHINE_X={street.GLOW_X} }};   // the torchlight inside the gate, which has only one colour\nstatic const UWORD shine_art[] = {{'+','.join(str(int(sum(0x8000 >> i for i in range(16) if row[i]))) for row in street.glow())+'};')
+hdr.append(f'enum {{ SHINE_LINES={street.GLOW_LINES}, SHINE_X={street.GLOW_X} }};   // the torchlight inside the gate, which has only one colour\nstatic const UWORD shine_art[] = {{'+','.join(str(int(sum(0x8000 >> i for i in range(16) if row[i]))) for row in road_glow())+'};')
 ALL = np.array(sum(LINES.values(), []), int).reshape(-1, 3); write('lines', (ALL[:, ::2] & 0xffff).astype('>u2').tobytes())
 hdr.append('// how many lines of sprites 6 and 7 are loaded from the disk, one after another\nenum { '+', '.join(f'{k.upper()}_LINES={len(v)//3}' for k, v in LINES.items())+f', ALL_LINES={len(ALL)} }};')
 light2, light = light, code[I['fire1']]
@@ -197,40 +203,65 @@ write('arrows', arrows); hdr.append(f'enum {{ ARROW_BYTES={len(arrows)}, SMALLS=
 
 # ---- the loading screen's hints, and the credits: see hints.py ---------------
 import hints as Q
-def her_picture(name, i):
-    f = H.FRAMES[H.INDEX[name][0]+i][1]; x0, x1, y0, y1 = H.box(f); w = 32 if x1-x0 <= 32 else 48; a = np.full((y1-y0, w), -1); a[:, :x1-x0] = f[y0:y1, x0:x1]; return HEROINE[HMAP[lit(a)]+1], x0-H.OX, y0-H.OY
+def her_picture(name, i, left=False):                                         # facing left, the light still comes from the right
+    f = H.FRAMES[H.INDEX[name][0]+i][1]; x0, x1, y0, y1 = H.box(f); w = 32 if x1-x0 <= 32 else 48; a = np.full((y1-y0, w), -1); a[:, :x1-x0] = f[y0:y1, x0:x1]; return HEROINE[HMAP[lit(a, left)]+1], x0-H.OX, y0-H.OY
 far = lambda a, b: sum((3, 6, 1)[k]*((a >> 8-4*k & 15)-(b >> 8-4*k & 15))**2 for k in range(3))   # the eye sees green best
 shade = np.array([0]+[1+min(range(15), key=lambda k: far(renumber(PH, HEROINE)[k], int(W.FIXED.get(i) or W.STOPS[i][0][1], 16))) for i in range(1, 8)])       # her colour nearest to each of the front layer's
 pages = Q.hints(sprites, her_picture, shade, T.stick(4), [(q[0]//2, q[9]) for q in RB.PULL], street.small_door())
 for i, q in enumerate(pages): write(f'hint{i}', q)
 write('credits', Q.CREDITS.lstrip('\n').encode()+b'\0'); hdr.append(f'enum {{ HINTS={len(pages)}, HINT_BYTES={max(map(len, pages))}, SURFACE={Q.SURFACE} }};   // the most that one takes, unpacked')
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../art/village'))
 # ---- the stages --------------------------------------------------------------
 # What belongs to one stage is loaded with it: its tiles, back layer and map, and a block of tables. The tables of both stages have the same layout, "struct Tables", so the program finds them in the same place.
 hexes = lambda t: [int(v, 16) for v in t]
-def front_layer(name, late=(), between=()):
-    """16x16 tiles, and sections of 16 columns by 16 rows that can follow each other in any order. Gives the tables.
-    A map has room for 682 tiles, as it holds where each starts in 64 KB. A stage can have more: the tiles are in the order "only early", "both", "only late", and the game sees 64 KB of them at a time.
-    It moves on while there is nothing in view but the sections in between, whose tiles are all in both. late, between: the numbers of those sections."""
-    lines, _ = W.front_lines(); secs = W.sections(); uniq = {}; m = []; boxes = []; first = []; window = 0
-    if late:
-        of = [[front(tall(q)[y:y+16, x:x+16]) for x in range(0, W.SEC, 16) for y in range(0, HGT+2*PAD, 16)]+[front(np.frombuffer(t, np.uint8).reshape(16, 16)) for c in cs for t in c[2]] for q, cs in zip(secs, W.cells())]
-        A = {t for i, q in enumerate(of) if i not in late for t in q}; B = {t for i, q in enumerate(of) if i in late or i in between for t in q}; every = list(dict.fromkeys(t for q in of for t in q))
-        for part in (A-B, A & B, B-A):
-            for t in every: t in part and uniq.setdefault(t, len(uniq))
-        window = len(A-B); assert len(A) <= 682 and len(B) <= 682; print(name, 'tiles', len(A), 'early,', len(B), 'late,', len(A & B), 'of them in both')
-    for q in secs:
-        for x in range(0, W.SEC, 16):
-            for y in range(0, HGT+2*PAD, 16): m.append(uniq.setdefault(front(tall(q)[y:y+16, x:x+16]), len(uniq)))
+OUTPUT = OUT; FOOT = 12; TILE = 48                                                        # a map holds half of where each tile starts, so its 16 bits reach 128 KB
+def front_layer(name, tower=None):
+    """16x16 tiles, and sections of 16 columns by 18 rows. Gives the tables.
+    tower: (the first column of the tower, the gate's pictures: see gate() in road.py). The tiles that are only seen from there on are kept packed, and take the place of the street's oldest tiles on the way: see tower.h"""
+    lines, _ = W.front_lines(); secs = W.sections(); allcells = W.cells(); boxes = []; first = []
+    grid = [[[front(tall(q)[y:y+16, x:x+16]) for y in range(0, HGT+2*PAD, 16)] for x in range(0, W.SEC, 16)] for q in secs]; made = {}
+    def own(q): return made.setdefault(q, front(np.frombuffer(q, np.uint8).reshape(16, 16)))
+    uniq = {}; there = {}                                                      # uniq: which number each tile has. there: the same for those of the tower
+    if tower:
+        col0, way, (bare, mask, art) = tower; last = {}; seen = {}
+        for i, q in enumerate(grid):
+            at = -1 if i == len(grid)-1 else i*16                              # the last section is the one behind the start
+            for x in range(16):
+                for y, t in enumerate(q[x]):
+                    c = max(0, at+x)
+                    if c >= way and c < way+4 and FOOT-4 <= y < FOOT: continue     # the gate has tiles of its own
+                    to = seen if c >= col0 else last; to[t] = max(c, to.get(t, 0))
+            for x, r, ts in allcells[i]:
+                for t in ts: c = max(0, at+x); to = seen if c >= col0 else last; to[own(t)] = max(c, to.get(own(t), 0))
+        empty = bytes(96); last[empty] = 9999; last.update((t, 9999) for t in seen if t in last); new = [t for t in seen if t not in last]
+        lay = lambda a: [front(a[y:y+16, x:x+16]) for x in range(0, 64, 16) for y in range(0, a.shape[0], 16)]     # down each column, so that each can be drawn in one go
+        m = np.packbits(mask, axis=1); gone = [b''.join(m[y+k, x//8:x//8+2].tobytes()*3 for k in range(16)) for x in range(0, 64, 16) for y in range(0, 64, 16)]
+        solid = FRONT[bare]; solid[mask] = 0; bared = [planes(solid[y:y+16, x:x+16], 3) for x in range(0, 64, 16) for y in range(0, 64, 16)]
+        closed = lay(np.where(mask, art[:64], bare)); more = closed+bared+gone+lay(art); gate = len(new); block = new+more
+        still = sorted(last, key=lambda t: last[t]); still.remove(empty); over = len(block); limit = max(last[t] for t in still[:over])
+        for t in still[:over]+[t for t in last if t not in set(still[:over])]: uniq[t] = len(uniq)
+        for k, t in enumerate(new): there[t] = k
+        z = os.path.join(OUTPUT, 'tower'); open(z, 'wb').write(b''.join(block)); subprocess.run([os.path.join(OUTPUT, 'zx5'), z, z+'.zx5'], check=True, stdout=subprocess.DEVNULL); packed = open(z+'.zx5', 'rb').read(); street = len(uniq)
+        print(name, 'street', street, 'tiles; tower', len(new), 'and', len(more), 'for the gate, over the', over, 'tiles last used before', limit*16+16, 'packed', len(packed)); assert limit*16+16 < 2300
+        packed += bytes(-len(packed) % 96); extra = [packed[k:k+96] for k in range(0, len(packed), 96)]
+        hdr.append(f'enum {{ TOWER_TILES={over}, TOWER_PACKED={street}, GATE_TILES={gate}, TOWER_FROM={col0*16}, STREET_GONE={limit*16+16}, WAY_COL={way} }};   // the tower: how many tiles it takes, where they are packed among the others, the first of those for its gate, where it is first seen, and up to where the street lost its tiles to it. From the start of the first section')
+    find = lambda t, c: there[t]*TILE if tower and c >= col0 and t in there else uniq.setdefault(t, len(uniq))*TILE
+    m = []
+    for i, q in enumerate(secs):
+        for x in range(16):
+            for y, t in enumerate(grid[i][x]):
+                c = i*16+x if i < len(secs)-1 or not tower else 0
+                m.append((gate+(c-way)*4+y-FOOT+4)*TILE if tower and way <= c < way+4 and FOOT-4 <= y < FOOT else find(t, c))
         first.append(len(boxes)); boxes += q.boxes
-    still = len(uniq); moves = []; starts = []                                # tiles that move: the row and the tile for each pose, in order of column
-    for cells in W.cells():
+    moves = []; starts = []                                                   # tiles that move: the row and the tile for each pose, in order of column
+    for i, cells in enumerate(allcells):
         for x in range(W.SEC//16):
             starts.append(len(moves))
             for c, r, t in cells:
-                if c == x: moves.append((r+PAD//16, [uniq.setdefault(front(np.frombuffer(q, np.uint8).reshape(16, 16)), len(uniq))*96 for q in t]))
-    starts.append(len(moves)); n = len(uniq); print(name, 'tiles', n, 'with', len(moves), 'places that change'); assert (n <= 682 or late) and GROUND == W.GROUND
-    write(name+'_tiles', b''.join(uniq)); write(name+'_map', struct.pack(f'>{len(m)}H', *[v*96 & 0xffff for v in m])); hdr.append(f'enum {{ {name.upper()}_TILES={n}, {name.upper()}_SECTIONS={len(secs)}, {name.upper()}_WINDOW={window*96} }};')
+                if c == x: moves.append((r+PAD//16, [find(own(q), i*16+x if i < len(secs)-1 or not tower else 0) for q in t]))
+    starts.append(len(moves)); every = list(uniq)+(extra if tower else []); n = len(every); print(name, 'tiles', n, 'with', len(moves), 'places that change'); assert n*TILE < 65536 and GROUND == W.GROUND
+    write(name+'_tiles', b''.join(every)); write(name+'_map', struct.pack(f'>{len(m)}H', *m)); hdr.append(f'enum {{ {name.upper()}_TILES={n}, {name.upper()}_SECTIONS={len(secs)} }};')
     return {'pal_front': renumber(hexes(W.FIXED.get(i) or W.STOPS[i][0][1] for i in range(1, 8)), FRONT), 'front_table': [v for r, c in lines for v in ((0x1fe, 0) if r in W.FIXED else (0x180+FRONT[r]*2, int(c, 16)))],
             'section_boxes': [v for b in boxes for v in b], 'move_first': starts, 'tile_moves': [v & 0xffff for r, t in moves for v in (r, *t)], 'rises': [e for q in secs for e in q.edges], 'section_first': first+[len(boxes)], 'section_group': [q.group for q in secs], 'section_lamp': [(getattr(q, 'lamps', None) or [0])[0] for q in secs]}, secs
 forest, secs = front_layer('forest'); most = [max(len(q.boxes) for q in secs)]; high = [max(max(q.edges) for q in secs)]
@@ -271,13 +302,15 @@ forest['back_table'] = pairs; print('back colours:', off, 'times one step off, i
 heavens, _, stars = W.heavens(); forest['heavens_table'] = [v for q in heavens[CUT:] for w in q for v in w]; forest['stars'] = [v for y, b in stars for v in (y-CUT, b)]; assert len(stars) % 11; hdr.append(f'enum {{ STARS={len(stars)} }};')
 
 # the village's front layer, then its sky and back layer: see art/village
-street.use(); hdr.append(f'enum {{ EMBER_REG={0x180+FRONT[street.EMBER]*2} }};   // the colour of the embers in the village'); village, secs = front_layer('village', street.LATE, street.BETWEEN); village['lawns'] = [0]*(len(secs)*16); most.append(max(len(q.boxes) for q in secs)); high.append(max(max(q.edges) for q in secs))
+import road
+road.use(); hdr.append(f'enum {{ EMBER_REG={0x180+FRONT[street.EMBER]*2}, ASH_REG={0x180+FRONT[street.ASH]*2}, GATE_AT_X={road.GATE_AT}, STREET_SECTIONS={road.LONG} }};   // the colour of the embers in the village, and of what the light falls on. Where the gate is, from the start of the first section'); village, secs = front_layer('village', (3744//16, road.WAY//16, road.gate())); village['lawns'] = [0]*(len(secs)*16); most.append(max(len(q.boxes) for q in secs)); high.append(max(max(q.edges) for q in secs))
+colder = [int(c, 16) for c in road.cold()]; village['moonlit'] = [v for i, c in enumerate(colder) if village['front_table'][i*2] in (0x180+FRONT[street.EMBER]*2, 0x180+FRONT[street.ASH]*2) and village['front_table'][i*2+1] != c for v in (i, c)]; hdr.append(f"enum {{ MOONLIT={len(village['moonlit'])//2} }};"); village['moon_top'] = [int(street.STOPS[k][0][1], 16) for k in (street.ASH, street.EMBER)]
 forest['front_table'] += [0x1fe, 0]*((len(village['front_table'])-len(forest['front_table']))//2)   # the village has colours for more lines, as its street can be higher
 import village as V
 reg = V.panorama(); assert not (reg[SKY_ENDS-1:] == 0).any() and V.SKY_END == SKY_ENDS-1; strip, at = V.packed(reg); village['strip'] = list(struct.unpack(f'>{len(strip)//2}H', strip)); village['strip_at'] = at; print('village background', len(strip), 'bytes')
-hdr.append(f'enum {{ VILLAGE_BACK_H={-(-(46*3*V.ROWS+260)//184)}, STRIP_ROWS={V.ROWS}, STRIP_COLS={V.WIDE//16}, SPLIT={V.SPLIT-CUT}, TALL_AT={V.TALL_AT-CUT}, TOWER_FOOT={V.FOOT-CUT}, AHEAD_MOST={V.AHEAD}, }};')
+hdr.append(f'enum {{ VILLAGE_BACK_H={-(-(46*3*V.ROWS+260)//184)}, STRIP_ROWS={V.ROWS}, STRIP_COLS={V.WIDE//16}, SPLIT={V.SPLIT-CUT}, AHEAD_MOST={V.AHEAD}, }};')
 village['strip_top'] = [rgb4(np.array(V.P[k][V.FIRST] if k < 3 else V.SMOKE[0] if k == 3 else V.P[k][V.DEEP])*17) for k in range(1, 8)]
-village['sky_table'] = [rgb4(c*17) for c in V.SKY[CUT:240]]; village['back_table'] = [v for k, c in V.colours() for v in (0x192+k*2, rgb4(np.array(c)*17))]; village['tower_table'] = [rgb4(c*17) for c in V.tower()]
+village['sky_table'] = [rgb4(c*17) for c in V.SKY[CUT:240]]; village['back_table'] = [v for k, c in V.colours() for v in (0x192+k*2, rgb4(np.array(c)*17))]
 village['smoke_sway'], village['smoke_stretch'], village['smoke_sine'] = V.SWAY, V.STRETCH, V.SINE; village['ember_swing'] = [round(a*math.sin(2*math.pi*i/64)) for a in (2, 3, 5, 7) for i in range(64)]
 
 hdr.append(f"""enum {{ LEDGE, SOLID, ROOTS, THORNS }}; enum {{ SECTION_COLS=16, MAP_ROWS={(HGT+2*PAD)//16}, GROUND={GROUND+PAD}, MAP_PAD={PAD}, MOST_BOXES={max(most)}, HIGHEST={max(high)} }};   // HIGHEST: how far the ground rises
@@ -289,7 +322,7 @@ EVERY = [('UWORD', 'pal_front', 'colours 1 to 7 at the top of the picture'), ('U
          ('struct Box', 'section_boxes', 'what can be stood on, and what is in the way'), ('UWORD', 'move_first', 'the first tile that moves in each column'), ('struct Move', 'tile_moves', 'its row, and the tile for each pose'), ('UWORD', 'lawns', 'the kind of grass and its top line for each column of each section'),
          ('BYTE', 'rises', 'the ground at the 17 edges of the columns of each section'), ('UBYTE', 'section_first', 'the first box of each section'), ('UBYTE', 'section_group', 'which part of the stage it is for'), ('UBYTE', 'section_lamp', 'where a lamp hangs that can be shot down, or 0')]
 OWN = [[('UWORD', 'back_top', 'the three back colours at the top'), ('UWORD', 'heavens_table', 'two copper writes for each line'), ('UWORD', 'sun_table', ''), ('UWORD', 'stars', 'the line and the 16 pixels of each that can twinkle'), ('struct Kind', 'grass_kinds', ''), ('UWORD', 'grass_art_bin', 'the pictures, without their masks')],
-       [('UWORD', 'strip_top', 'the colours of the back layer at the top'), ('UWORD', 'strip_at', 'where each plane of each column of the background starts'), ('UWORD', 'strip', 'the background: see village.py'), ('UWORD', 'tower_table', ''), ('BYTE', 'smoke_sway', ''), ('BYTE', 'smoke_stretch', ''), ('BYTE', 'smoke_sine', ''), ('BYTE', 'ember_swing', '')]]
+       [('UWORD', 'moonlit', 'the street is golden from the fires, but not by the tower: the lines whose colour is another one there, and which'), ('UWORD', 'moon_top', 'the same for the ash and the embers at the top of the picture'), ('UWORD', 'strip_top', 'the colours of the back layer at the top'), ('UWORD', 'strip_at', 'where each plane of each column of the background starts'), ('UWORD', 'strip', 'the background: see village.py'), ('BYTE', 'smoke_sway', ''), ('BYTE', 'smoke_stretch', ''), ('BYTE', 'smoke_sine', ''), ('BYTE', 'ember_swing', '')]]
 SIZE = {'UWORD': (1, 'H'), 'BYTE': (1, 'b'), 'UBYTE': (1, 'B'), 'struct Box': (5, 'h'), 'struct Move': (1+W.POSES, 'H'), 'struct Kind': (6, 'H')}
 def after(top, first, table, n):
     "The colours at the top of the picture: as they are after the lines that it leaves out"

@@ -36,13 +36,15 @@ The stage starts by itself when it has loaded. Press fire on the last page to go
 | Esc | Results page |
 | F10 | Start again |
 
-**The village is 14 sections:** farms, the main street, the road to the tower, and [the fight at its gate](../../docs/3-gameplay.md#stage-2-the-village). How it starts, and the claws in the door at the end, are still to come, and it borrows the forest's music. `make EXTRA=-DSTAGE=1` starts in it.
+**The village is one fixed street,** 17 sections of 256 pixels long: farms, the main street, the road to the tower, and [the fight at its gate](../../docs/3-gameplay.md#stage-2-the-village). How it starts, and the claws in the door at the end, are still to come, and it borrows the forest's music. `make EXTRA=-DSTAGE=1` starts in it.
 
 - **A barn and a house across the way** stop her brother. She goes over the roof, crawls back in under the jammed back door, and walks into the front door to push it open (`BAR_FOR` in `src/village.h`).
 - **An arrow brings down a hanging lamp.** The beast won't cross the burning oil (`FIRE_FOR`), and takes a hard blow if the lamp lands on it.
 - **A grain store and a wagon** can be crawled or slid under.
 - **From the last slope to the gate** the beast goes for her brother all the time (`ESCORT`).
-- **The street rises twice.** `level` and `rises` in [`street.py`](../../art/village/street.py) say where.
+- **The street climbs** 32 pixels into the village and 16 up to the tower. `RISES` in [`road.py`](../../art/village/road.py) says where, and `STREET_RUN` what stands along it.
+- **The view rises too** when she is on a roof (`RISES` in `src/main.c`).
+- **Ledges on the tower and the beam of the burning house** can be walked on, as well as the roofs.
 - **At the big gate** her brother winds from inside, and stops while the beast is near it. Any hit turns it on her, and so does standing in its way. If she falls he throws his torch, once, and the gate slips back. The settings are at the top of `src/village.h` (`WIND_FOR`, `SLIPS`, `SIEGE_ON_HER`, `SIEGE_LOOKS`, `SIEGE_AWAY`).
 - **The beast has new moves here:** a gallop, which an arrow trips, blows in twos, and a drop from a roof, with straw falling first. It throws shards, but not the whirl.
 
@@ -73,7 +75,8 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 | `src/journey.h` | The course of a stage: the last blow at its end, and the page after it |
 | `src/village.h` | Barred doors, falling lamps, and the settings of the fight at the gate |
 | `src/siege.h` | The fight at the gate |
-| `src/sky.h` | The village's sky: smoke made as it goes, the tower that grows and slides away, embers, and the long background |
+| `src/tower.h` | Unpacks the tower on the way to it, moves its gate, and fades the light to the moon's |
+| `src/sky.h` | The village's sky: smoke made as it goes, embers, and the long background |
 | `src/title.h` | The title, the credits and the hints while loading |
 | `src/bot.h` | A test player, to measure how hard the stage is. Only in builds made with `EXTRA=-DBOT`, which need 1 MB of expansion in the emulator (`--slow_memory=1024`) |
 | `src/main.c` | The engine, cut down from step 1 to its recommended version, with small changes to the drawing order |
@@ -97,4 +100,4 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 | [`music/effects`](../../music/effects/effects.py) | Turns the chosen recordings into sound effects. [Sources and licences](../../music/effects/CREDITS.md) |
 | [`art/heroine/heroine.py`](../../art/heroine/heroine.py) | Draws the heroine |
 | [`art/forest/forest.py`](../../art/forest/forest.py) | Draws the forest, lays out its sections and sets its colours |
-| [`art/village`](../../art/village) | The same for the village: `street.py` for the front layer, and `village.py` for the back layer and the sky |
+| [`art/village`](../../art/village) | The same for the village. `road.py` puts the street together, from the houses in `kit.py`, the burning house and the trees in `tall.py`, the tower in `keep.py`, and the smaller things in `street.py`. `village.py` has the back layer and the sky. What was traced from Tim's pictures of the tower and the fire is in `traced.npz` |

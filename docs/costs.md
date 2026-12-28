@@ -1,6 +1,6 @@
 # Costs
 
-Where the time, memory, disk space, sprites and colours go in [prototype step 2](../prototype/step2/README.md). **Measured on 2026-12-24,** the disk, loading and the village's memory on 2026-12-25, and the time, program, expansion and disk on 2026-12-26, and again that evening with the village's gates and the beast's new moves. The village's time and memory, the program, expansion and disk were measured again on 2026-12-27, in the emulator, with its new background and hill, not on a real Amiga. The time, program, expansion and disk were measured again on 2026-12-28, once the heroine lent her brother two sprites, and memory, program and disk again after the village's street and tower were redrawn. Update it whenever something that costs a noticeable amount goes in or comes out.
+Where the time, memory, disk space, sprites and colours go in [prototype step 2](../prototype/step2/README.md). **Measured on 2026-12-24,** the disk, loading and the village's memory on 2026-12-25, and the time, program, expansion and disk on 2026-12-26, and again that evening with the village's gates and the beast's new moves. The village's time and memory, the program, expansion and disk were measured again on 2026-12-27, in the emulator, with its new background and hill, not on a real Amiga. The time, program, expansion and disk were measured again on 2026-12-28, once the heroine lent her brother two sprites, and memory, program and disk again after the village's street and tower were redrawn, twice. The totals for expansion and disk were worked out from what changed. Update it whenever something that costs a noticeable amount goes in or comes out.
 
 - **Set aside** is kept for something the full game is known to need. Don't use it for anything else.
 - **Spare** is free for new things.
@@ -8,11 +8,11 @@ Where the time, memory, disk space, sprites and colours go in [prototype step 2]
 | What | Limit | Used | Set aside | Spare |
 |---|---|---|---|---|
 | [Time](#time), on average | 100% of an update | 46% in the forest, 65 in the village | None since 2026-12-27 | **54%,** or 35 in the village. Moving leaves fill some of it, and give way to anything else |
-| [Time](#time), in the busiest updates | Shown on time | None late in 29,600 in the forest, about 1 in 2,100 in the village | None | **None** in the village |
-| [Program](#program) | 172 KB | 137 KB | None | **35 KB** |
-| [Chip RAM](#chip-ram) | 512 KB | 486 KB in the forest, 492 in the village | 12 KB: 2 for sound, 10 for loading | **14 KB**, or 9 in the village |
-| [Expansion](#expansion) | 512 KB | 497 KB | None | **15 KB** |
-| [Disk](#disk) | 880 KB | 502 KB, with two stages | About 250 KB for the tower and the rest of the village, as an estimate | **About 129 KB**, before her wounded versions |
+| [Time](#time), in the busiest updates | Shown on time | None late in 29,600 in the forest, none in 21,800 in the village on 2026-12-28 | None | **None** in the village |
+| [Program](#program) | 172 KB | 138 KB | None | **34 KB** |
+| [Chip RAM](#chip-ram) | 512 KB | 486 KB in the forest, 488 in the village | 12 KB: 2 for sound, 10 for loading | **14 KB**, or 12 in the village |
+| [Expansion](#expansion) | 512 KB | 498 KB | None | **14 KB** |
+| [Disk](#disk) | 880 KB | 517 KB, with two stages | About 250 KB for the tower and the rest of the village, as an estimate | **About 114 KB**, before her wounded versions |
 | [Sprites](#sprites) | 8 | 8 | None | **None** on the same lines. Two of the heroine's six go to her brother whenever she can spare them |
 | [Front layer's colours](#colours) | 7 | 7 | 3 of them are for each stage to choose | **None** |
 
@@ -42,7 +42,7 @@ One update is 1/30 of a second, or about 239,000 cycles. This is the demo of eac
 | Job | Forest, average | Worst | Village, average | Worst |
 |---|---|---|---|---|
 | Switching between jobs. Until 2026-12-27 this also held an AI stand-in, 20,000 cycles in the forest and 10,000 in the village, a guess at what the beast's thinking would need | 0.6% | 3.1% | 0.6% | 3.5% |
-| Copper list: scrolling, colours, sky, hearts, and the sprites of the beast and brother. In the village also the smoke, the tower, the embers and the long background | 8.3% | 18.9% | 20.7% | 36.4% |
+| Copper list: scrolling, colours, sky, hearts, and the sprites of the beast and brother. In the village also the smoke, the embers and the long background, and until 2026-12-28 a tower far away | 8.3% | 18.9% | 20.7% | 36.4% |
 | Erasing the beast, brother and small things | 8.7% | 22.6% | 7.9% | 21.7% |
 | Heroine: reading the stick, moving her, copying her pose and placing her, and the sprites she lends her brother | 9.5% | 18.2% | 10.8% | 20.6% |
 | New scenery | 5.6% | 35.5% | 6.4% | 27.3% |
@@ -103,7 +103,7 @@ What switching one thing off saves, measured before her brother was redrawn:
 
 ## Program
 
-**140,140 bytes, of 176,128 at most.** The village's doors, lamps, gate fight and new moves took 11.9 KB of it, and its slopes, the glow and the long background about 4. It has the code of both stages. Each stage's tables, 17 KB for the forest with its grass and about 17 for the village with its background, are loaded with its art. The title, credits and loading screen take 2.6 KB of it. The title's picture is on the disk, 14.6 KB packed, and is only in memory while it is shown. The boot block loads it in one piece at `0x54000`, below its own stack, so this is the limit on new code. Its tables count too. The lines of the beast's, her brother's and the flame's sprites used to be part of it, and are now loaded from the disk with the stage. It has only been tried in the emulator, with Kickstart 1.2, 1.3, 2 and 3.1. The boot block itself is 458 bytes, of 1,024 at most, with the [check for the wrong kind of Amiga](8-technical.md#the-wrong-kind-of-amiga).
+**141,244 bytes, of 176,128 at most.** The village's doors, lamps, gate fight and new moves took 11.9 KB of it, and its slopes, the glow and the long background about 4. It has the code of both stages. Each stage's tables, 17 KB for the forest with its grass and about 17 for the village with its background, are loaded with its art. The title, credits and loading screen take 2.6 KB of it. The title's picture is on the disk, 14.6 KB packed, and is only in memory while it is shown. The boot block loads it in one piece at `0x54000`, below its own stack, so this is the limit on new code. Its tables count too. The lines of the beast's, her brother's and the flame's sprites used to be part of it, and are now loaded from the disk with the stage. It has only been tried in the emulator, with Kickstart 1.2, 1.3, 2 and 3.1. The boot block itself is 458 bytes, of 1,024 at most, with the [check for the wrong kind of Amiga](8-technical.md#the-wrong-kind-of-amiga).
 
 The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB further along the disk too, to make room (`STAGE_SECTOR` in `load.h`, and `tools/disk.py`).
 
@@ -113,7 +113,7 @@ The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB fu
 |---|---|
 | Music samples | 86 |
 | Sound effects, 21 of them. The beast's shriek is 13 | 73 |
-| Scenery tiles (653, of 682 at most) | 62 |
+| Scenery tiles (653) | 62 |
 | Back layer | 45 |
 | Front layer | 33 |
 | Copper lists | 23 |
@@ -131,7 +131,7 @@ The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB fu
 | Set aside for loading, which needs 13 KB as built now | 10 |
 | **Spare** | **14** |
 
-This is the forest. **The village uses 492 KB,** measured on 2026-12-28: it has [more tiles](8-technical.md#more-tiles-than-the-map-can-number) (1,018, 95 KB), less of the back layer (15 KB) and no grass, but 13 KB of smoke and longer copper lists. It was 501 KB until the picture was made 16 lines shorter, which saved 2 KB, and the flame moved into a gap in memory, which saved 7.
+This is the forest. **The village uses 488 KB,** measured on 2026-12-28: it has [more tiles](8-technical.md#more-tiles-than-the-map-can-number) (1,067, 100 KB, with the tower packed among them), less of the back layer (15 KB), no grass, no whirl and no sound of brambles, but 13 KB of smoke and longer copper lists. It was 501 KB until the picture was made 16 lines shorter, which saved 2 KB, and the flame moved into a gap in memory, which saved 7.
 
 **There is almost no room left for more sound.** A new effect or longer music has to come out of what is spare. The loading screen takes 5 KB more, only while loading, and the game uses all of that memory afterwards. While loading, the beast is unpacked before the scenery, as the stage no longer fitted the other way round. That left about 47 KB free, before the loading screen, at the tightest moment. The 12 KB of tables for unpacking the sound are needed earlier, when far more is free.
 
@@ -140,7 +140,7 @@ This is the forest. **The village uses 492 KB,** measured on 2026-12-28: it has 
 | Contents | KB |
 |---|---|
 | Heroine, facing both ways. All of her 133 frames are stored 32 pixels wide, except the 18 of the crawl and the fall, which are 48 | 176 |
-| Program, with its tables | 137 |
+| Program, with its tables | 138 |
 | The stage's tables. The village's have its background in them, 10 KB | 17 |
 | Lines of the beast's sprite, her brother's and the flame's | 40 |
 | What her sprites draw of her brother: 5 pictures for each way he faces | 4 |
@@ -150,8 +150,8 @@ This is the forest. **The village uses 492 KB,** measured on 2026-12-28: it has 
 | Music score and map | 12 |
 | The drums at half loudness, to mix with | 21 |
 | Not listed one by one | 5 |
-| **Used** | **497** |
-| **Spare** | **15** |
+| **Used** | **498** |
+| **Spare** | **14** |
 
 **Builds with the test player need 1 MB of expansion** in the emulator, since 2026-12-28. The program for testing no longer fits in 512 KB, and only the emulator is used for it.
 
@@ -161,7 +161,7 @@ This is the forest. **The village uses 492 KB,** measured on 2026-12-28: it has 
 
 | Contents | KB packed | Another stage |
 |---|---|---|
-| Boot block and program, with room to grow by 35 KB | 176 | Shared |
+| Boot block and program, with room to grow by 34 KB | 176 | Shared |
 | Hints for the loading screen, with their own copies of her pictures, and the credits | 9.1 | Shared |
 | The title's picture. It was left out here before | 14 | Shared |
 | Heroine, facing both ways | 48 | Shared |
@@ -170,20 +170,20 @@ This is the forest. **The village uses 492 KB,** measured on 2026-12-28: it has 
 | Sound effects | 47 | Shared |
 | Music samples | 57 | 57 at most, less if it shares some |
 | The forest's own: tiles 27, back layer 9, tables 5, map 1 | 43 | |
-| The village's own: tiles 32, tables with the background 7, map 2 | 41 | |
+| The village's own: tiles 48, tables with the background 7, map 2 | 57 | |
 | Beast and brother | 40 | 40, as their wounds change |
 | Lines of their sprites | 13 | 13 |
 | Music score | 3 | 3 |
-| **Used, with two stages** | **502** | |
+| **Used, with two stages** | **517** | |
 | Set aside for the tower, if it is like the forest | 143 | |
 | Set aside for the village's own music, and its versions of the beast and brother | 106 | |
-| **Spare** | **129** | |
+| **Spare** | **114** | |
 
 **Her wounded versions come out of what is spare.** There are three more of her: leg, arm, and both. Complete sets would take about 49 KB each, 147 in all. It should be much less, as most of her pictures stay the same.
 
 **With the four stages planned at first, it was 83 KB too much until 2026-12-25,** when the art got [ZX5 and better preparation](8-technical.md#packing-the-art), and the sound [a packer of its own](../prototype/sound/README.md).
 
-**More room can be made.** The program is 35 KB shorter than the space kept for it. Moving the stage up to 12 KB behind it would free about 40 KB. Storing the poses that don't change with a wound only once would free more. Neither is done.
+**More room can be made.** The program is 34 KB shorter than the space kept for it. Moving the stage up to 12 KB behind it would free about 40 KB. Storing the poses that don't change with a wound only once would free more. Neither is done.
 
 **What is set aside is an estimate,** and the tower may well need more. It also has to have about as much art and sound as the forest, that packs as well. It counts on the shared parts being stored only once, so the effects would have to be packed apart from the forest's music. They are packed together now, and would be slightly smaller apart.
 

@@ -287,12 +287,15 @@ if __name__ == '__main__':
     os.makedirs(out, exist_ok=True)
     made, blob, rows = everything(), b'\0' * 4, []
     for name, x in made.items():
-        rows.append((name, len(blob), len(x)))
-        blob += x.tobytes()
+        if name == 'brambles':                                             # only the forest has any, so it is loaded with the forest
+            rows.append((name, 0, len(x))); open(f'{out}/brambles.bin', 'wb').write(x.tobytes())
+        else:
+            rows.append((name, len(blob), len(x)))
+            blob += x.tobytes()
         save(f'{out}/{name}.wav', x / 128, RATE)
         rms = np.sqrt(np.mean((x / 128.) ** 2))
         print(f'{name:12} {len(x):6} bytes {len(x) / RATE:5.2f} s   loudness {rms:.2f}')
     open(f'{out}/effects.bin', 'wb').write(blob)
-    open(f'{out}/effects.h', 'w').write('// made by music/effects/effects.py\nenum { ' + ', '.join('X_' + r[0].upper() for r in rows) + ', EFFECTS };\nenum { EFFECT_BYTES = %d };\n' % len(blob) +
-        'static const struct { UWORD at, words; } effects[EFFECTS] = { ' + ', '.join('{ %d, %d }' % (r[1] // 2, r[2] // 2) for r in rows) + ' };   // both in words\n')
+    open(f'{out}/effects.h', 'w').write('// made by music/effects/effects.py\nenum { ' + ', '.join('X_' + r[0].upper() for r in rows) + ', EFFECTS };\nenum { EFFECT_BYTES = %d, BRAMBLES_BYTES = %d };\n' % (len(blob), len(made['brambles'])) +
+        'static const struct { UWORD at, words; } effects[EFFECTS] = { ' + ', '.join('{ %d, %d }' % (r[1] // 2, r[2] // 2) for r in rows) + ' };   // both in words. The brambles are not with the others: see sound_of() in voices.h\n')
     print(len(blob), 'bytes')

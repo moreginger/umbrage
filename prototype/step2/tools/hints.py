@@ -29,7 +29,7 @@ class Hint:
         return out+bytes(2)
 
 def hints(sprites, hero, number, stick, pull, gate):
-    """sprites: turns colour numbers into sprite data. hero(name, i): her picture, and where its top left is from her feet. number: her nearest colour for each of the front layer's.
+    """sprites: turns colour numbers into sprite data. hero(name, i, left): her picture, and where its top left is from her feet. number: her nearest colour for each of the front layer's.
     stick: the shards, in the front layer's colours. pull: for each pose, how long it lasts and how far she is from the edge. gate: the barred door, shut and without its bar.
     The last hint belongs to the village."""
     all = []
@@ -57,7 +57,7 @@ def hints(sprites, hero, number, stick, pull, gate):
     h.step(20, her(x, 'idle'))
 
     h, _, thing = new('FIND A WAY IN AND', 'PUSH THE DOOR OPEN'); x = 146                                         # she is on the inside of it, so she faces left
-    def turned(name, i): a, dx, dy = hero(name, i); return h.picture((name, i), a[:, ::-1]), x+17-dx-a.shape[1], SURFACE-1+dy
+    def turned(name, i): a, dx, dy = hero(name, i, True); return h.picture((name, i), a), x+17-dx-a.shape[1], SURFACE-1+dy
     def shown(k): return thing(('gate', k), number[gate[k]], x, 32)
     h.step(30, turned('idle', 0), shown(0))
     for i in (0, 1, 2)*4: h.step(8, turned('brace', i), shown(0))

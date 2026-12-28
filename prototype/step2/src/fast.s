@@ -582,3 +582,86 @@ mix_fast:
     .endr
     dbra    %d0,1b
     rts
+
+# Unpacks a part of a ZX5 file (version 1 of the format, see ../../loader/zx5.c), and can carry on later: see tower.h. a0 = struct parcel: the bits, the three offsets used last, packed, out. d0 = where to stop, which it passes by at most one run
+# It always stops after a run that was copied from what is there already. The first time, the bits start with a 0, as if there had been one
+    .macro getbit
+    add.b   %d0,%d0
+    bne.s   9f
+    move.b  (%a0)+,%d0
+    addx.b  %d0,%d0
+9:
+    .endm
+    .macro run src
+    subq.w  #1,%d1
+5:  move.b  (\src)+,(%a1)+
+    dbra    %d1,5b
+    .endm
+    .globl  unpack_some
+unpack_some:
+    movem.l %d2-%d7/%a2-%a3,-(%sp)
+    move.l  %a0,%a3
+    move.l  %d0,%d7
+    movem.l (%a3),%d0/%d2/%d5/%d6/%a0-%a1
+some:
+    cmp.l   %d7,%a1
+    bcc     some_done
+    getbit
+    bcs.s   some_other
+    bsr     some_length
+    run     %a0
+    getbit
+    bcs.s   some_other
+some_again:
+    bsr     some_length
+    lea     (%a1,%d2.l),%a2
+    run     %a2
+    bra.s   some
+some_other:
+    getbit
+    bcs.s   some_fresh
+    getbit
+    bcs.s   1f
+    exg     %d2,%d5
+    bra.s   some_again
+1:  move.l  %d6,%d4
+    move.l  %d5,%d6
+    move.l  %d2,%d5
+    move.l  %d4,%d2
+    bra.s   some_again
+some_fresh:
+    getbit
+    scs     %d4
+    bsr     some_length
+    cmp.w   #256,%d1
+    beq.s   some_done
+    move.l  %d5,%d6
+    move.l  %d2,%d5
+    neg.w   %d1
+    ext.l   %d1
+    lsl.l   #8,%d1
+    move.b  (%a0)+,%d1
+    move.l  %d1,%d2
+    moveq   #1,%d1
+    tst.b   %d4
+    bne.s   3f
+1:  getbit
+    addx.w  %d1,%d1
+    getbit
+    bcc.s   1b
+3:  addq.w  #1,%d1
+    lea     (%a1,%d2.l),%a2
+    run     %a2
+    bra     some
+some_done:
+    movem.l %d0/%d2/%d5/%d6/%a0-%a1,(%a3)
+    movem.l (%sp)+,%d2-%d7/%a2-%a3
+    rts
+some_length:
+    moveq   #1,%d1
+    bra.s   2f
+1:  getbit
+    addx.w  %d1,%d1
+2:  getbit
+    bcc.s   1b
+    rts

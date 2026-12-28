@@ -41,9 +41,9 @@ static void breeze(struct Layer *l, const struct View *v, UWORD t, UWORD usual) 
     for (; m != end; m++) {
         if (m->why != BY_WIND) continue; if (works[(UWORD)x >> 4 & (SLOTS - 1)] & LAMP_DOWN) continue;   // in the village only lamps flicker
         UWORD pose = m->row < 9 && stage == FOREST ? wind : flicker[t >> 2 & 31]; WORD y = m->row << 4;   // only the candle is that low
-        UWORD o = m->tile[pose] - window; if (leaves[m->row] == o || covered(l, x, y, 16)) continue;
+        UWORD o = m->tile[pose]; if (leaves[m->row] == o || covered(l, x, y, 16)) continue;
         WORD b = beam(), line = y - v->y + TOP; if (b > line - 5 && b < line + 17) continue;   // the beam is there now
-        leaves[m->row] = o; WORD left = l->split - (y - l->y); UBYTE *d = spot(l, x, y - l->y); const UBYTE *s = tiles + o;
+        leaves[m->row] = o; WORD left = l->split - (y - l->y); UBYTE *d = spot(l, x, y - l->y); const UBYTE *s = TILE_AT(o);
         if (left > 0 && left < 16) { tile_part(d, s, left); tile_part(d + line_ofs[left] - TOTAL, s + left * 6, 16 - left); } else tile_part(d, s, 16);
     }
     if (!g || (g & 255) > BRAMBLE) return;

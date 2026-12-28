@@ -22,7 +22,7 @@ enum {                                                                    // onl
     RUN_FROM = 125, RUN_CLEAR = 110, RUN_ENDS = 62,                       // it runs on all fours from this far off, with this much open ground ahead, until it is this near. An arrow brings it down then
     SPRAWLS = 17,                                                         // for how many pictures it lies there
     RAISES = 8, SLAMS = 6, SLAM_NEAR = 54,                                // the second blow of a pair, from above: how long its arms are up, how long it takes to recover, and how near it lands
-    ROOF_LOW = 80, ROOF_HIGH = 108, ROOF_COIL = 6, ROOF_WARNS = 11, ROOF_LONG = 45   // the roofs it can jump up to. How long it crouches before that, and before it drops on her, and how long it stays up there at most
+    ROOF_LOW = 80, ROOF_HIGH = 116, ROOF_COIL = 6, ROOF_WARNS = 11, ROOF_LONG = 45   // the roofs it can jump up to. How long it crouches before that, and before it drops on her, and how long it stays up there at most
 };
 enum { B_GO, B_CLAW, B_HURT, B_CLIMB, B_COIL, B_LEAP, B_FALL, B_LAND, B_LUNGE, B_THROW, B_ROAR, B_OVER, B_RUN, B_SPRAWL, B_UP, B_ROOF, B_FEAR, B_FLEE };     // B_ROAR: at the sky, as the stage starts and over her when she has fallen. The last two: driven off, by her or by the torch
 static struct { LONG x; WORD h, rise, along, edge, top, base; UWORD state, at, left, step, rest, spring, throws, flings, struck, scared, burned, bolts, hush; WORD past_x[4], past_h[4]; UWORD turn, back, answers, ducked, lunges, waves, run, pull, part, mows, open, how, same, dice, volley, thrown, guards, over, arrives, pair, roofs; WORD aim_x, aim_h; } mind;   // turn: what it does next: sticks, a whirl, a leap or lunge. how: this lunge is high or low, or 0 for a leap. same: how many times in a row. volley: how many sticks are still to come. guards: she is deep in the cave, and it waits outside. over: she has fallen, and it has roared over her (1), and stood there for long enough (2). back: it is springing away, which hurts nobody. open: she has parried it, so it won't answer her next blow. pull: its weight in this leap, in 1/256 of a pixel. rise is in those too, then, and part is what is left over of its height
@@ -57,7 +57,7 @@ enum { HIDDEN = 1, LOOKS_OUT, IN_THE_GATE };                               // la
 static UWORD escorting(void) { return stage == VILLAGE && siege.state == S_BEFORE && rules.on && rules.state == R_PLAY && (WORD)(lad.x >> 4) > ESCORT; }   // on the road up to the tower
 static UWORD besieged(void) { return siege.state == S_WINDS || escorting(); }
 static const struct Box *housed(WORD x, WORD h) {                                      // is someone inside a building that stands across the way? The beast doesn't get in there
-    if (stage == VILLAGE) for (const struct Box *b = boxes; b != boxes_end; b++) if (b->kind == SOLID && b->bottom > too_tall(b) - TOO_TALL + 45 && b->bottom < too_tall(b) - TOO_TALL / 2 + 1 && b->top < too_tall(b) && x > b->x0 && x < b->x1 && h < b->bottom) return b;
+    if (stage == VILLAGE) for (const struct Box *b = boxes; b != boxes_end; b++) if (b->kind == SOLID && b->bottom > too_tall(b) - TOO_TALL + 45 && b->bottom < too_tall(b) - TOO_TALL / 2 + 8 && b->top < too_tall(b) && x > b->x0 && x < b->x1 && h < b->bottom) return b;
     return 0;
 }
 static struct { WORD x, h; UWORD him; } prey;                              // who it is after: her, or her brother
@@ -112,7 +112,7 @@ static void springs_away(WORD x, WORD me, WORD dir) {                     // two
     foe.tough = 20;
 }
 static const struct Box *roof_near(WORD x) {                               // a high roof that it can get up to, with her under it or nearly so
-    for (const struct Box *b = boxes; b != boxes_end; b++) if (b->kind == LEDGE && b->top >= ROOF_LOW && b->top <= ROOF_HIGH && prey.x > b->x0 - 34 && prey.x < b->x1 + 34 && x > b->x0 - 110 && x < b->x1 + 110) return b;
+    for (const struct Box *b = boxes; b != boxes_end; b++) if (b->kind == LEDGE && b->top >= ROOF_LOW + ground_at(b->x0) && b->top <= ROOF_HIGH + ground_at(b->x0) && prey.x > b->x0 - 34 && prey.x < b->x1 + 34 && x > b->x0 - 110 && x < b->x1 + 110) return b;
     return 0;
 }
 static void straw(WORD x) { if (!burst.left) { bursts(x & 8 ? BITS_LEFT : BITS_RIGHT, x, mind.h - 4); burst.along = 0; burst.up = -1; } }   // what comes down when it is up on a roof

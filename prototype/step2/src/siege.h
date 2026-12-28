@@ -43,7 +43,7 @@ static UWORD gate_still(void) { for (UWORD i = 0; i < 4; i++) if (mends[i].bits 
 static const struct Pose *torchlight(void) {                               // his torch on the wall inside the gate, without what the bars cover: a gap between two bars and then a bar, of which only the edge is lit
     static struct Pose p; if (shine_at != lifted) {
         shine_at = lifted; p = (struct Pose){ (UBYTE *)shine_chip, 0, 0, -SHINE_LINES, 1, SHINE_LINES, 0, (UBYTE *)(shine_chip + SHINE_LINES * 3) }; UWORD *d = shine_chip; const UWORD *s = shine_art;
-        for (WORD z = SHINE_LINES - 1 - lifted, n = SHINE_LINES; n; n--, z--, d += 3) { UWORD a = *s++; if (z >= 9 && ((z - 9) & 15) < 6) a = 0; else if (z >= 2) a &= 0xff01; for (UWORD k = 0; k < 3; k++) { d[k] = C_LEAF >> k & 1 ? a : 0; d[k + SHINE_LINES * 3] = a; } }   // the embers' colour, and then the mask
+        for (WORD z = SHINE_LINES - 1 - lifted, n = SHINE_LINES; n; n--, z--, d += 3) { UWORD a = *s++; if (z >= 12 && (UWORD)(z - 12) % 19 < 6) a = 0; else if (z >= 2) a &= 0xfc0f; for (UWORD k = 0; k < 3; k++) { d[k] = C_LEAF >> k & 1 ? a : 0; d[k + SHINE_LINES * 3] = a; } }   // the embers' colour, and then the mask
     }
     return &p;
 }
@@ -56,5 +56,5 @@ static void siege_step(void) {
     if (siege.state == S_WINDS) rules.nerve = FIGHT_HITS;
     UWORD want = siege.state == S_OPEN ? LIFT_ALL : siege.state == S_WINDS ? divuw((ULONG)siege.wound * WIND_STEPS, WIND_FOR) * (LIFT_ALL / WIND_STEPS) : 0; if (want == lifted) return;
     if (want > lifted) { lifted += 4; cue(C_DRAW); } else { lifted = lifted > want + 8 ? lifted - 8 : want; if (lifted == want) cue(C_BEAST_LAND); }
-    boxes_at = -1; to_mend(GATE >> 4, 15, 160 + MAP_PAD - level_at(GATE >> 8), 72);
+    gate_moves(); boxes_at = -1; to_mend(GATE >> 4, 15, 160 + MAP_PAD - level_at(GATE >> 8), 72);
 }
