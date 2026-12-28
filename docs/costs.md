@@ -1,19 +1,19 @@
 # Costs
 
-Where the time, memory, disk space, sprites and colours go in [prototype step 2](../prototype/step2/README.md). **Measured on 2026-12-24,** the disk, loading and the village's memory on 2026-12-25, and the time, program, expansion and disk on 2026-12-26, and again that evening with the village's gates and the beast's new moves. The village's time and memory, the program, expansion and disk were measured again on 2026-12-27, in the emulator, with its new background and hill, not on a real Amiga. Update it whenever something that costs a noticeable amount goes in or comes out.
+Where the time, memory, disk space, sprites and colours go in [prototype step 2](../prototype/step2/README.md). **Measured on 2026-12-24,** the disk, loading and the village's memory on 2026-12-25, and the time, program, expansion and disk on 2026-12-26, and again that evening with the village's gates and the beast's new moves. The village's time and memory, the program, expansion and disk were measured again on 2026-12-27, in the emulator, with its new background and hill, not on a real Amiga. The time, program, expansion and disk were measured again on 2026-12-28, once the heroine lent her brother two sprites. Update it whenever something that costs a noticeable amount goes in or comes out.
 
 - **Set aside** is kept for something the full game is known to need. Don't use it for anything else.
 - **Spare** is free for new things.
 
 | What | Limit | Used | Set aside | Spare |
 |---|---|---|---|---|
-| [Time](#time), on average | 100% of an update | 45% in the forest, 64 in the village | None since 2026-12-27 | **54%,** or 36 in the village. Moving leaves fill some of it, and give way to anything else |
+| [Time](#time), on average | 100% of an update | 47% in the forest, 65 in the village | None since 2026-12-27 | **53%,** or 35 in the village. Moving leaves fill some of it, and give way to anything else |
 | [Time](#time), in the busiest updates | Shown on time | None late in 29,600 in the forest, about 1 in 2,100 in the village | None | **None** in the village |
-| [Program](#program) | 172 KB | 133 KB | None | **39 KB** |
+| [Program](#program) | 172 KB | 136 KB | None | **36 KB** |
 | [Chip RAM](#chip-ram) | 512 KB | 487 KB in the forest, 494 in the village | 12 KB: 2 for sound, 10 for loading | **13 KB**, or 6 in the village |
-| [Expansion](#expansion) | 512 KB | 493 KB | None | **19 KB** |
-| [Disk](#disk) | 880 KB | 493 KB, with two stages | About 250 KB for the tower and the rest of the village, as an estimate | **About 138 KB**, before her wounded versions |
-| [Sprites](#sprites) | 8 | 8 | None | **None** on the same lines |
+| [Expansion](#expansion) | 512 KB | 503 KB | None | **9 KB** |
+| [Disk](#disk) | 880 KB | 503 KB, with two stages | About 250 KB for the tower and the rest of the village, as an estimate | **About 128 KB**, before her wounded versions |
+| [Sprites](#sprites) | 8 | 8 | None | **None** on the same lines. Two of the heroine's six go to her brother whenever she can spare them |
 | [Front layer's colours](#colours) | 7 | 7 | 3 of them are for each stage to choose | **None** |
 
 **In short: the village's busiest updates are full, and chip RAM and the expansion are getting short.** The disk has room, if the other stages are like this one. Anything that runs in every update makes more of them late. New pictures cost memory and disk, but next to no time.
@@ -22,8 +22,8 @@ Where the time, memory, disk space, sprites and colours go in [prototype step 2]
 
 | Picture | Memory |
 |---|---|
-| Heroine, both ways | 1.5 KB of expansion |
-| Her brother, both ways | 1.3 KB of expansion |
+| Heroine, both ways | 1.4 KB of expansion |
+| Her brother, both ways | 1.8 KB of expansion, 0.5 of it for the sprites she lends him |
 | Beast | 1.2 KB of chip RAM and 0.5 KB of expansion. What was set aside for it is used up |
 
 ## Held back
@@ -44,13 +44,15 @@ One update is 1/30 of a second, or about 239,000 cycles. This is the demo of eac
 | Switching between jobs. Until 2026-12-27 this also held an AI stand-in, 20,000 cycles in the forest and 10,000 in the village, a guess at what the beast's thinking would need | 0.6% | 3.1% | 0.6% | 3.5% |
 | Copper list: scrolling, colours, sky, hearts, and the sprites of the beast and brother. In the village also the smoke, the tower, the embers and the long background | 8.3% | 18.9% | 20.7% | 36.4% |
 | Erasing the beast, brother and small things | 8.7% | 22.6% | 7.9% | 21.7% |
-| Heroine: reading the stick, moving her, copying her pose and placing her | 7.9% | 17.0% | 9.1% | 18.2% |
+| Heroine: reading the stick, moving her, copying her pose and placing her, and the sprites she lends her brother | 9.5% | 18.2% | 10.8% | 20.6% |
 | New scenery | 5.6% | 35.5% | 6.4% | 27.3% |
 | Drawing the beast, brother and small things | 3.9% | 18.4% | 4.5% | 19.3% |
 | Beast's pose | 2.3% | 10.4% | 2.9% | 15.5% |
 | Brother's pose | 2.2% | 7.0% | 4.9% | 11.2% |
 | Logic and controls, with what the beast and her brother do | 6.0% | 13.0% | 7.1% | 13.1% |
-| **Total** | **45.5%** | **84.1%** | **64.0%** | **102.1%** |
+| **Total** | **47.2%** | **86.7%** | **65.4%** | **105.5%** |
+
+**Lending two of her sprites to her brother takes 1.2 to 1.5% of an update,** and 3% in the longest one. Showing her with four sprites instead of six takes 0.2%. In three long runs by the test player in the village, 14 of 21,100 updates were late, against 10 of 21,600 without the lending. The other jobs in the table are from 2026-12-27.
 
 **Moving leaves now count as waiting,** as they only use time that is left over. Until 2026-12-26 they were part of the new scenery, and made the totals about 10% bigger in the forest.
 
@@ -101,7 +103,7 @@ What switching one thing off saves, measured before her brother was redrawn:
 
 ## Program
 
-**136,084 bytes, of 176,128 at most.** The village's doors, lamps, gate fight and new moves took 11.9 KB of it, and its slopes, the glow and the long background about 4. It has the code of both stages. Each stage's tables, 17 KB for the forest with its grass and about 17 for the village with its background, are loaded with its art. The title, credits and loading screen take 2.6 KB of it. The title's picture is on the disk, 14.6 KB packed, and is only in memory while it is shown. The boot block loads it in one piece at `0x54000`, below its own stack, so this is the limit on new code. Its tables count too. The lines of the beast's, her brother's and the flame's sprites used to be part of it, and are now loaded from the disk with the stage. It has only been tried in the emulator, with Kickstart 1.2, 1.3, 2 and 3.1. The boot block itself is 458 bytes, of 1,024 at most, with the [check for the wrong kind of Amiga](8-technical.md#the-wrong-kind-of-amiga).
+**139,088 bytes, of 176,128 at most.** The village's doors, lamps, gate fight and new moves took 11.9 KB of it, and its slopes, the glow and the long background about 4. It has the code of both stages. Each stage's tables, 17 KB for the forest with its grass and about 17 for the village with its background, are loaded with its art. The title, credits and loading screen take 2.6 KB of it. The title's picture is on the disk, 14.6 KB packed, and is only in memory while it is shown. The boot block loads it in one piece at `0x54000`, below its own stack, so this is the limit on new code. Its tables count too. The lines of the beast's, her brother's and the flame's sprites used to be part of it, and are now loaded from the disk with the stage. It has only been tried in the emulator, with Kickstart 1.2, 1.3, 2 and 3.1. The boot block itself is 458 bytes, of 1,024 at most, with the [check for the wrong kind of Amiga](8-technical.md#the-wrong-kind-of-amiga).
 
 The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB further along the disk too, to make room (`STAGE_SECTOR` in `load.h`, and `tools/disk.py`).
 
@@ -115,14 +117,14 @@ The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB fu
 | Back layer | 45 |
 | Front layer | 35 |
 | Copper lists | 24 |
-| Poses in use, and the scenery behind the figures | 19 |
+| Poses in use, and the scenery behind the figures. The heroine's take 0.7 less since her wide poses fit in four sprites | 18 |
 | Grass | 20 |
 | Beast, 64 pictures, and what it throws: 6 of the shards and 4 of the whirl. The falling lamp and its fire are 5 more. The roar and standing over her take 8, the gallop and being tripped 8 | 80 |
 | Arrow, masks for the shards and the whirl, and the scenery behind small things | 15 |
 | Splinters, sparks and the star of a parry | 12 |
 | Colour tables, beast's and brother's sprites, start of memory | 4 |
 | The torch flame: 24 pictures, each upright and leaning both ways | 7 |
-| Her brother's colours, put together with her sprites: one for each copper list | 4 |
+| Her brother's colours, put together with her sprites, and the two she lends him: one of each for each copper list | 5 |
 | Not listed one by one | 3 |
 | **Used** | **487** |
 | Set aside for music and sounds, up to 160 KB | 2 |
@@ -137,17 +139,21 @@ This is the forest. **The village uses 494 KB:** it has [more tiles](8-technical
 
 | Contents | KB |
 |---|---|
-| Heroine, facing both ways. Most of her 132 frames are stored 32 pixels wide, the rest 48 | 197 |
-| Program, with its tables | 133 |
+| Heroine, facing both ways. All of her 133 frames are stored 32 pixels wide, except the 18 of the crawl and the fall, which are 48 | 176 |
+| Program, with its tables | 136 |
 | The stage's tables. The village's have its background in them, 10 KB | 17 |
 | Lines of the beast's sprite, her brother's and the flame's | 40 |
 | What her sprites draw of her brother: 5 pictures for each way he faces | 4 |
+| What the two sprites she lends him show: 42 pictures for each way he faces | 24 |
 | Working data, with 5 for the village's sky | 21 |
 | Brother, 47 pictures for each way he faces, as the sun is always on the right. Winding the gate takes 6 | 45 |
 | Music score and map | 12 |
 | The drums at half loudness, to mix with | 21 |
-| **Used** | **493** |
-| **Spare** | **19** |
+| Not listed one by one | 7 |
+| **Used** | **503** |
+| **Spare** | **9** |
+
+**Builds with the test player need 1 MB of expansion** in the emulator, since 2026-12-28. The program for testing no longer fits in 512 KB, and only the emulator is used for it.
 
 **The game only runs from the disk.** Started as a program, AmigaDOS takes some of the expansion for itself, and about 458 KB was the most that fitted. Since 2026-12-27, F5 in VS Code starts the disk image instead, so that limit no longer matters.
 
@@ -155,11 +161,12 @@ This is the forest. **The village uses 494 KB:** it has [more tiles](8-technical
 
 | Contents | KB packed | Another stage |
 |---|---|---|
-| Boot block and program, with room to grow by 39 KB | 176 | Shared |
+| Boot block and program, with room to grow by 36 KB | 176 | Shared |
 | Hints for the loading screen, with their own copies of her pictures, and the credits | 9.1 | Shared |
 | The title's picture. It was left out here before | 14 | Shared |
-| Heroine, facing both ways | 49 | Shared |
+| Heroine, facing both ways | 48 | Shared |
 | What her sprites draw of her brother | 1 | Shared |
+| What the sprites she lends him show | 11 | Shared |
 | Sound effects | 47 | Shared |
 | Music samples | 57 | 57 at most, less if it shares some |
 | The forest's own: tiles 27, back layer 9, tables 5, map 1 | 43 | |
@@ -167,10 +174,10 @@ This is the forest. **The village uses 494 KB:** it has [more tiles](8-technical
 | Beast and brother | 40 | 40, as their wounds change |
 | Lines of their sprites | 13 | 13 |
 | Music score | 3 | 3 |
-| **Used, with two stages** | **493** | |
+| **Used, with two stages** | **503** | |
 | Set aside for the tower, if it is like the forest | 143 | |
 | Set aside for the village's own music, and its versions of the beast and brother | 106 | |
-| **Spare** | **138** | |
+| **Spare** | **128** | |
 
 **Her wounded versions come out of what is spare.** There are three more of her: leg, arm, and both. Complete sets would take about 49 KB each, 147 in all. It should be much less, as most of her pictures stay the same.
 

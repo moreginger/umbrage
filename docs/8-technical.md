@@ -59,6 +59,8 @@ The chosen look is the lower picture, E. See it [scrolling](../art/placeholder/d
 - **Below that they belong to the brother and the beast.** Sprite 6 draws the torch flame, then the brother's shirt. Sprite 7 follows the slant of the beast's skull and horns, then slides over to the light on the arm and leg. The rest of both is blitted. [`accents.py`](../prototype/step2/tools/accents.py) splits each pose, and chooses the path of the sprite.
 - **This frees a colour of the front layer.** Bone white is only in the sprites now.
 - **While she lies on the ground, her six sprites also draw her brother's orange, gold and cream,** as he stands over her. Each sprite has his lines first, then the words that move it to her, then hers. His own sprite only reaches 16 pixels of each line, and the blitter draws the rest of him, so nothing else changes where it can't be done: when he walks, crouches or falls, is less than 12 lines above her, or swings at nothing. It costs 4 KB of expansion, 4 KB of chip RAM and no time that shows (`patch_guard` in `main.c`). The three colours share their two high bits, so only the first sprite of each pair is stored.
+- **She only needs four of her sprites, except when she crawls or falls.** Two joined pairs show her, and each pair can move sideways part-way down. It leaves one line empty, where the chipset reads its new place, so the pictures are stored as before, with a short list of the moves ([`lend.py`](../prototype/step2/tools/lend.py), `place_pair` in `main.c`). Her poses were drawn, or changed by a pixel or two, so that nothing is left out ([`heroine_fits.py`](../art/heroine/heroine_fits.py)).
+- **She lends the other two to her brother.** Joined, they show him in the colours he was drawn in, red hair included, 16 pixels wide. The blitter still draws all of him underneath, so he goes back to the browns he shares with the beast when she needs them: in the crawl and the fall, for the star of a parry, and while either of them flashes (`lend` in `main.c`). They aren't used while he winds the gate.
 - **They share three colours with the heroine:** orange `f51`, gold `eb6` and cream `fec`. The orange is as red as it is for the torch flame. In her it is only the brightest strands of her hair. Every other pixel round the edge of the flame is left out, so it looks softer.
 - **The copper draws the sun,** by changing the colour of the sky.
   - Changing a colour, waiting and changing it again takes at least 32 pixels, which is as wide as the whole sun. That made its narrow top come out square, and too far to the right.
@@ -67,7 +69,6 @@ The chosen look is the lower picture, E. See it [scrolling](../art/placeholder/d
 - **What it costs** is in [Costs](costs.md).
 - **Four of her own six sprites draw her hearts below her feet.** See [the hearts](#hearts-in-the-earth).
 - **The heroine is always in front** of the beast and brother.
-- **Changes the art needs:** her slide (52 pixels) and strike (53) must fit in 48, and she must use 15 colours instead of 16.
 - **Her hair is drawn into her frames,** not made of separate moving shapes.
 
 ### Animation

@@ -183,6 +183,7 @@
 | 2026-12-27 | The village stands on a hill, and its background is as long as the stage | The background repeated too soon, and showed no near houses |
 | 2026-12-27 | *(Proposed)* It was a village that cast bells. See [its history](3-gameplay.md#its-history) | Something of its own instead of any burnt village. The idea is from a round with Codex, to be judged by how it plays |
 | 2026-12-27 | Nothing is set aside for the beast's thinking any more, in either stage | Tim: use any compute reserves. It helps to pay for the 8 colours of the village's background. The beast's moves are already built |
+| 2026-12-28 | The heroine is shown with four sprites, except in the crawl and the fall, and lends the other two to her brother whenever she can. Her sickle swing is now a hop, her slide is on her knees, and the end of her chop from the air has her legs tucked forward | He gets his own colours, red hair included, for about 1.5% of an update. Changing poses, not pixels, means that they can still be redrawn |
 
 ## Open
 

@@ -35,7 +35,7 @@ def changes(b, c): return (np.frombuffer(b, np.uint8) ^ np.frombuffer(c, np.uint
 # The biggest first, so that the disk is still busy while they are rebuilt, and little is left to do when it finishes.
 # Both of the heroine's directions are drawn on their own. The left one is stored as its changes from the mirrored right one, which are few
 right = heroine('hero')
-parts = {'samples': rd('samples')+rd('effects'), 'right': right, 'lines': b''.join(rd('lines')[k::4] for k in range(4)), 'guards': guards(rd('guards')), 'left': changes(heroine('hero_left'), mirrored(right)), 'beast': figures('beast'),
+parts = {'samples': rd('samples')+rd('effects'), 'right': right, 'lines': b''.join(rd('lines')[k::4] for k in range(4)), 'guards': guards(rd('guards')), 'lent': rd('lent'), 'left': changes(heroine('hero_left'), mirrored(right)), 'beast': figures('beast'),
          'brother': figures('brother'), 'music': rd('music')}
 STAGES = 'forest', 'village'                                                   # then what belongs to one stage
 for n in STAGES: parts.update({n+'_tiles': tiles(rd(n+'_tiles')), **({n+'_back': picture(rd(n+'_back'), int(re.search(r'BACK_W=(\d+)', A)[1])//8, 2)} if n == 'forest' else {}), n+'_tables': rd(n+'_tables'), n+'_map': rd(n+'_map')[0::2]+rd(n+'_map')[1::2]})
@@ -53,7 +53,7 @@ pages = b''; at = []
 for n in first[:-1]: at.append(len(pages)); pages += packed[n]; print(f'{n:8} {len(parts.pop(n)):7} {len(packed[n]):6}')
 h += f'#define PACKED_HINTS {len(pages)}\n#define AT_CREDITS {at.pop()}\nstatic const UWORD hint_at[] = {{{",".join(map(str, at))}}};\n'; pages += bytes(-len(pages) % 512); h += f'#define HINT_SECTORS {len(pages)//512}\n'
 n = 'title'; print(f'{n:8} {len(parts.pop(n)):7} {len(packed[n]):6}'); pages += packed[n]; h += f'#define PACKED_TITLE {len(packed[n])}\n#define TITLE_SECTORS {-(-len(packed[n])//512)}\n'; pages += bytes(-len(pages) % 512)      # the picture comes after them
-goes = {'1': ['samples', 'right', 'lines', 'guards', 'left'], '2': ['beast', 'brother', 'music']}; goes.update((n.upper(), [k for k in parts if k.startswith(n+'_')]) for n in STAGES); blob = b''
+goes = {'1': ['samples', 'right', 'lines', 'guards', 'lent', 'left'], '2': ['beast', 'brother', 'music']}; goes.update((n.upper(), [k for k in parts if k.startswith(n+'_')]) for n in STAGES); blob = b''
 for go, names in goes.items():
     blob += bytes(-len(blob) % 512); start = len(blob); h += f'#define SECTOR_{go} {start//512}\n'
     for n in names: h += f'#define AT_{n.upper()} {len(blob)-start}\n'; blob += packed[n]+b'\0'*(len(packed[n]) & 1); print(f'{n:14} {len(parts[n]):7} {len(packed[n]):6}')

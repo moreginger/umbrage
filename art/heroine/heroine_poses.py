@@ -72,6 +72,8 @@ SLASH = [  # wound up; she steps in; the blade comes round in front of her; it l
  slash(-34, ((-52, 10), (-60, 4)), (1.4, 14.8), (-28, 8), (-50, 9), (-46, 4), (-13, 12.5), 'lost', (70, 40, 14), hold=((5, -52), (-122, 0)), hem=-.5, flare=3.4, fold=.95, around=True, tight=.7, arm=((36, -10), (74, -16))),
  slash(-34, ((-20, 4), (-14, 4)), (.2, 17.0), (-12, 5), (-24, 5), (-20, 2), (-11, 10), 'side', (92, 74, 46), hold=((0, -78), (-150, 0)), hem=.4, flare=2.4, fold=1.1, around=True, tight=.7, arm=((-14, 14), (24, 10))),
  slash(-34, ((12, -8), (28, 0)), (-.6, 19.4), (14, 3), (14, 3), (6, 0), (-8, 7.5), 'side', (122, 98, 62), hold=((176, -72), (180, 20)), hem=1.2, flare=1.6, fold=1.25, around=True, tight=.8, arm=((-48, 10), (-8, -10)))]
+from heroine_moves import HOP, KNEES, BEND
+SLASH = HOP
 def idle_frame(i, n):
     qs = []
     for m in range(n):
@@ -84,16 +86,23 @@ def final(idles=IDLES):
         if n == 'idle' or k in (64, 112): continue
         if n == 'drop': out += [(f'37{"abcdef"[q]}', n, ('fall', q)) for q in range(FALLS)] if i == 0 else []
         elif n == 'sickle level': out += [(f'S{q+1}', n, ('slash', q)) for q in range(len(SLASH))] if i == 0 else []
+        elif n == 'slide': out += [(f'K{q+1}', n, ('knees', q)) for q in range(len(KNEES))] if i == 0 else []
+        elif n == 'rise': out.append(('K0', 'bend', ('bend', 0)))
         elif k in (26, 27): out.append((f'{k+4}', n, ('frame', k+4)))      # the skid starts with two poses of the turn
         elif n == 'lift': l = f'{k}' if i < 4 else '126b' if i == 4 else f'{k-1}'; out.append((l, n, ('frame', k)))
         elif k == 122: out += [('121b', n, ('lying', 2)), ('122', n, ('lying', '122'))]
         else: out.append((f'{k}', n, ('extra', f'{k}') if f'{k}' in EXTRA else ('frame', k)))
         if k in AFTER: out.append((AFTER[k], n, ('extra', AFTER[k])))
     return out
-def picture(j):
+from heroine_fits import FIT                                            # small changes that make a pose narrow enough for two pairs of sprites
+def made(j):
+    """The pose of a frame, and its hair before that."""
+    if j[0] == 'frame':
+        k = j[1]; name, loop, ps, i = ALL[k]; qs = [dict(p) for p in ps]; qs[i].update(solid=S.get(k) or dict(same=True, hands=HANDS.get(name, ('fist', 'fist'))), **MORE.get(k, {})); return qs, i, loop
+    if j[0] == 'extra': q, how = EXTRA[j[1]]; return [dict(q, solid=how)], 0, 0
+    if j[0] in ('slash', 'knees', 'bend'): return [{'slash': SLASH, 'knees': KNEES, 'bend': BEND}[j[0]][j[1]]], 0, 0
+    k = 122; q = dict(ALL[k][2][ALL[k][3]] if j[1] == '122' else ALL[121][2][ALL[121][3]]); n = j[1] if j[1] == '122' else 122; q.update(solid=S[n], **MORE[n]); return [q], 0, 0
+def picture(j, fit=None):
     if j[0] == 'idle': return idle_frame(j[1], j[2])
     if j[0] == 'fall': return fall_frame(j[1], FALLS)
-    if j[0] == 'slash': q = SLASH[j[1]]; return H.draw(q, H.hair_for([q], 0)[0])[0]
-    if j[0] == 'lying': k = 122; q = dict(ALL[k][2][ALL[k][3]] if j[1] == '122' else ALL[121][2][ALL[121][3]]); n = j[1] if j[1] == '122' else 122; q.update(solid=S[n], **MORE[n]); return H.draw(q, H.hair_for([q], 0)[0])[0]
-    if j[0] == 'extra': q, how = EXTRA[j[1]]; q = dict(q, solid=how); return H.draw(q, H.hair_for([q], 0)[0])[0]
-    return frame(j[1])
+    qs, i, loop = made(j); more = FIT.get(j, {}) if fit is None else fit; qs[i] = {**qs[i], **more}; return H.draw(qs[i], H.hair_for(qs, loop)[i])[0]

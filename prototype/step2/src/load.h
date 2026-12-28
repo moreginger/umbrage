@@ -17,6 +17,7 @@ static UBYTE hero_bin[HERO_BYTES] EVEN, hero_left_bin[HERO_BYTES] EVEN, brother_
 #define brother_accents (beast_accents + BEAST_LINES * 2)
 #define flame_lines (brother_accents + BROTHER_LINES * 2)
 static ULONG guard_bin[GUARD_BYTES / 4];                                   // what her sprites draw of her brother: see "guard" in main.c
+static ULONG lent_bin[LENT_BYTES / 4];                                     // and what a spare pair shows of him: see "lend" there
 static UBYTE soft_drums[DRUM_BYTES] EVEN;                                  // the drums at half the loudness, for the processor only. Made while loading
 static UBYTE *const chip_samples = (UBYTE *)(0x80000 - ((SOUND_BYTES + 7) & ~7));
 #define chip_beast (chip_samples - ((BEAST_BYTES + 7) & ~7))
@@ -73,6 +74,7 @@ static SMALL void load_shared(void) {                           // the sound, th
     unpack(packed + AT_RIGHT, hero_bin); heroine(hero_bin, 0, (ULONG *)after);
     { unpack(packed + AT_LINES, after); const UBYTE *s = after; UWORD *d = beast_accents; for (UWORD i = 0; i < ALL_LINES; i++, s++) { *d++ = *s << 8 | s[ALL_LINES]; *d++ = s[ALL_LINES * 2UL] << 8 | s[ALL_LINES * 3UL]; } }   // here, as the second part has no room to spare
     { unpack(packed + AT_GUARDS, after); UBYTE *d = (UBYTE *)guard_bin; for (UWORD i = 0; i < GUARD_BYTES / 4; i++) for (UWORD k = 0; k < 4; k++) *d++ = after[k * (GUARD_BYTES / 4) + i]; }
+    { unpack(packed + AT_LENT, after); UBYTE *d = (UBYTE *)lent_bin; for (UWORD i = 0; i < LENT_BYTES / 4; i++) for (UWORD k = 0; k < 4; k++) *d++ = after[k * (LENT_BYTES / 4) + i]; }
     unpack(packed + AT_LEFT, hero_left_bin);
     go(SECTOR_2, PACKED_2); heroine(hero_left_bin, hero_bin, (ULONG *)after);
     unpack(packed + AT_BEAST, work); figures(work, chip_beast, beast_size, BEAST_FRAMES); half_flip_all(chip_beast, BEAST_BYTES); half_flip_all(chip_beast + beast_frames[BF_STICK].ofs, beast_frames[BF_FIRE + FIRES - 1].ofs + beast_frames[BF_FIRE + FIRES - 1].words * beast_frames[BF_FIRE + FIRES - 1].h * 6 - beast_frames[BF_STICK].ofs);   // but not what it throws: that is drawn as it is

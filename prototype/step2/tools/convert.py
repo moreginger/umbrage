@@ -33,7 +33,7 @@ hdr.append('// the numbers of those colours\nenum { '+', '.join(f'C_{n}={FRONT[i
 
 # The beast and brother: what the blitter draws, and what each one's sprite draws over it, for either way they face. A line of the sprite is three words: high, the register for low, low
 sys.path[:0] = [os.path.join(ROOT, 'art/beast'), os.path.join(ROOT, 'art/brother'), os.path.join(ROOT, 'art/heroine'), os.path.dirname(os.path.abspath(__file__))]
-import accents as M, spirit as S, thrown as T, brother as RB
+import lend, accents as M, spirit as S, thrown as T, brother as RB
 hdr.append('struct Accent { WORD dy; UWORD n, odd, at; struct { WORD line, x; } move[12]; };   // where it starts, from the feet, how many lines, whether at an odd place, its words, and where it moves to')
 LINES = {}; ACCENT_LINES = 74; hdr.append(f'enum {{ ACCENT_LINES={ACCENT_LINES} }};')
 def figure2(name, arts, OX=S.OX, OY=S.OY, sides=None):
@@ -87,7 +87,7 @@ hdr.append('// the pull-up, from the corner of the ledge: how many pictures each
 # her last three, colours 13 to 15, are also the beast's and brother's sprites: orange, gold and cream. The orange is the torch flame's, so it is redder than in her own drawing: it is only the brightest of her hair. Gold takes the place of her dullest linen, which is drawn as tan
 PH = [rgb4(c) for c in H.PALETTE]; PH[10], PH[12], PH[13] = PH[13], 0xf51, 0xeb6; HMAP = np.array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 2, 11, 12, 10, 14, 13, -1]); table('pal_hero', renumber(PH, HEROINE))
 CLOTH = [H.NAMES.index(q) for q in ('blue0', 'blue1', 'blue2', 'blue3', 'linen0', 'linen1', 'white')]
-def lit(a, left=False): t = H.sunlit(a, left); return np.where((t == H.NAMES.index('light')) & np.isin(a, CLOTH), 15, t)     # the sun is gold on her clothes, and peach on her skin and hair
+def lit(a, left=False): t = H.sunlit(a, left); return np.where((t == H.NAMES.index('light')) & np.isin(a[:, ::-1] if left else a, CLOTH), 15, t)     # the sun is gold on her clothes, and peach on her skin and hair
 recs = []; blob = b''; left = b''
 def sprites(a):
     out = b''
@@ -95,16 +95,33 @@ def sprites(a):
         c = a[:, s//2*16:s//2*16+16] >> (2*(s & 1))
         out += np.packbits(np.stack([c & 1, c >> 1 & 1], 1).astype(np.uint8), axis=2).tobytes()
     return out
-for _, f in H.FRAMES:
+ways = [0]*(2*len(H.FRAMES)); moves = [(0, 0, 0, 0)]                             # how two pairs show a frame that is wider than both: see lend.py
+def listed(runs): moves.extend((a, b, x, i < len(runs)-1) for i, (a, b, x) in enumerate(runs))
+for fn, (_, f) in enumerate(H.FRAMES):
     x0, x1, y0, y1 = H.box(f); assert x1-x0 <= 48
     h = (y1-y0+3)//4*4; a = np.full((h, 48), -1); a[h-(y1-y0):, :x1-x0] = f[y0:y1, x0:x1]                 # padded at the top to a multiple of 4 lines
     w = 2 if x1-x0 <= 32 else 3; recs.append((len(blob), w, h, x0-H.OX, y1-h-H.OY))
+    r = lend.two(a) if w == 3 and not 0 <= fn-H.INDEX['fall'][0] < H.INDEX['fall'][1] else None      # as she lies there, her brother needs all three pairs: see "guard" in main.c
+    if r:
+        w = 2; recs[-1] = (len(blob), 2, h, *recs[-1][3:]); in0 = np.zeros((h, 48), bool)
+        for q0, q1, x in r[0]: in0[q0:q1, x:x+16] = 1
+        for side in (0, 1):
+            t = HEROINE[HMAP[lit(a, bool(side))]+1]; t = t[:, ::-1] if side else t; out = np.zeros((h, 32), int)          # in the places of the one facing right
+            for i, runs in enumerate(r):
+                for q0, q1, x in runs: out[q0:q1, i*16:i*16+16] = np.where(in0[q0:q1, x:x+16] & (i == 1), 0, t[q0:q1, x:x+16])
+            ways[2*fn+side] = len(moves)
+            if side: listed([(q0, q1, 16-x) for q0, q1, x in r[1]]); listed([(q0, q1, 16-x) for q0, q1, x in r[0]]); left += sprites(out[:, ::-1])
+            else: listed(r[0]); listed(r[1]); blob += sprites(out)
+        continue
     blob += sprites(HEROINE[HMAP[lit(a)[:, :w*16]]+1]); left += sprites(HEROINE[HMAP[lit(a, True)[:, 48-w*16:]]+1])      # facing left isn't just the mirror image: the sun stays on the right
 write('hero', blob); write('hero_left', left)
 hdr.append(f'static const struct Frame hero_frames[] = {{{",".join("{%d,%d,%d,%d,%d}" % r for r in recs)}}};')
+assert len(moves) < 256; print('frames that two pairs share out', sum(w > 0 for w in ways[::2]), 'still with three', [i for i, q in enumerate(recs) if q[1] == 3], 'runs', len(moves))
+hdr.append('struct Run { UBYTE from, to; BYTE x; UBYTE more; };         // a pair of sprites: its first line, the line it ends before, where it is, and whether it moves after that')
+hdr.append(f'static const struct Run hero_runs[] = {{{",".join("{%d,%d,%d,%d}" % q for q in moves)}}}; static const UBYTE hero_way[] = {{{",".join(map(str, ways))}}};')
 hdr.append(f'static const BYTE hero_point[][2] = {{{",".join("{%d,%d}" % p for p in H.POINT)}}};   // where an arrow or the edge of the sickle is, from her feet')
 hdr.append(f'enum {{ HAULS={H.HAULS}, HAUL_HOLD={H.HOLD} }}; static const BYTE hero_path[][2] = {{{",".join("{%d,%d}" % p for p in H.PATH)}}};   // where she is while she hangs, then in each pose of the climb, from the corner of the ledge: across, then up')
-hdr.append(f'enum {{ HERO_FRAMES={len(recs)}, HERO_BYTES={len(blob)}, HERO_MAXH={max(r[2] for r in recs)} }};')
+hdr.append(f'enum {{ HERO_FRAMES={len(recs)}, HERO_BYTES={len(blob)}, HERO_MAXH={max(r[2] for r in recs)}, SPR_BYTES={max(r[1]*2*(r[2]*4+8) for r in recs)} }};   // the last is what the biggest takes in its sprites')
 hdr.append('// the first frame of each action\nenum { '+', '.join(f'F_{n.upper().replace(" ", "_")}={i}' for n, (i, _) in H.INDEX.items())+' };')
 
 # the three colours of her brother's sprite, wherever he has them, for her sprites to draw when he stands over her, down to just above her as she lies there: see "guard" in main.c
@@ -115,6 +132,32 @@ for left in (False, True):
         a = np.zeros((y1-y0, w*16), int); a[:, :x1-x0] = p[y0:y1, x0:x1]; recs.append((len(blob), w, y1-y0, x0-RB.OX, y0-RB.OY)); q = sprites(a[:, ::-1] if left else a); n = len(q)//w//2; blob += b''.join(q[2*i*n:(2*i+1)*n] for i in range(w))   # all three have both of the high bits, so the second sprite of each pair can be worked out from the first
 write('guards', blob); hdr.append(f'static const struct Frame guard_frames[] = {{{",".join("{%d,%d,%d,%d,%d}" % r for r in recs)}}};')
 hdr.append(f'enum {{ GUARD_PICS={len(RB.GUARDS)}, GUARD_BYTES={len(blob)}, GUARD_MAXH={max(r[2] for r in recs)}, '+', '.join(f'GF_{k}={i}' for i, (k, _) in enumerate(RB.GUARDS) if k not in [q for q, _ in RB.GUARDS[:i]])+' };'); print('guards', len(blob), 'bytes')
+
+# what a spare pair of hers shows of her brother: the colours he was drawn in, where they make the most difference
+OWN = [tuple(int(v)*17 for v in (q >> 8, q >> 4 & 15, q & 15)) for q in PH]; SEEN = {**{v: d.RGB[ids[v-1]] for v in range(1, 8)}}
+def oklab(c):
+    c = np.asarray(c, float)/255; c = np.where(c > .04045, ((c+.055)/1.055)**2.4, c/12.92); l = np.cbrt(c@np.array([[.4122, .5363, .0514], [.2119, .6807, .1074], [.0883, .2817, .6300]]).T); return l@np.array([[.2105, .7936, -.0041], [1.978, -2.4286, .4506], [.0259, .7828, -.8087]]).T*100
+def his(a, left):
+    """His picture in her colours, lit from the right of the screen. It faces right."""
+    q = np.asarray(a); f = a.full.copy(); new = q != np.asarray(RB.MAP[f]); f[new & (q == 0)] = -1
+    for c, n in ((RB.CREAM, 'white'), (RB.GOLD, 'light'), (RB.ORANGE, 'flame')): f[new & (q == c)] = H.NAMES.index(n)
+    t = lit(f, left); t = t[:, ::-1] if left else t; return np.where(new & (q == RB.GOLD), 15, t)
+recs = []; words = []; runs = []
+for left in (False, True):
+    for name, _, a, tip in bro:
+        if name == 'WIND': recs.append((0, 0, 0, 0)); continue             # not at the winch: he is inside the tower there, and it saves 5 KB
+        t = his(a, left); b, sp = M.split_brother(RB.lit(np.asarray(a), left), tip, RB.OY); on = (t >= 0) & (b > 0); now = np.zeros(b.shape+(3,))
+        for v, c in SEEN.items(): now[b == v] = c
+        for v in (1, 2, 3): now[sp == v] = OWN[PH.index([0, 0xf51, 0xeb6, 0xfec][v])]
+        want = HMAP[t]; true = np.array(OWN+[(0, 0, 0)], float)[want]; worth = np.where(on, np.sqrt(((oklab(true)-oklab(now))**2).sum(-1))/8, 0)
+        ys = np.where(worth.any(1))[0]; y0, y1 = ys[0], ys[-1]+1; r = lend.one(worth[y0:y1], 6.); out = np.zeros((y1-y0, 16), int); col = np.where(on, HEROINE[want+1], 0)[y0:y1]
+        recs.append((len(words), y1-y0, y0-RB.OY, len(runs))); q = [(p0, p1, (1-(x-RB.OX)-16 if left else x-RB.OX)) for p0, p1, x in r]; runs += [(*v, i < len(q)-1) for i, v in enumerate(q)]
+        for p0, p1, x in r: out[p0:p1] = col[p0:p1, x:x+16]
+        z = sprites(out[:, ::-1] if left else out); words += [z[i:i+4] for i in range(0, len(z), 4)]
+assert len(runs) < 256
+z = b''.join(words); write('lent', b''.join(z[k::4] for k in range(4)))
+hdr.append(f'static const struct Lent {{ UWORD at; UBYTE n; BYTE dy; UBYTE run; }} lent[] = {{{",".join("{%d,%d,%d,%d}" % q for q in recs)}}}; static const struct Run lent_runs[] = {{{",".join("{%d,%d,%d,%d}" % q for q in runs)}}};')
+hdr.append(f'enum {{ LENT_BYTES={len(z)}, LENT_MAXH={max(q[1] for q in recs)} }};'); print('lent', len(z), 'bytes, highest', max(q[1] for q in recs))
 
 # ---- flame and arrow ------------------------------------------------------
 light, dark = max((i for i in range(7) if ids[i] != I['fire1']), key=lambda i: d.RGB[ids[i]].sum())+1, code[I['ink']]

@@ -526,6 +526,11 @@ def draw(p, hair):
             if len(n) > 1: t = tone[f.a[y, x]]; f.a[y, x] = BLUE[max(1, min(n)) if t < min(n) else max(n) if t > max(n) else max(1, t) if len(n) > 3 else t]
     strap(inner, -.9, .5, 'blue2'); f.dot(sh+ah*inner[0]-up*1.9, 'blue3')      # the strap goes over the sleeve, so the arm comes out from under the dress
     if w != 'bow' and not p['sunk']: chest_string()
+    if p.get('bust'):                                                         # leaning back, the light on her bust and the shadow under it go on last, and the string passes behind the light, close to her arm
+        v = (XX-hip[0])*up[0]+(YY-hip[1])*up[1]; u = (XX-hip[0])*ah[0]+(YY-hip[1])*ah[1]; on = np.isin(f.a, BLUE+ramp('dark')) & (abs(u) < 4.8) & (v > 4.6) & (v < 12.8)
+        f.a[on] = C['blue2']; f.a[on & (v <= 8.4)] = C['blue1']; f.a[on & (v > 8.4) & (v < 11.0) & (u > -.4)] = C['blue3']
+        a, z = p.get('string', ((-1.7, 13.4), (1.6, 5.0))); f.line(hip+ah*a[0]+up*a[1], hip+ah*z[0]+up*z[1], 'dark')
+        f.a[on & (v > 8.4) & (v < 11.0) & (u > .4)] = C['blue3']
     if p['knees']: tresses()                                                  # on hands and knees, her hair arcs back from the crown, then falls past the near shoulder, in front of the arm
     f.tidy(); f.edges(); near_hand(); below = np.where(f.a >= 0)[0].max()-OY                          # nothing goes into the ground
     if p['climb']: pass

@@ -26,7 +26,7 @@ enum { M_MOVE, M_CROUCH, M_SLIDE, M_CHARGE, M_SHOT, M_STRIKE, M_PARRY, M_LEDGE, 
 enum { UP, RISING, LEVEL, FALLING, DOWN };                               // the order of the aiming poses
 struct Shot { WORD x, y, vx, vy; UWORD life, bend, stuck, power; };              // x, y in pixels; the fractions are kept apart
 static struct {
-    LONG x; WORD h, vx, vy; UWORD left, mode, air, timer, charge, hold, flick, low, let_go, aim, kept, loosed, steer; UWORD late, early, was, landed, held, beaten; UWORD step, idle, frame, whirl; LONG edge; WORD top, base; UWORD unwinds, grip, safe, slashed, guard, stopped, braced, tumbles;
+    LONG x; WORD h, vx, vy; UWORD left, mode, air, timer, charge, hold, flick, low, let_go, aim, kept, loosed, steer; UWORD late, early, was, landed, held, beaten; UWORD step, idle, frame, whirl; LONG edge; WORD top, base; UWORD unwinds, grip, safe, slashed, guard, stopped, braced, tumbles, knees;
 } her;
 static struct Shot shots[2]; static WORD shot_fx[2], shot_fy[2]; static UWORD shot_next, flash;
 static struct Other { LONG x; WORD h; UWORD left, frame, walk, hurt, here, tough; } foe, bro;   // a moving target, and company
@@ -304,7 +304,9 @@ static void control(UWORD stick) {
     }
     else if (her.mode == M_PARRY) f = F_PARRY + (her.timer < PARRY - 2) + (her.timer < PARRY - 5);
     else if (her.air) f = her.vy > PX(5) ? F_LEAP : her.vy > PX(1.5) ? F_LEAP + 1 : her.vy > -PX(2) ? (her.idle = 0, F_APEX + (her.vy < -PX(1))) : F_DROP + (her.idle / 3 & 3);
-    else if (her.mode == M_SLIDE) f = speed < SLIDE_END + 5 ? F_RISE : F_SLIDE + (her.idle >> 1 & 1);
+    else if (her.mode == M_SLIDE) {                                 // she bends, lands on her knees, leans right back, comes up as she slows, and bends again to get up, unless there is no room
+        UWORD n = her.knees < 99 ? ++her.knees : 99; f = n < 3 ? F_BEND : speed < SLIDE_END + 5 && room(TALL) ? F_BEND : n < 8 ? F_SLIDE : speed > PX(2.9) ? F_SLIDE + 1 : F_SLIDE + 2;
+    }
     else if (her.mode == M_CROUCH) f = her.low > 2 ? F_CRAWL + (her.step >> 5) % 12 : her.low ? F_LOWER : F_CROUCH + (her.idle >> 3 & 3);
     else {
         if (her.braced) { f = F_BRACE + (her.braced - 1) / BREATH; her.whirl = 0; }   // she rests against it, and doesn't push
@@ -316,6 +318,7 @@ static void control(UWORD stick) {
         else f = F_IDLE + (her.idle >> 3 & 7);
         if (f > F_IDLE + 7) her.idle = 0;                                // she always starts to stand from the same pose
     }
+    if (her.mode != M_SLIDE) her.knees = 0;
     if (her.air || ahead || her.mode != M_STRIKE && her.mode != M_MOVE) her.unwinds = 0;
     her.frame = f;
 }

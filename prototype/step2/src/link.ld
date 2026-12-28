@@ -6,6 +6,7 @@ SECTIONS {
   _program_end = .;
   .bss : { *(.bss .bss.* COMMON) . = ALIGN(4); }
   _end = .;
-  ASSERT(_end <= 0xc80000, "too big for the expansion")
+  /* builds with the test player are bigger, and need 1 MB of expansion in the emulator (--slow_memory=1024) */
+  ASSERT(_end <= (DEFINED(late_log) ? 0xc90000 : 0xc80000), "too big for the expansion")
   /DISCARD/ : { *(.comment) *(.eh_frame) *(.note*) }
 }

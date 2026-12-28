@@ -75,7 +75,7 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 | `src/siege.h` | The fight at the gate |
 | `src/sky.h` | The village's sky: smoke made as it goes, the tower that grows and slides away, embers, and the long background |
 | `src/title.h` | The title, the credits and the hints while loading |
-| `src/bot.h` | A test player, to measure how hard the stage is. Only in builds made with `EXTRA=-DBOT` |
+| `src/bot.h` | A test player, to measure how hard the stage is. Only in builds made with `EXTRA=-DBOT`, which need 1 MB of expansion in the emulator (`--slow_memory=1024`) |
 | `src/main.c` | The engine, cut down from step 1 to its recommended version, with small changes to the drawing order |
 | `src/sections.h` | Puts the sections of the stage in order, and the grass on them |
 | `src/breeze.h` | Moves the leaves and grass, and redraws brambles, gates and lamps when they change |
@@ -90,6 +90,7 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 | `tools/order.py` | Which number each colour gets, so that the art packs well. It can also look for a better order: do that after big changes to the art |
 | `tools/hints.py` | The loading screen's hints and the words of the credits |
 | `tools/accents.py` | Splits the beast and brother between the blitter and their sprites |
+| `tools/lend.py` | Shows the heroine's wide poses with four sprites, and chooses what the two she lends her brother show |
 | `tools/stage.py` | Packs the art and music |
 | `tools/flat.py`, `tools/disk.py` | Make the disk image |
 | [`music/forest`](../../music/forest/forest.py) | Writes the forest music, and turns it into data for the player |

@@ -59,6 +59,7 @@ def head(f, at, look):
         for i, ch in enumerate(row):
             if ch != '.': f.dot((x0+i, y0+j), KEY[ch])
 BASE = dict(hip=(0, 19.6), lean=0, turn=.8, nod=.5, feet=((-4.5, 0), (4.6, 0)), knees=(None, None), toes=(0, 0), near=(-12, 20), far=(38, 92), hands=(None, None), torch=-74, look='turned', hem=0, corner=None, bend=(1, 1))
+class Drawn(np.ndarray): full = None                                          # a picture that remembers the heroine's colours he was drawn in, for the sprites she lends him
 def draw(**k):
     """hip: across, and up from the ground. feet: each ankle, the nearer leg first, measured to the sole. near, far: the upper arm's angle and how far the elbow bends, or hands: where they are."""
     p = {**BASE, **k}; w = CLOTHES[WEAR]; f = H.Pic(); hip = P(p['hip'][0], -p['hip'][1]); a = math.radians(p['lean']); up = P(math.sin(a), -math.cos(a)); ah = P(-up[1], up[0]); t = p['turn']
@@ -95,7 +96,7 @@ def draw(**k):
     f.tube([sh+ah*.4, neck+up*.6+ah*.4], [1.2, 1.1], SKIN, None, -.2); head(f, hd, p['look']); arm(0, SHIRT, SKIN)
     f.tidy(); f.edges()
     if not p['corner']: f.a[OY+1:] = -1
-    return MAP[f.a], (tip[0], tip[1])
+    a = MAP[f.a].view(Drawn); a.full = f.a.copy(); return a, (tip[0], tip[1])
 
 # ---- the limp: long on his good leg, the far one. The bad one stays stiff, drags low, and is only trusted for a short step, when his body drops over it
 STEPS, STRIDE = 10, 4                                                         # pictures, and how far he goes in each: each foot moves back by as much while it is on the ground
