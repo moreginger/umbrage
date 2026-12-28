@@ -193,6 +193,7 @@
 | 2026-12-28 | The copper's tower in the distance is out | Tim: there is enough to see, and it still glitched |
 | 2026-12-28 | The village's smoke moves with the street, up and down as well, and starts at the first burnt oak | It came loose from the street, and had no source |
 | 2026-12-28 | The sound of brambles and the whirl are no longer loaded in the village | Neither is used there. It makes room for tiles |
+| 2026-12-28 | Before the second grain store, the low house comes first, then a tall one with a burnt roof | Smoke should have something it comes from in the later part of the village too |
 
 ## Open
 

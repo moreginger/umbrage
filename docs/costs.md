@@ -10,9 +10,9 @@ Where the time, memory, disk space, sprites and colours go in [prototype step 2]
 | [Time](#time), on average | 100% of an update | 46% in the forest, 65 in the village | None since 2026-12-27 | **54%,** or 35 in the village. Moving leaves fill some of it, and give way to anything else |
 | [Time](#time), in the busiest updates | Shown on time | None late in 29,600 in the forest, none in 21,800 in the village on 2026-12-28 | None | **None** in the village |
 | [Program](#program) | 172 KB | 138 KB | None | **34 KB** |
-| [Chip RAM](#chip-ram) | 512 KB | 486 KB in the forest, 488 in the village | 12 KB: 2 for sound, 10 for loading | **14 KB**, or 12 in the village |
+| [Chip RAM](#chip-ram) | 512 KB | 486 KB in the forest, 487 in the village | 12 KB: 2 for sound, 10 for loading | **14 KB**, or 13 in the village |
 | [Expansion](#expansion) | 512 KB | 498 KB | None | **14 KB** |
-| [Disk](#disk) | 880 KB | 517 KB, with two stages | About 250 KB for the tower and the rest of the village, as an estimate | **About 114 KB**, before her wounded versions |
+| [Disk](#disk) | 880 KB | 516 KB, with two stages | About 250 KB for the tower and the rest of the village, as an estimate | **About 115 KB**, before her wounded versions |
 | [Sprites](#sprites) | 8 | 8 | None | **None** on the same lines. Two of the heroine's six go to her brother whenever she can spare them |
 | [Front layer's colours](#colours) | 7 | 7 | 3 of them are for each stage to choose | **None** |
 
@@ -131,7 +131,7 @@ The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB fu
 | Set aside for loading, which needs 13 KB as built now | 10 |
 | **Spare** | **14** |
 
-This is the forest. **The village uses 488 KB,** measured on 2026-12-28: it has [more tiles](8-technical.md#more-tiles-than-the-map-can-number) (1,067, 100 KB, with the tower packed among them), less of the back layer (15 KB), no grass, no whirl and no sound of brambles, but 13 KB of smoke and longer copper lists. It was 501 KB until the picture was made 16 lines shorter, which saved 2 KB, and the flame moved into a gap in memory, which saved 7.
+This is the forest. **The village uses 487 KB,** measured on 2026-12-28: it has [more tiles](8-technical.md#more-tiles-than-the-map-can-number) (1,054, 99 KB, with the tower packed among them), less of the back layer (15 KB), no grass, no whirl and no sound of brambles, but 13 KB of smoke and longer copper lists. It was 501 KB until the picture was made 16 lines shorter, which saved 2 KB, and the flame moved into a gap in memory, which saved 7.
 
 **There is almost no room left for more sound.** A new effect or longer music has to come out of what is spare. The loading screen takes 5 KB more, only while loading, and the game uses all of that memory afterwards. While loading, the beast is unpacked before the scenery, as the stage no longer fitted the other way round. That left about 47 KB free, before the loading screen, at the tightest moment. The 12 KB of tables for unpacking the sound are needed earlier, when far more is free.
 
@@ -170,14 +170,14 @@ This is the forest. **The village uses 488 KB,** measured on 2026-12-28: it has 
 | Sound effects | 47 | Shared |
 | Music samples | 57 | 57 at most, less if it shares some |
 | The forest's own: tiles 27, back layer 9, tables 5, map 1 | 43 | |
-| The village's own: tiles 48, tables with the background 7, map 2 | 57 | |
+| The village's own: tiles 47, tables with the background 7, map 2 | 56 | |
 | Beast and brother | 40 | 40, as their wounds change |
 | Lines of their sprites | 13 | 13 |
 | Music score | 3 | 3 |
-| **Used, with two stages** | **517** | |
+| **Used, with two stages** | **516** | |
 | Set aside for the tower, if it is like the forest | 143 | |
 | Set aside for the village's own music, and its versions of the beast and brother | 106 | |
-| **Spare** | **114** | |
+| **Spare** | **115** | |
 
 **Her wounded versions come out of what is spare.** There are three more of her: leg, arm, and both. Complete sets would take about 49 KB each, 147 in all. It should be much less, as most of her pictures stay the same.
 

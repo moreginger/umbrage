@@ -83,15 +83,15 @@ def glass(pic, X, y, pose):
     a, b = FLICKER[pose]
     for j in range(-4, 5):
         for i in range(-2, 3): e = math.hypot((i-(pose == 2)*.4)/2.2, (j-.6)/3.6); pic[y+j, X+i] = TAN if e < a else EMBER if e < b or (i+j) % 2 else WOOD
-def cobbles():
-    """The street: worn flagstones with a lit edge, on a wall of rough stones that shows more the higher the ground is. Both come again every 64 pixels, so that whatever stands on them shares its tiles."""
+def cobbles(even=False):
+    """The street: worn flagstones with a lit edge, on a wall of rough stones that shows more the higher the ground is. Both come again every 64 pixels, so that whatever stands on them shares its tiles. One stone in four lies a pixel lower, unless they have to be even."""
     P = 128; pic = np.zeros((HGT+MOST_RISE+PAD, P), int); pic[GROUND:] = INK; r = random.Random(3)
     q = K.wall(64, HGT+MOST_RISE-GROUND-9, 33, (10, 12, 11, 9, 13), (10, 19), lambda X, Y: 1.9 if Y < 9 else 1.55 if Y < 40 else 1.35, loop=True)
     for k in (0, 1): K.lay(pic, q, k*64, GROUND+9)
     pic[GROUND+9] = np.where(pic[GROUND+9] == ASH, DARK, pic[GROUND+9]); pic[GROUND+8] = INK                                  # in the shadow of the flagstones
     x = 0
     for w in (17, 13, 20, 14):
-        low = r.choice((0, 0, 0, 1)); s = K.Stone(w, 9-low, r.choice((2, 2, 3)), r.random()).a; s[0, 1:] = 3
+        low = r.choice((0, 0, 0, 1)) and not even; s = K.Stone(w, 9-low, r.choice((2, 2, 3)), r.random()).a; s[0, 1:] = 3
         if low: pic[GROUND, x:x+w] = 0
         for j in range(1, 3): s[j, 2:w-1] = np.maximum(s[j, 2:w-1], 2)
         s[-2, 1:] = 1; K.lay(pic, s, x, GROUND+low); x += w

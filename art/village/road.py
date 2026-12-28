@@ -13,7 +13,7 @@ def stamp(): return hashlib.md5(b''.join(open(f, 'rb').read() for f in sorted(gl
 def cut(f): a = blank(); f(a); a[g:] = 0; return a
 def make():
     out = S.pieces()
-    out['small tree'] = cut(small_tree); out.update(town=cut(town_house), oak=cut(oak), great=cut(kit.great), broken=cut(kit.broken), middle=cut(kit.middle), low=cut(kit.cottage), longer=cut(kit.longer), barn=cut(kit.open_house(True)), home=cut(kit.open_house(False)), keep=keep.tower2(0), store=cut(lambda a: kit.grain_store(a, 0)))
+    out['small tree'] = cut(small_tree); out.update(town=cut(town_house), oak=cut(oak), great=cut(kit.great), broken=cut(kit.broken), burnt=cut(kit.burnt), low=cut(kit.cottage), longer=cut(kit.longer), barn=cut(kit.open_house(True)), home=cut(kit.open_house(False)), keep=keep.tower2(0), store=cut(lambda a: kit.grain_store(a, 0)))
     out['parts'] = {k: np.pad(v, ((0, 0), (16, 0)))[:, :keep.TW] for k, v in keep.PARTS.items()}
     def opened(barn):
         def f(b):
@@ -34,7 +34,7 @@ CELLARS = [('fire', 1088), ('empty', 1408), ('roots', 1856), ('casks', 2048), ('
 for k, x in CELLARS: y = 60+g+10-int(high[x]); full[y:y+50, x:x+64] = VA[k]
 STREET_RUN = [('fence', -32), ('store', 64), ('hay', 192), ('oak', 224), ('fence', 480), ('small tree', 704), ('cart', 512), ('barn', 576), ('hay', 800), ('mould', 896), ('barrel', 1024),
  ('low', 1056), ('lamp', 1200), ('town', 1264), ('great', 1472), ('small tree', 1840), ('longer', 1712), ('barrel', 1920), ('home', 1952), ('lamp', 2128), ('broken', 2176), ('fence', 2368), ('lamp', 2448), ('road cart', 2512),
- ('frame', 2608), ('hay', 2752), ('middle', 2800), ('barrel', 2976), ('low', 2992), ('store', 3136), ('milestone', 3296), ('oak', 3296), ('fence', 3584), ('keep', KEEP)]
+ ('frame', 2608), ('hay', 2752), ('low', 2800), ('burnt', 2928), ('store', 3136), ('milestone', 3296), ('oak', 3296), ('fence', 3584), ('keep', KEEP)]
 solid = lambda l, r, h, b=0: (l, r, h, b, S.SOLID)
 ledge = lambda l, r, h: (l, r, h, h-8, S.LEDGE)
 LOW, WALL = kit.LOW, kit.WALL
@@ -64,7 +64,14 @@ def paint(run, base, high):
         for X in range(max(0, x), min(LEN, x+a.shape[1])): c = a[:, X-x]; r = np.where(c > 0)[0]; pic[r+60-e, X] = c[r]
         if n == 'small tree': behind_roof(pic, x, a, e, run[k+1:])
     pic = np.where(base > 0, base, pic); pic[:, END:] = 0; return pic
-pic = paint(STREET_RUN, full, high)
+def seat(base, run, edges, high):
+    """Under whatever stands on it, the stone that lies a pixel lower than the others is as high as they are. Or else one could see through between them."""
+    a = paint(run, np.zeros_like(base), high); even, _ = road(edges, len(base), 60, EVEN); n = base.shape[1]; on = np.array([a[60+g-4-int(high[x]):60+g-int(high[x]), x].any() for x in range(n)])
+    for x in range(0, n, 64):
+        q = x+np.array(LOW_STONE)
+        if on[q].any():
+            for X in q: y = 60+g-int(high[X]); base[y:y+9, X] = even[y:y+9, X]
+seat(full, STREET_RUN, edges, high); pic = paint(STREET_RUN, full, high)
 TALL = slice(60-S.PAD+UP, 60-S.PAD+UP+HGT+2*S.PAD)                               # the lines that the map has
 class Section:
     lawn = [None]*16; group = 0
@@ -77,7 +84,7 @@ def sections():
         for l, r, h, b, kind in STAND.get(n, []):
             s = SECTIONS[(x+l)//SEC]; e = int(high[x+(l+r)//2])+UP; s.boxes.append((x+l-s.x, x+r-s.x, h+e, b if b == S.BARRED else b+e if b or kind == S.LEDGE else 0, kind))
         if n == 'lamp': s = SECTIONS[(x+24)//SEC]; assert not s.lamps; s.lamps.append(x+24-s.x)
-    base, h0 = road([0]*17, 400, 60); SECTIONS.append(Section(paint([('barrel', 32), ('fence', 224)], base, h0), 0, lambda x: 0)); return SECTIONS      # the last one is what is behind her at the start
+    base, h0 = road([0]*17, 400, 60); last = [('barrel', 32), ('fence', 224)]; seat(base, last, [0]*17, h0); SECTIONS.append(Section(paint(last, base, h0), 0, lambda x: 0)); return SECTIONS      # the last one is what is behind her at the start
 def cells():
     """The tiles that change: for each section, (column, row and what changes it, the tile for each pose)."""
     secs = sections(); out = [[] for _ in secs]

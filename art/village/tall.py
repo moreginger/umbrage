@@ -13,8 +13,8 @@ def blank(): return np.zeros((HGT, WID), int)
 def bands():
     """32 lines and 64 pixels that come again and again. The road steps by 16, so the wall starts on the first line or on the 17th, and either way with a stone of a good height."""
     a = K.wall(64, 32, 61, (10, 13, 9), (13, 23), lambda X, Y: 1.62, loop=True); return np.array(STONE)[a]
-BAND = bands(); COB = S.cobbles()
-def road(edges, tall=360, top=60):
+BAND = bands(); COB, EVEN = S.cobbles(), S.cobbles(True); LOW_STONE = [x for x in range(64) if not COB[GROUND, x]]      # the columns of the stone that lies a pixel lower
+def road(edges, tall=360, top=60, COB=COB):
     """edges: how high the road is at each 16 pixels. Gives the picture with the road's zero level on line GROUND+top."""
     n = (len(edges)-1)*16; x = np.arange(n); e = np.array(edges); high = e[x//16]+(e[x//16+1]-e[x//16])*(x % 16)//16; y = np.arange(tall)[:, None]-top
     at = y+high[None, :]; a = np.where((at >= 0) & (at <= g+9), COB[np.clip(at, 0, g+9), x % 64], 0); a[at < g-6] = 0

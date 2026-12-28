@@ -169,12 +169,12 @@ Each section gives the height of the ground at the edges of its 16 columns, and 
 
 ### More tiles than the map can number
 
-The map holds half of where each tile starts, in 16 bits, so it reaches 128 KB, or 1,365 tiles. Until 2026-12-28 it reached 64 KB, or 682. The village has 1,067 in chip RAM, and the tower would need another 286, more than there is memory for:
+The map holds half of where each tile starts, in 16 bits, so it reaches 128 KB, or 1,365 tiles. Until 2026-12-28 it reached 64 KB, or 682. The village has 1,054 in chip RAM, and the tower would need another 286, more than there is memory for:
 
 - **The tower is kept packed,** in 6 KB among the street's own tiles. Halfway through the village it is unpacked over the tiles that only the first part of the street used, 448 bytes in each update, or 128 in a long one. From then on she can't go back there. [`tower.h`](../prototype/step2/src/tower.h) does this.
 - **The gate has 16 tiles of its own,** drawn again by the blitter whenever it moves: the archway, and in it the gate, as far up as it is.
 - **Pieces are placed on steps of 16 pixels** wherever they can be, and houses share the tiles of their walls and thatch. The wall under the street repeats every 64 pixels and 32 lines, and the road rises in steps of 16, so that the stones interlock on the slopes too.
-- **Chip RAM is the limit now:** about 12 KB are left in the village, or 125 tiles.
+- **Chip RAM is the limit now:** about 13 KB are left in the village, or 135 tiles.
 
 ### The village's background
 

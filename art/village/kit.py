@@ -50,7 +50,7 @@ def front(pic, x0, bays, ridge, hole=None, dormers=(), stack_at=None):
     if stack_at is not None: stack(pic, stack_at, 22, g-ridge-28 if ridge+28 < 178 else g-172, 320)
 def great(pic): front(pic, 16, ('brace', 'door', 'stack', 'window'), TALL, (66, 38, 116, 34), (184,), 141)
 def broken(pic): front(pic, 16, ('window', 'bell', 'brace'), TALL, (66+64, 38, 116, 34))
-def middle(pic): front(pic, 16, ('brace', 'window', 'door'), TALL, None, (80,))
+def burnt(pic): front(pic, 16, ('brace', 'window', 'door'), TALL, (66, 38, 116, 34))
 def cottage(pic): front(pic, 16, ('window', 'door'), LOW)
 def longer(pic): front(pic, 16, ('door', 'window', 'brace'), LOW)
 def open_house(barn):
