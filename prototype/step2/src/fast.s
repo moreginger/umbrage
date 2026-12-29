@@ -597,6 +597,22 @@ mix_fast:
 5:  move.b  (\src)+,(%a1)+
     dbra    %d1,5b
     .endm
+| The lines of one of the beast's sprites, turned round to face left. a0: from, two words a line. a1: to, three words a line, of which the middle one is there already. a2: what each byte is backwards. d0: how many
+    .globl  turn_lines
+turn_lines:
+    moveq   #0,%d1
+    subq.w  #1,%d0
+1:  move.b  (%a0)+,%d1
+    move.b  (%a2,%d1.w),1(%a1)
+    move.b  (%a0)+,%d1
+    move.b  (%a2,%d1.w),(%a1)
+    move.b  (%a0)+,%d1
+    move.b  (%a2,%d1.w),5(%a1)
+    move.b  (%a0)+,%d1
+    move.b  (%a2,%d1.w),4(%a1)
+    addq.l  #6,%a1
+    dbra    %d0,1b
+    rts
     .globl  unpack_some
 unpack_some:
     movem.l %d2-%d7/%a2-%a3,-(%sp)

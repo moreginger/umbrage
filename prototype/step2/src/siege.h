@@ -40,17 +40,17 @@ static UWORD lad_within(void) {                                            // wh
     if (!near && (siege.wound += 2) >= WIND_FOR) { siege.state = S_OPEN; rules.nerve = nerve_of[2]; } return 1;   // from now on she can drive it off again
 }
 static UWORD gate_still(void) { for (UWORD i = 0; i < 4; i++) if (mends[i].bits && mends[i].x == GATE >> 4) return 0; return 1; }   // what is under a small thing can't be drawn again, so the light goes out for the moment that the gate moves
-static const struct Pose *torchlight(void) {                               // his torch on the wall inside the gate, without what the bars cover: a gap between two bars and then a bar, of which only the edge is lit
+static const struct Pose *torchlight(void) {                               // his torch on the left wall inside the gate, without what the bars cover: a gap between two bars and then a bar, of which only the edge is lit
     static struct Pose p; if (shine_at != lifted) {
         shine_at = lifted; p = (struct Pose){ (UBYTE *)shine_chip, 0, 0, -SHINE_LINES, 1, SHINE_LINES, 0, (UBYTE *)(shine_chip + SHINE_LINES * 3) }; UWORD *d = shine_chip; const UWORD *s = shine_art;
-        for (WORD z = SHINE_LINES - 1 - lifted, n = SHINE_LINES; n; n--, z--, d += 3) { UWORD a = *s++; if (z >= 12 && (UWORD)(z - 12) % 19 < 6) a = 0; else if (z >= 2) a &= 0xfc0f; for (UWORD k = 0; k < 3; k++) { d[k] = C_LEAF >> k & 1 ? a : 0; d[k + SHINE_LINES * 3] = a; } }   // the embers' colour, and then the mask
+        for (WORD z = SHINE_LINES - 1 - lifted, n = SHINE_LINES; n; n--, z--, d += 3) { UWORD a = *s++; if (z >= 12 && (UWORD)(z - 12) % 19 < 6) a = 0; else if (z >= 2) a &= 0xf81f; for (UWORD k = 0; k < 3; k++) { d[k] = C_LEAF >> k & 1 ? a : 0; d[k + SHINE_LINES * 3] = a; } }   // the embers' colour, and then the mask
     }
     return &p;
 }
 static UWORD out_of_sight(void) { return siege.state == S_SHUT && lifted < 36; }   // the two of them, once the gate comes down in front of them
 static void siege_step(void) {
     if (siege.breaks && !--siege.breaks) bursts(siege.along < 0 ? BITS_RIGHT : BITS_LEFT, dropped.x, burst.h);
-    UWORD on = lad.inside == HIDDEN && rules.torch && siege.state == S_WINDS && !siege.hushed && rules.state == R_PLAY; if (on != shines) { shines = on; to_mend((GAP - 12) >> 4, 7, 160 + MAP_PAD - level_at(GAP >> 8), 72); }   // he covers it up when the beast is near
+    UWORD on = lad.inside == HIDDEN && rules.torch && siege.state == S_WINDS && !siege.hushed && rules.state == R_PLAY; if (siege.state != S_BEFORE && on != shines) { shines = on; to_mend((GAP - 12) >> 4, 7, 160 + MAP_PAD - level_at(GAP >> 8), 72); }   // he covers it up when the beast is near
     if (siege.state == S_WINDS && siege.falls != rules.falls) { siege.falls = rules.falls; siege.wound = siege.wound > SLIPS ? siege.wound - SLIPS : 0; }
     if (siege.state == S_OPEN && rules.state == R_LAST && rules.step == L_AFTER && rules.time > 45) siege.state = S_SHUT;   // the last blow has been struck, and down it comes behind them
     if (siege.state == S_WINDS) rules.nerve = FIGHT_HITS;

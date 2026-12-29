@@ -39,7 +39,7 @@ solid = lambda l, r, h, b=0: (l, r, h, b, S.SOLID)
 ledge = lambda l, r, h: (l, r, h, h-8, S.LEDGE)
 LOW, WALL = kit.LOW, kit.WALL
 ACROSS = [solid(8, 168, LOW, WALL), solid(8, 18, WALL, S.BARRED), solid(158, 168, WALL, S.UNDER)]
-STAND = {'town': [ledge(BEAM[0]+4, BEAM[1]-4, g-BEAM[2])], 'keep': [ledge(a+16, min(b, 400)+16, keep.PANEL) for a, b in keep.WALK]+[ledge(39-31+16, 39+30, 122)], 'low': [ledge(18, 126, LOW)], 'barrel': [ledge(8, 24, 24)], 'cart': [ledge(4, 66, 30)], 'frame': [ledge(6, 102, 59)], 'hay': [ledge(8, 40, 31)], 'barn': ACROSS, 'home': ACROSS,
+STAND = {'town': [ledge(BEAM[0]+4, BEAM[1]-4, g-BEAM[2])], 'keep': [ledge(a+16, min(b, 400)+16, keep.PANEL) for a, b in keep.WALK], 'low': [ledge(18, 126, LOW)], 'barrel': [ledge(8, 24, 24)], 'cart': [ledge(4, 66, 30)], 'frame': [ledge(6, 102, 59)], 'hay': [ledge(8, 40, 31)], 'barn': ACROSS, 'home': ACROSS,   # nobody can stand on the stone with the tower's lamp: a jump from there would take her out of the picture
  'road cart': [solid(4, 76, 46, S.UNDER)], 'store': [solid(10, 86, 82, S.UNDER)], 'mould': [solid(2, 28, 24), solid(28, 62, 44)]}      # what she can stand on or has to get past. She can only just reach a roof 112 high from something that stands next to it, and the highest ones not at all. Nor the one after the house across the street, where she has to come down to let her brother in
 HOUSES = ('barn', 'longer', 'home', 'low')
 DEEPER = np.arange(16); DEEPER[[S.ASH, S.TAN, S.WOOD, S.DARK]] = [S.WOOD, S.WOOD, S.DARK, S.INK]
@@ -105,6 +105,15 @@ def cells():
             up = g-1-Y; row = up//5; v = up % 5; u = (X+row*4) % 9; d = math.hypot(X-x1-1, (Y-g+9)*1.1)
             if v == 4 or u == 8 or d > 19: continue
             lit = 1.0-d/16+.22*(v == 3 or u == 7); b[Y, X] = EMBER if lit > S.DITHER[Y % 4][X % 4] else DARK if d < 16 else INK
+    # her brother behind the hay in the barn, with his torch: a red glow on the boards behind it, and along the top of the hay
+    i = [n for n, _ in STREET_RUN].index('barn'); a2 = A['barn']; c = a2.copy(); hay = lambda X: max(0, 1-((X-84)/29)**2)**.55*26
+    for X in range(64, 120):                                                   # the open door covers what is left of there
+        top = g-hay(X)
+        for Y in range(g-58, g-5):
+            d = math.hypot(X+.5-84, (Y-g+24)*1.05); lit = 1.12-d/31; t = S.DITHER[Y % 4][X % 4]
+            if Y < top+4 and a2[Y, X] in (INK, DARK) and lit > t: c[Y, X] = EMBER if lit-.18 > t else DARK if a2[Y, X] == INK else WOOD
+            elif 0 <= Y-top < 3 and abs(X-84) < 24 and a2[Y, X] and (X+Y) % 2: c[Y, X] = EMBER
+    A['barn glow'] = c; opens = [{(q[0], q[1] % 256) for q in o if q[1] >> 8 == S.OPENS} for o in out]; differ([pic, swap(i, 'barn glow')], S.LIGHTS); assert not any((q[0], q[1] % 256) in p for o, p in zip(out, opens) for q in o if q[1] >> 8 == S.LIGHTS)      # a tile can change for one reason only
     A['keep lit'] = b; k = len(STREET_RUN)-1; differ([pic, paint(STREET_RUN[:-1]+[('keep lit', KEEP)], full, high)], S.LIGHTS)
     # the lamp on the tower flickers too
     lx = 32; pics = []
@@ -116,13 +125,13 @@ def gate():
     """The way in, 64 by 64, without the gate and with nothing where that shows. Then where it shows, and the gate by itself, with 64 empty lines under it."""
     p = A['parts']; c = slice(WAY-KEEP, WAY-KEEP+64); r = slice(g-64, g); full_ = A['keep'][r, c]; m = p['inner'][r, c]; art = np.concatenate([p['gate'][r, c], np.full((64, 64), INK)]); bare = np.where(m, 0, full_); return bare, m, art
 def glow():
-    """His torch on the wall inside the gate. See torchlight() in siege.h."""
+    """His torch on the left wall inside the gate. See torchlight() in siege.h."""
     a = np.zeros((S.GLOW_LINES, 16), int); c = (S.WAY_L+S.WAY_R)//2
     for j in range(S.GLOW_LINES):
         h = S.GLOW_LINES-1-j; row = h//7; v = h % 7
         for i in range(16):
-            X = S.GLOW_X+i; u = (X+row*5) % 12; d = math.hypot((X-256)*.8, (h-22)*.62)
-            if (h > 30 and math.hypot(X+.5-c, h-29.5) > 26) or X >= c+27 or v == 6 or u == 11: continue
+            X = S.GLOW_X+i; u = (X+row*5) % 12; d = math.hypot((X-192)*.8, (h-22)*.62)
+            if (h > 30 and math.hypot(X+.5-c, h-29.5) > 26) or X < c-27 or v == 6 or u == 11: continue
             if 1.12-d/26+.2*(v == 5 or u == 10) > S.DITHER[j % 4][X % 4]: a[j, i] = 1
     return a
 def cold():

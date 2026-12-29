@@ -1,6 +1,8 @@
 # Reworking the gate fight
 
-Notes for a later round on [the fight at the gate](3-gameplay.md#the-fight-at-the-gate), from Tim playing the build of 2026-12-28. Nothing here is built or decided, except what Tim said.
+Notes for a later round on [the fight at the gate](3-gameplay.md#the-fight-at-the-gate), from Tim playing the build of 2026-12-28. Nothing here is built or decided, except what Tim said, and what is marked as built since.
+
+**Built on 2026-12-29, for the whole village:** the beast kicks her away if she stays down in front of it, dives at someone who ducks, and sometimes throws low. See [the beast in the village](3-gameplay.md#the-beast-in-the-village). How much harder that makes ducking at the gate is still to be judged. Blows still get her nothing there.
 
 ## What Tim found
 

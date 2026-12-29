@@ -6,6 +6,7 @@ volatile UWORD show_n;                                          // where it is i
 static UWORD bot_seed, bot_keys, bot_for, bot_next, bot_nap;
 static UWORD chance(UWORD of256) { bot_seed = bot_seed * 25173 + 13849; return (bot_seed >> 8) < of256; }
 static UWORD bot_does(UWORD keys, UWORD n, UWORD then) { bot_keys = keys; bot_for = n; bot_next = then; return keys; }   // hold these for n updates, then these for one
+static UWORD s_high(const struct Stick *q) { return q->y > (her.h >> 4) + LOW; }   // would it go over her if she ducked?
 static UWORD bot_stick(void) {
     if (cfg.bot & 512 && rules.fight == FIGHTING) {                    // stands still on one of the perches, to see whether the beast can reach her there
         static const WORD perch[12][2] = { { -170, 64 }, { -110, 96 }, { -30, 80 }, { 80, 96 }, { 150, 96 }, { 225, 80 }, { 160, 56 }, { 310, 80 }, { 390, 64 }, { 40, 0 }, { 230, 0 }, { 422, 48 } };
@@ -13,16 +14,17 @@ static UWORD bot_stick(void) {
         if (cfg.bot & 0x4000 && rules.fought == 90) { rules.life = 0; rules.torch = cfg.bot >> 12 & 3; }   // knocked out there, with this much of the torch left
         return cfg.seed == 60 && room(TALL) ? STICK_DOWN | STICK_RIGHT : cfg.seed == 60 && her.x < PX(1) * (CAVE * 256L + 155) ? STICK_DOWN | STICK_RIGHT : cfg.seed == 60 ? STICK_DOWN : 0;
     }
-    if (cfg.bot & 4 && cfg.spare >> 4) {                               // shows one attack over and over, from the same place each time, to film it: 1 claws, 2 a stick, 3 a whirl, 4 a leap, 5 a high lunge, 6 a low one
-        UWORD n = show_n, k = cfg.spare >> 4; const LONG at = CAVE * 256L; if (rules.fight != FIGHTING) return 0; rules.life = rules.most; rules.nerve = FIGHT_HITS; her.safe = 0; mind.spring = mind.throws = 90; mind.rest = 90; mind.turn = 0;
-        if (n == 0) { her.x = PX(1) * (at + 60); her.h = 0; her.vx = her.vy = her.air = 0; her.mode = M_MOVE; her.left = 1; mind_starts(PX(1) * (at + (k == 1 ? 14 : -60))); gale.life = sticks[0].life = sticks[1].life = 0; }
+    if (cfg.bot & 4 && cfg.spare >> 4) {                               // shows one attack over and over, from the same place each time, to film it: 1 claws, 2 a stick, 3 a whirl, 4 a leap, 5 a high lunge, 6 the dive, 8 the kick, 9 vanishing, 10 a low stick, 11 the skull
+        UWORD n = show_n, k = cfg.spare >> 4; const LONG at = stage == VILLAGE ? START * 256L + 300 : CAVE * 256L; if (stage != VILLAGE && rules.fight != FIGHTING) return 0; rules.gone = 0; if (stage == VILLAGE && rules.nerve > 0) { lad.x = PX(1) * (at - 130); lad.safe = 9; } rules.life = rules.most; rules.nerve = FIGHT_HITS; her.safe = 0; mind.spring = mind.throws = 90; mind.rest = 90; mind.turn = 0;
+        if (n == 0) { her.x = PX(1) * (at + 60); her.h = 0; her.vx = her.vy = her.air = 0; her.mode = M_MOVE; her.left = 1; mind_starts(PX(1) * (at + (k == 1 || k > 7 ? k > 9 ? -60 : 14 : k == 6 ? -40 : -60))); gale.life = sticks[0].life = sticks[1].life = 0; }
         if (k == 7) {                                                      // the beast on the right leaps at her outside the cave, and she runs and slides in to the left. Nothing should hit her in there
             if (n == 0) { her.x = PX(1) * (at + 262 + cfg.seed * 4); her.left = 1; mind_starts(PX(1) * (at + 262 + cfg.seed * 4 + 90 + (cfg.seed & 3) * 20)); mind.left = foe.left = 1; }
             if (n == 24) { mind.how = 0; go_to(B_COIL); }
             show_n = n > 98 ? 0 : n + 1; return n < 26 || n > 90 ? 0 : her.x > PX(1) * (at + 236) ? STICK_LEFT : STICK_LEFT | STICK_DOWN;
         }
-        if (n == 24) { mind.at = 0; if (k == 1) go_to(B_CLAW); else if (k < 4) { mind.flings = k - 1; mind.volley = 1; go_to(B_THROW); } else { mind.how = k - 4; go_to(B_COIL); } }
-        show_n = n > 98 ? 0 : n + 1; return 0;
+        if (n && n < 24 && k != 7) { mind.x = PX(1) * (at + (k == 1 || k > 7 ? k > 9 ? -60 : 14 : k == 6 ? -40 : -60)); mind.state = B_GO; }
+        if (n == 24) { mind.at = mind.back = 0; if (k == 1) go_to(B_CLAW); else if (k == 8) go_to(B_KICK); else if (k == 9) { mind.along = 1; go_to(B_VANISH); } else if (k == 11) { mind.run = 999; mind.struck = 0; go_to(B_SKULL); } else if (k == 10) { mind.flings = mind.volley = mind.low = 1; go_to(B_THROW); } else if (k < 4) { mind.flings = k - 1; mind.low = 0; mind.volley = 1; go_to(B_THROW); } else { mind.how = k - 4; go_to(B_COIL); } }
+        show_n = n > (k == 11 ? 190 : 98) ? 0 : n + 1; return k == 6 || k == 8 ? STICK_DOWN : 0;
     }
     if (cfg.bot & 4 && rules.fight == FIGHTING) {                      // plays the long fight as Tim does: waits on the ground at the foot of a tree, and climbs as soon as the beast crouches. Her hearts never run out
         static const WORD from[3][2] = { { 4, -1 }, { 86, 1 }, { 236, -1 } }; static UWORD ups; UWORD k = (rules.leaps + cfg.seed) % 3; WORD at = her.x >> 4, h = her.h >> 4, o = CAVE * 256 + from[k][0] - at;
@@ -32,16 +34,16 @@ static UWORD bot_stick(void) {
         return o > 5 ? STICK_RIGHT : o < -5 ? STICK_LEFT : 0;
     }
     if (cfg.bot & 0x8000) { if (rules.updates < 3) rules.torch = cfg.bot >> 12 & 3; if (cfg.bot & 1024) rules.throws = WHIRL_EVERY; if (cfg.bot & 1024 && (gale.life || sticks[0].life || sticks[1].life)) her.safe = 2; return rules.updates < (cfg.bot & 1024 ? 100 + (cfg.seed & 15) * 12 : 130) ? STICK_RIGHT : STICK_DOWN; }   // only ducks, so what the beast throws goes on to her brother
-    if (cfg.bot & 2048 && !rules.gone && her.mode <= M_CROUCH && !her.air && mind.state < B_FEAR) {   // swings once, ducks what comes back, and swings again
+    if (cfg.bot & 2048 && !rules.gone && her.mode <= M_CROUCH && !her.air && mind.state < B_BURNT) {   // swings once, ducks what comes back, and swings again
         WORD d = (WORD)(foe.x >> 4) - (WORD)(her.x >> 4); if (d > -80 && d < 80 && (mind.state == B_CLAW || mind.state == B_HURT || foe.tough)) return mind.state == B_CLAW && mind.at > 9 && her.mode == M_CROUCH ? 0 : STICK_DOWN;
     }
     if (cfg.bot & 1024 && !rules.gone && her.mode <= M_CROUCH && !her.air) {   // only walks up to the beast and swings, over and over, to see whether that is enough
-        static UWORD n; WORD d = (WORD)(foe.x >> 4) - (WORD)(her.x >> 4); UWORD to = d < 0 ? STICK_LEFT : STICK_RIGHT; if (d > -150 && d < 150 && mind.state < B_FEAR) return d > 46 || d < -46 ? to : ++n & 3 ? to | STICK_FIRE : to;
+        static UWORD n; WORD d = (WORD)(foe.x >> 4) - (WORD)(her.x >> 4); UWORD to = d < 0 ? STICK_LEFT : STICK_RIGHT; if (d > -150 && d < 150 && mind.state < B_BURNT) return d > 46 || d < -46 ? to : ++n & 3 ? to | STICK_FIRE : to;
     } else if (cfg.bot & 2048 && her.mode == M_STRIKE) return STICK_DOWN;
     else if (cfg.bot & 1024 && her.mode == M_STRIKE) { static UWORD k; return ++k & 3 ? STICK_FIRE : 0; }
     static UWORD seen; if (!rules.updates || !bot_seed) { bot_seed = cfg.seed * 7 + 1; bot_for = bot_nap = seen = 0; }
     if (bot_for) { if (--bot_for) return bot_keys; return bot_next; }
-    WORD me = her.x >> 4, h = her.h >> 4, he = lad.x >> 4, up = h - ground_at(me), d = (WORD)(foe.x >> 4) - me, far = d < 0 ? -d : d; UWORD to = d < 0 ? STICK_LEFT : STICK_RIGHT, good = cfg.bot & 3, there = !rules.gone && far < 235 && mind.state < B_FEAR;
+    WORD me = her.x >> 4, h = her.h >> 4, he = lad.x >> 4, up = h - ground_at(me), d = (WORD)(foe.x >> 4) - me, far = d < 0 ? -d : d; UWORD to = d < 0 ? STICK_LEFT : STICK_RIGHT, good = cfg.bot & 3, there = !rules.gone && far < 235 && mind.state < B_BURNT;
     if (her.air && her.mode <= M_CROUCH && lad.waits && h > lad.top - 8) { WORD off = (me - lad.edge) * lad.dir; if (off > -8 && off < 60) return off > 16 ? (lad.dir > 0 ? STICK_LEFT : STICK_RIGHT) : off < 0 ? (lad.dir > 0 ? STICK_RIGHT : STICK_LEFT) : 0; }   // comes down by the edge he needs help with
     if (her.mode == M_HELP) return unbars ? STICK_LEFT : 0; if (her.mode == M_LEDGE) return STICK_UP; if (her.mode > M_CROUCH || her.air) return her.air ? (her.left ? STICK_LEFT : STICK_RIGHT) : 0;
     if (rules.fight == FIGHTING && ((mind.state == B_THROW && mind.flings == 2) || gale.life)) {   // the whirl: up onto the nearest thing
@@ -58,16 +60,20 @@ static UWORD bot_stick(void) {
     for (const struct Stick *q = sticks; q != sticks + STICKS; q++) if (q->life && (her.mode == M_MOVE || her.mode == M_CROUCH)) {   // a stick: parry it, or duck
         static UWORD nap; if (q->life > STICK_LIFE - 3) nap = chance(good == 3 ? 40 : good == 2 ? 130 : 220) ? 2 : chance(120);
         WORD a = (q->x - me) * (q->vx < 0 ? 1 : -1); if (a < -14 || a > 80 || nap == 2) continue;
-        if (nap) return STICK_DOWN; if (a < 40 && her.guard <= TOO_SOON) return bot_does(STICK_FIRE, 2, 0); return 0;
+        if (nap && s_high(q)) return STICK_DOWN; if (a < 40 && her.guard <= TOO_SOON) return bot_does(STICK_FIRE, 2, 0); return 0;
     }
     if (there && mind.state == B_OVER && far < 75) {                     // the second blow: it can only be parried, or stepped away from
         static UWORD nap; if (mind.at < 2) nap = chance(good == 3 ? 50 : good == 2 ? 140 : 230); WORD left = (RAISES + 2 - (WORD)mind.at) * 2; if (nap || left < 0) return 0; return left <= 5 && her.guard <= TOO_SOON ? bot_does(STICK_FIRE, 2, 0) : 0;
     }
     if (there && mind.state == B_ROOF && mind.at > 6 && up < 40 && far < 60) return me > (mind.edge + mind.base) >> 1 ? STICK_RIGHT : STICK_LEFT;   // it is about to drop
-    if (there && ((mind.state == B_COIL && mind.how) || mind.state == B_LUNGE)) {   // a lunge: down for the high one. Away from the low one, and over it if it gets near
-        static UWORD miss; if (mind.state == B_COIL && mind.at < 2) miss = chance(good == 3 ? 30 : good == 2 ? 110 : 210); if (miss || (mind.state == B_COIL && mind.at < 7)) return 0;
+    if (there && ((mind.state == B_COIL && mind.how) || mind.state == B_LUNGE || mind.state == B_SKULL)) {   // a lunge: down for the high one. Over the dive
+        static UWORD miss; if ((mind.state == B_COIL || mind.state == B_SKULL) && mind.at < 2) miss = chance(good == 3 ? 30 : good == 2 ? 110 : 210); if (miss || (mind.state == B_COIL && mind.at < 6)) return 0;
+        if (mind.state == B_SKULL) {                                      // up on the ledge of the tower, by its corner
+            WORD corner = GATE_AT + 52; if (her.mode == M_LEDGE) return STICK_UP; if ((her.h >> 4) - ground_at(me) > 60) return 0; if (her.air) return STICK_RIGHT | STICK_UP;
+            return me > corner - 12 ? STICK_LEFT : me < corner - 30 ? STICK_RIGHT : bot_does(STICK_RIGHT | STICK_UP, 14, STICK_RIGHT);
+        }
         if (mind.how == HIGH) return STICK_DOWN; if (her.mode == M_CROUCH) return 0;
-        UWORD away = d < 0 ? STICK_RIGHT : STICK_LEFT; if (mind.state == B_LUNGE && far < 84 && far > 20) return bot_does(STICK_UP | away, 12, away); return away;
+        UWORD away = d < 0 ? STICK_RIGHT : STICK_LEFT; if (mind.state == B_LUNGE && far < 90 && far > 20) return bot_does(STICK_UP | away, 12, away); return away;
     }
     if (there && (mind.state == B_COIL || mind.state == B_LEAP) && her.mode == M_MOVE) {   // it is going to leap, which can't be parried: run as it sets off, away from it, or under it at the end of the way
         static UWORD late, way; if (mind.state == B_COIL && mind.at < 3) late = chance(good == 3 ? 30 : good == 2 ? 100 : 200) ? 99 : 7 + (chance(128) ? 2 : 0), way = 0;

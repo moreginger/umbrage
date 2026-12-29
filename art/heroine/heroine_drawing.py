@@ -433,14 +433,15 @@ def draw(p, hair):
         else: u, n = pol(way, 1), pol(way+90, 1)*open_
         g = g+(g-j['arms'][0][0])/6.4*.6
         at = lambda k: g+u*k[0]+n*k[1]; pts = [P(*q) for q in ((2.6, 0), (4.4, -.9), (6.6, -1.5), (8.6, -1.2), (10.3, .2), (11.4, 2.2), (11.8, 4.5), (11.4, 6.8), (10.2, 9.0), (8.6, 10.6))]
-        if p.get('trail'):                                                    # the light it leaves: a curve from where the blade was, bending down where it passes nearest to us, thin and scattered at the old end
-            a, (c, z) = at((9.4, -.6)), [sh+P(*q) for q in p['trail'][:2]]; m = 90; solid_ = .3 if len(p['trail']) < 3 else 0
+        if p.get('swish'):                                                    # the light it leaves: one long, broad crescent of dots along the blade's path, from where it was a moment ago to where it is. The dots are closest at the blade, and there are fewer at the old end
+            a, c, z, fat = p['swish']; a, c, z = (P(x+OX, OY-y) for x, y in (a, c, z)); m = 260
             for i in range(m):
-                t = i/m; q = a*(1-t)**2+c*2*t*(1-t)+z*t*t; fat = 3.4*(1-t)**.6
-                for o in np.arange(0, fat, .4):
-                    x, y = q+P(0, o-.8); X, Y = int(round(x+OX)), int(round(y+OY))
-                    if not deep and ((x-g[0])*n[0]+(y-g[1])*n[1])/max(.5, abs(open_)) > -.4 and np.hypot(x-g[0], y-g[1]) < 17: continue      # never inside the hook: the blade leads, and the light follows
-                    if (t < solid_ and o < fat*.72) or ((X+Y) % 2 if t < .78 else X % 2 == 0 and Y % 2 == (X//2) % 2): f.dot((x, y), 'white' if t < .5 and o < 1.6 else 'linen1' if t < .66 and o < 2.8 else 'linen0')
+                t = i/(m-1); q = a*(1-t)**2+c*2*t*(1-t)+z*t*t; d = (c-a)*(1-t)+(z-c)*t; d = d/max(.01, np.hypot(*d)); e = P(-d[1], d[0]); wide = fat*math.sin(math.pi*min(1, t*.62+.03))**.8
+                for o in np.arange(-wide/2, wide/2+.01, .35):
+                    x, y = q+e*o; X, Y = int(round(x)), int(round(y)); v = (x-OX-g[0])*n[0]+(y-OY-g[1])*n[1]
+                    if not (0 <= X < W and 0 <= Y < H) or (not deep and v/max(.5, abs(open_)) > -.4 and np.hypot(x-OX-g[0], y-OY-g[1]) < 17): continue      # never inside the hook: the blade leads, and the light follows
+                    if (X+Y) % 2 if t > .3 else X % 2 == 0 and Y % 2 == (X//2) % 2: f.dot((X-OX, Y-OY), 'white' if t > .55 and abs(o) < wide*.3 else 'linen1' if t > .3 else 'linen0')
+                    else: f.thin[Y, X] = True                                      # so that what shows between the dots isn't tidied away
         elif p['swing']:                                                        # a smear along the blade's path, in front of her where it passes between her and us
             t0, t1, tilt = p['swing']; steps = 160; over = p['over']; edge = at((9.6, -1.6))-sh-swing(t1, tilt, SWEEP, over)   # it starts at the blade
             for i in range(steps):

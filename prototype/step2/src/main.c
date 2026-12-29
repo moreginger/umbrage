@@ -450,7 +450,7 @@ static void hero_pose(UWORD frame, UWORD left) {
 
 // ---- the copper list: sprites, picture addresses, then the same five instructions for each line -----
 // sw: the line where sprites 6 and 7 change from the sky to the figures. was_y, was_e: the lines the beast's sprite and the brother's took. moved: the words that place them, to undo
-struct CopList { UWORD glow, *ember, *ash, thin, turn; WORD sw, was_y[2], was_e[2]; UWORD *moved[20], **last, *mem, *planes, *scroll, *sprptr, *sprpos, *lines, *side; WORD back_y, front_y; UWORD *patched; UWORD patched_was; struct Lit { UBYTE *at; UWORD stride; } lit[40], *lits; struct Moved { UWORD *at, was; } moves[48], *steps; UWORD *own; UWORD *pips, pips_show; WORD pips_at; UWORD pips_row; };
+struct CopList { UWORD glow, *ember, *ash, thin, turn; WORD sw, was_y[2], was_e[2]; UWORD *moved[40], **last, *mem, *planes, *scroll, *sprptr, *sprpos, *lines, *side; WORD back_y, front_y; UWORD *patched; UWORD patched_was; struct Lit { UBYTE *at; UWORD stride; } lit[40], *lits; struct Moved { UWORD *at, was; } moves[48], *steps; UWORD *own; UWORD *pips, pips_show; WORD pips_at; UWORD pips_row; };
 static struct CopList list[2]; static UBYTE *back_chip; static UWORD *back_cols, *front_cols;
 enum { EDGES = 4, BACK_MOD = BACK_ROW * 2 - 42, SMOKE_MOD = SMOKE_ROW - 42 };
 #ifndef EDGE_R
@@ -538,11 +538,12 @@ static const struct Run *place_pair(UWORD *c, UBYTE *d, UWORD step, const struct
     }
 }
 static void patch_hero(struct CopList *l, WORD hx, WORD hy) {   // she is all sprites, so placing her takes only a few words of the list
-    ULONG a = (ULONG)hero_buf[hero_use]; UWORD step = hero_h * 4 + 8, *p = l->sprptr, *c = l->sprpos; WORD x = hx + 128, y = hy + TOP, e = y + hero_h;
+    ULONG a = (ULONG)hero_buf[hero_use]; UWORD step = hero_h * 4 + 8, *p = l->sprptr, *c = l->sprpos; WORD x = hx + 128, y = hy + TOP, e = y + hero_h, shown = e > TOP;
+    if (y < TOP) { if (shown) a += (TOP - y) * 4; y = TOP; }                // the part of her above the picture: her sprites start further down
     UWORD top = y << 8, end = e << 8 | 0x80 | (y >> 8 & 1) << 2 | (e >> 8 & 1) << 1;
     for (UWORD i = 0; i < 6; i += 2, p += 8, c += 8, x += 16) {   // a pair of sprites at a time, in the same place
         if (i < hero_n) { put_ptr(p, a); a += step; put_ptr(p + 4, a); a += step; } else { put_ptr(p, (ULONG)nothing); put_ptr(p + 4, (ULONG)nothing); }
-        if (x < 0 || x > 460 || y < TOP || i >= hero_n) { c[1] = c[5] = 0; c[3] = c[7] = 0x80; } else { c[1] = c[5] = top | x >> 1; c[3] = c[7] = end | (x & 1); }
+        if (x < 0 || x > 460 || !shown || i >= hero_n) { c[1] = c[5] = 0; c[3] = c[7] = 0x80; } else { c[1] = c[5] = top | x >> 1; c[3] = c[7] = end | (x & 1); }
     }
     if (hero_run && y >= TOP && x > -48 && x < 508) { const struct Run *r = place_pair(l->sprpos, hero_buf[hero_use], step, hero_run, hx + 128, y); place_pair(l->sprpos + 8, hero_buf[hero_use] + step * 2, step, r, hx + 128, y); }
 }
@@ -578,8 +579,9 @@ static void lend(struct CopList *l) {
 }
 // ---- the beast's sprite and the brother's: numbers 7 and 6 -----
 // Scrolling stops the chipset loading them, so the copper gives them their words on every line. Above the figures they draw the stars and moon.
-// The beast's draws the skull and horns, then slides over to the light on the arm and leg. The brother's draws the torch flame, then the shirt.
-static UWORD *acc_chip[2], *flame_chip; static ULONG acc_key[2];   // the pose on show, where the blitter can read it: three words a line, high, the register for low, low
+// The beast's draws the skull and horns, then slides over to the light on the arm and leg. The brother's draws the torch flame, then the shirt. Where he doesn't need it, it is a second one for the beast, beside the first.
+// If a spare pair of the heroine's shows him in his own colours, he doesn't need the shirt either: see "lend".
+static UWORD *acc_chip[3], *flame_chip, lends; static ULONG acc_key[3]; static UBYTE backwards[256];   // the pose on show, where the blitter can read it: three words a line, high, the register for low, low
 static void acc_lines(struct CopList *l, UWORD who, WORD y, WORD n, const UWORD *s) {
     while (n > 0) { WORD k = seg_end(y) - y; if (k > n) k = n; blit_copy(slots(l, y) + (who ? 3 : 9), s, 3, k, stride(y) * 2 - 6, 0); s += k * 3; n -= k; y += k; }
 }
@@ -590,35 +592,60 @@ static const UWORD *acc_pose(UWORD who, const UWORD *from, UWORD lines, ULONG ke
 }
 static void acc_blank(struct CopList *l, UWORD who, WORD y, WORD e) { const UWORD *at = slot_at + y; UBYTE *base = (UBYTE *)l->lines + (who ? 6 : 18); for (WORD k = e - y; k > 0; k--) { UWORD *q = (UWORD *)(base + *at++); q[0] = 0; q[2] = 0; } }
 INLINE void acc_move(struct CopList *l, UBYTE *base, ULONG reg, WORD y, WORD x) { UWORD *q = (UWORD *)(base + slot_at[y]); if (x < 50 || x > 232) x = 0; *(ULONG *)q = reg | (UWORD)x; *l->last++ = q; }
-static void acc_draw(struct CopList *l, UWORD who, WORD y, WORD e, const UWORD *s, const struct Accent *a, WORD x) {   // e: where it has to stop
-    UBYTE *base = (UBYTE *)l->lines + (who ? 0 : 12); ULONG reg = who ? 0x1700000 : 0x1780000; const WORD *m = &a->move[0].line; WORD y0 = y, x0 = 0, t;
+static void acc_draw(struct CopList *l, WORD y, WORD e, const UWORD *s, const struct Accent *a, WORD x) {   // her brother's. e: where it has to stop
+    UBYTE *base = (UBYTE *)l->lines; ULONG reg = 0x1700000; const WORD *m = &a->move[0].line; WORD y0 = y, x0 = 0, t;
     if (y < first_slot()) { s += (first_slot() - y) * 3; y = first_slot(); } if (y >= e) return;
     while (t = y0 + *m, t <= y) { x0 = m[1]; m += 2; }
     acc_move(l, base, reg, y, x + x0); for (; t < e; m += 2, t = y0 + *m) acc_move(l, base, reg, t, x + m[1]);
-    acc_lines(l, who, y, e - y, s);
+    acc_lines(l, 1, y, e - y, s);
+}
+static const UWORD *bone_pose(UWORD k, const struct Bone *b, UWORD left, WORD aside, ULONG key) {   // k: 0 the first, 2 the second. aside: that one has to be a pixel further right (1) or left (-1), as its odd or even place is her brother's
+    if (acc_key[k] == key) return acc_chip[k]; acc_key[k] = key; wait_blit(); const UWORD *from = beast_accents + b->at * 2; UWORD *d = acc_chip[k], n = b->n;
+    if (left) { register const UWORD *a0 ASM("a0") = from; register UWORD *a1 ASM("a1") = d; register const UBYTE *a2 ASM("a2") = backwards; register UWORD d0 ASM("d0") = n; __asm volatile("jsr turn_lines" : "+a"(a0), "+a"(a1), "+d"(d0) : "a"(a2) : "d1", "cc", "memory"); }
+    else for (; n; n--) { *d = *from++; d += 2; *d++ = *from++; }
+    if (aside) { d = acc_chip[k]; for (n = b->n; n; n--, d += 3) if (aside > 0) { d[0] >>= 1; d[2] >>= 1; } else { d[0] <<= 1; d[2] <<= 1; } }
+    return acc_chip[k];
+}
+static void bone_draw(struct CopList *l, UWORD who, WORD y, WORD from, WORD e, const UWORD *s, const struct Bone *b, WORD x, UWORD left) {   // the part of one of the beast's sprites between two lines. who: which sprite, as above
+    if (y > from) from = y; if (y + b->n < e) e = y + b->n; if (from < first_slot()) from = first_slot(); if (from >= e) return;
+    UBYTE *base = (UBYTE *)l->lines + (who ? 0 : 12); const ULONG reg = who ? 0x1700000 : 0x1780000; const struct Move2 *m = bone_moves + b->moves; WORD at = from; if (left) x -= 8;
+    while (m[1].line != 255 && y + m[1].line <= from) m++;
+    for (; m->line != 255; m++) { WORD t = y + m->line; if (t > at) at = t; if (at >= e) break; acc_move(l, base, reg, at, left ? x - m->x : x + m->x); }
+    acc_lines(l, who, from, e - from, s + (from - y) * 3);
 }
 static void star_line(struct CopList *l, UWORD y, UWORD on) { UWORD *q = slots(l, y); q[0] = on && star_def[y][0] ? 0x170 : 0x1fe; q[1] = star_def[y][0]; q[3] = on ? star_def[y][1] : 0; q[5] = on ? star_def[y][2] : 0; }
 static void accents(struct CopList *l) {
     { UWORD **p = l->moved, **last = l->last; while (p != last) **p++ = 0x1fe; l->last = l->moved; }
     WORD oy[2], oe[2]; for (UWORD i = 0; i < 2; i++) { oy[i] = l->was_y[i]; oe[i] = l->was_e[i]; l->was_y[i] = l->was_e[i] = 0; }
     const WORD LOW = LOW_LINES; WORD old = l->sw; if (old < NO_LINE) { UWORD *q = slots(l, old); q[6] = 0x1fe; q[7] = 0; q[8] = 0x17e; q[9] = 0; q[10] = 0x17c; q[11] = 0; }
-    UWORD ib = acc_b.frame * 2 + (acc_b.left != 0), ir = acc_r.frame * 2 + (acc_r.left != 0); const struct Accent *ab = &beast_accent[ib], *ar = &brother_accent[ir];
-    WORD yb = acc_b.y + ab->dy, eb = yb + ab->n, yr = acc_r.y + ar->dy, er = yr + ar->n, yf = fl_y;   // lines of the list
-    WORD xb = acc_b.x + 128 + ab->odd, xr = acc_r.x + 128 + ar->odd, on_b = xb > 60 && xb < 500, on_r = xr > 60 && xr < 500; if (!cfg.company) on_b = on_r = 0;
-    if (eb > LOW - 1) eb = LOW - 1; if (er > LOW - 1) er = LOW - 1;   // the line after each one's last has to be there too, to turn its sprite off
-    static const struct Accent still = { .move = { { 0, 0 }, { 999, 0 } } }; UWORD lit = on_r && fl_f != OUT; WORD ef = yf + 16, gap = yr > LOW - 1 ? LOW - 1 : yr; if (ef > gap) ef = gap;   // when he is down on the ground, the flame can reach the last line too
-    WORD top = on_b ? yb : NO_LINE; if (on_r && (lit ? yf : yr) < top) top = lit ? yf : yr; if (top < first_slot()) top = first_slot();
+    const UWORD ir = acc_r.frame * 2 + (acc_r.left != 0), left = acc_b.left != 0; const struct Bone *b1 = beast_bones + acc_b.frame * 2, *b2 = b1 + 1; const struct Accent *ar = &brother_accent[ir];
+    WORD yb = acc_b.y + b1->dy, eb = yb + b1->n, y2 = acc_b.y + b2->dy, e2 = y2 + b2->n, yr = acc_r.y + ar->dy, er = yr + ar->n, yf = fl_y;   // lines of the list
+    WORD xb = acc_b.x + 128 + left, xr = acc_r.x + 128 + ar->odd, on_b = xb > 60 && xb < 500 && b1->n, on_r = xr > 60 && xr < 500; if (!cfg.company) on_b = on_r = 0;
+    if (eb > LOW - 1) eb = LOW - 1; if (e2 > LOW - 1) e2 = LOW - 1; if (er > LOW - 1) er = LOW - 1;   // the line after each one's last has to be there too, to turn its sprite off
+    static const struct Accent still = { .move = { { 0, 0 }, { 999, 0 } } }; UWORD lit = on_r && fl_f != OUT, shirt = on_r && !(on_b && lends && lit); WORD ef = yf + 16, gap = yr > LOW - 1 ? LOW - 1 : yr; if (ef > gap) ef = gap;   // when he is down on the ground, the flame can reach the last line too
+    WORD top = on_b ? yb < y2 || !b2->n ? yb : y2 : NO_LINE; if (on_r && (lit ? yf : yr) < top) top = lit ? yf : yr; if (top < first_slot()) top = first_slot();
     WORD sw = top > LOW - 2 ? NO_LINE : top - 1; l->sw = sw;
     if (stage == FOREST && (old < 113 - ABOVE || sw < 113 - ABOVE)) for (WORD y = old < sw ? old : sw; y < 113 - ABOVE; y++) star_line(l, y, y < sw);
-    if (sw == NO_LINE) { on_b = on_r = 0; }
-    WORD y0 = lit ? yf : yr; if (y0 < first_slot()) y0 = first_slot(); if (yb < first_slot()) { l->was_y[0] = first_slot(); } else l->was_y[0] = yb; l->was_y[1] = y0; l->was_e[0] = eb; l->was_e[1] = er;
-    if (!on_b) l->was_y[0] = l->was_e[0] = 0; if (!on_r) l->was_y[1] = l->was_e[1] = 0;
-    for (UWORD i = 0; i < 2; i++) {                                // blank what the last ones leave uncovered
-        WORD a = l->was_y[i], b = l->was_e[i]; if (b <= oy[i] || a >= oe[i]) acc_blank(l, !!i, oy[i], oe[i]); else { if (oy[i] < a) acc_blank(l, !!i, oy[i], a); if (b < oe[i]) acc_blank(l, !!i, b, oe[i]); }
+    if (sw == NO_LINE) on_b = on_r = lit = shirt = 0;
+    // what each sprite draws on which lines, from the top down: the beast's first, and then for the other one the flame, the shirt and the beast's second in what is left
+    struct Part { WORD y, e; UWORD what; } part[6], *p = part, *q; enum { FLAME, SHIRT, BONES }; const WORD first = first_slot();
+    #define PART(from, to, is) { WORD a_ = (from), e_ = (to); if (a_ < first) a_ = first; if (a_ < e_) *p++ = (struct Part){ a_, e_, is }; }
+    { WORD at = on_b && b2->n ? y2 : 999, end = on_b ? e2 : -999;
+      if (lit) { PART(at, end < yf ? end : yf, BONES) PART(yf, ef, FLAME) if (at < ef) at = ef; }
+      if (shirt) { PART(at, end < yr ? end : yr, BONES) PART(yr, er, SHIRT) if (at < er) at = er; }
+      PART(at, end, BONES) }
+    WORD a0 = on_b ? yb < first ? first : yb : 0, e0 = on_b ? eb : 0; if (a0 >= e0) a0 = e0 = 0;
+    if (e0 <= oy[0] || a0 >= oe[0]) acc_blank(l, 0, oy[0], oe[0]); else { if (oy[0] < a0) acc_blank(l, 0, oy[0], a0); if (e0 < oe[0]) acc_blank(l, 0, e0, oe[0]); }   // blank what the last ones leave uncovered
+    { WORD at = oy[1]; for (q = part; q != p; q++) { WORD e = q->y < oe[1] ? q->y : oe[1]; if (at < e) acc_blank(l, 1, at, e); if (at < q->e) at = q->e; } if (at < oe[1]) acc_blank(l, 1, at, oe[1]); }
+    l->was_y[0] = a0; l->was_e[0] = e0; l->was_y[1] = p == part ? 0 : part[0].y; l->was_e[1] = p == part ? 0 : p[-1].e;
+    const UWORD odd = lit || shirt ? xr & 1 : xb & 1; const WORD aside = (xb & 1) - odd;
+    if (on_b) bone_draw(l, 0, yb, yb, eb, bone_pose(0, b1, left, 0, acc_b.frame * 2 + left), b1, xb >> 1, left);
+    for (q = part; q != p; q++) {
+        if (q->what == FLAME) acc_draw(l, yf, ef, flame_chip + fl_f * 48, &still, (fl_x + 128) >> 1);
+        else if (q->what == SHIRT) acc_draw(l, yr, er, acc_pose(1, brother_accents + ar->at, ar->n, ir), ar, xr >> 1);
+        else bone_draw(l, 1, y2, q->y, q->e, bone_pose(2, b2, left, aside, (acc_b.frame * 2 + left) * 4 + 1 + aside), b2, xb >> 1, left);
     }
-    if (on_b) acc_draw(l, 0, yb, eb, acc_pose(0, beast_accents + ab->at, ab->n, ib), ab, xb >> 1);
-    if (on_r) { if (lit) { acc_draw(l, 1, yf, ef, flame_chip + fl_f * 48, &still, (fl_x + 128) >> 1); if (ef < gap) acc_blank(l, 1, ef < first_slot() ? first_slot() : ef, gap); } acc_draw(l, 1, yr, er, acc_pose(1, brother_accents + ar->at, ar->n, ir), ar, xr >> 1); }
-    if (sw < NO_LINE) { UWORD *q = slots(l, sw); q[6] = 0x104; q[7] = 0x24; q[8] = 0x17a; q[9] = xb & 1; q[10] = 0x172; q[11] = xr & 1; }
+    if (sw < NO_LINE) { UWORD *q = slots(l, sw); q[6] = 0x104; q[7] = 0x24; q[8] = 0x17a; q[9] = xb & 1; q[10] = 0x172; q[11] = odd; }
 }
 // The embers in the village glow brighter and dimmer. They have one colour, which changes on some of the lines, so those are all there is to change in the table: an eighth of them in each update. The lamps' orange stays as it is, and the beast's claws glow with them
 enum { BUSY = 19800 };                                         // 83% of an update
@@ -681,7 +708,7 @@ static void patch_list(struct CopList *l, const struct Layer *s, const struct Vi
     const WORD front = v->front_y; UWORD fresh = stage == FOREST && l->back_y != v->back_y, other = l->front_y != front; if (busy && l->front_y != -1 && ++l->turn & 1) fresh = other = 0; else if (fresh && other && l->back_y != -1) { l->turn++; if (l->turn & 1) fresh = 0; else other = 0; } if (fresh) {                              // the back layer's colours move with it
         l->back_y = v->back_y;
         line_colours(l, 4, back_cols + v->back_y * 2, 0, PIC_LINES);
-    }
+    } else if (stage == FOREST && l->back_y != v->back_y) line_at(l, EYES - l->back_y)[3] = back_cols[EYES * 2 + 3];   // they are still to come. The eyes' line is orange, which would show on the brush next to it, so until then it has the colour of the line below
     if (stage == VILLAGE) thin_out(l, v);
     const UWORD first = 0, lines = PIC_LINES; if (other) { l->front_y = front; line_colours(l, 6, front_cols + front * 2, first, lines); }
     else if (stage == VILLAGE && !fresh && !busy && (++l->turn & 3) == 0) { line_colours(l, 6, front_cols + front * 2, l->glow < first ? first : l->glow, l->glow + GLOW_LINES); l->glow += GLOW_LINES; if (l->glow == lines) l->glow = 0; }   // the embers' glow, some lines at a time, over and over
@@ -694,7 +721,7 @@ struct Actor { WORD x, y; UWORD left, frame; };
 #include "control.h"
 #include "breeze.h"
 static void actor(struct Actor *a, UWORD who) {               // 1 beast, 2 brother
-    if (who == 1) { a->y = GROUND + 1 - foe.h; a->x = foe.x >> 4; a->left = foe.left; a->frame = foe.frame; } else { a->y = GROUND + 1 - bro.h; a->x = bro.x >> 4; a->left = bro.left; a->frame = bro.frame + (bro.left ? BROS : 0); }   // he has his own pictures for facing left
+    if (who == 1) { a->y = GROUND + 1 - foe.h; a->x = foe.x >> 4; a->left = foe.left; a->frame = foe.frame; if (foe.ghost == 2) a->x = -2000; } else { a->y = GROUND + 1 - bro.h; a->x = bro.x >> 4; a->left = bro.left; a->frame = bro.frame + (bro.left ? BROS : 0); }   // he has his own pictures for facing left
     if (!cfg.company || (who == 2 && (out_of_sight() || lad.inside == HIDDEN))) a->x = -2000;                            // out of sight
 }
 // The view keeps her and the beast in the picture, with room to shoot at it. "look" is how far ahead of her its middle is.
@@ -792,7 +819,7 @@ static SMALL void setup(void) {
         struct Pose *q = &arrow[i]; UWORD *to = chip(q->w * q->h * 6); const UWORD *from = (const UWORD *)q->mask; q->mask3 = (UBYTE *)to; wait_blit();
         for (UWORD y = 0; y < q->h; y++, from += q->w) for (UWORD k = 0; k < 3; k++) for (UWORD x = 0; x < q->w; x++) *to++ = from[x];
     }
-    for (UWORD i = 0; i < 2; i++) { acc_chip[i] = chip(ACCENT_LINES * 6); for (UWORD k = 0; k < ACCENT_LINES; k++) acc_chip[i][k * 3 + 1] = i ? 0x174 : 0x17c; acc_key[i] = ~0UL; } impact_setup(); for (UWORD i = 0; i < 2; i++) mix.buf[i] = chip(MIX_BYTES);
+    for (UWORD i = 0; i < 3; i++) { acc_chip[i] = chip(ACCENT_LINES * 6); for (UWORD k = 0; k < ACCENT_LINES; k++) acc_chip[i][k * 3 + 1] = i ? 0x174 : 0x17c; acc_key[i] = ~0UL; } lends = 0; for (UWORD i = 0; i < 256; i++) { UWORD v = half_flip(i) >> 8; v = (v >> 2 & 0x33) | (v << 2 & 0xcc); backwards[i] = (v >> 1 & 0x55) | (v << 1 & 0xaa); } impact_setup(); for (UWORD i = 0; i < 2; i++) mix.buf[i] = chip(MIX_BYTES);
     nothing = chip(1200); memset(nothing, 0, 1200); hw.spr[6].dataa = hw.spr[6].datab = hw.spr[7].dataa = hw.spr[7].datab = 0;   // scrolling breaks sprites 6 and 7: keep them blank
     hero_key = hero_in[0] = hero_in[1] = ~0UL; hero_use = 0;
     music_start_up(chip_samples, cfg.music ? cfg.music - 1 : 0);
@@ -819,8 +846,10 @@ static SMALL void setup(void) {
 #endif
     foe.x = her.x + PX(1) * 130L; bro.x = her.x - PX(1) * 50L; order_n = 0; memset(thorn, 0, sizeof thorn); memset(works, 0, sizeof works); memset(mends, 0, sizeof mends); mending = lifted = 0; village_starts(); order_seed = cfg.demo ? cfg.demo : cfg.seed ? cfg.seed : (UWORD)(fields ^ beam() ^ timer()); boxes_at = -1; boxes_near(her.x >> 4); foe.here = cfg.company; mind_starts(foe.x); lad_starts(bro.x); foe.left = mind.left = 1;
     moon = moon_at = 0; ash_top = pal_front[(ASH_REG - 0x182) / 2]; if (stage == VILLAGE) { tower_follow((WORD)(her.x >> 4) - 160); smoke_start(); }
-    if (rules.on) {                                              // the beast is already there, behind them, roaring
-        her.x += PX(1) * 56L; her.h = floor_under(her.x >> 4, 127) << 4; mind_starts(her.x - PX(1) * 110L); mind.edge = ROARS; go_to(B_ROAR); foe.left = mind.left = 0; foe.frame = BF_ROAR; lad_starts(her.x + PX(1) * 48L); look = -SHARE;
+    if (rules.on) {                                              // in the forest the beast is already there, behind them, roaring
+        her.x += PX(1) * 56L; her.h = floor_under(her.x >> 4, 127) << 4; mind_starts(her.x - PX(1) * 110L); lad_starts(her.x + PX(1) * 48L);
+        if (stage == VILLAGE) { rules.gone = QUIET; foe.x = her.x - PX(1) * 900L; }   // nowhere to be seen for a while
+        else { mind.edge = ROARS; go_to(B_ROAR); foe.left = mind.left = 0; foe.frame = BF_ROAR; look = -SHARE; }
     }
 }
 
@@ -859,7 +888,7 @@ static void hero_step(struct CopList *l, const struct View *v, UWORD t, UWORD la
     UWORD was = job_now; job(J_HERO); ULONG at = beam_now(); UWORD f = (UWORD)(at >> 16) - last_flip, lines = f < 2 ? (2 - f) * 263 - (UWORD)at : 0;
     { lag.sum += lines; lag.n++; if (lines < lag.least) lag.least = lines; if (lines > lag.most) lag.most = lines; }
     control(rules.on && rules.state != R_PLAY ? last_stick() : (cfg.demo ? demo_stick(t) : BOT_OR(joystick())) | blow); blow = 0; hero_pose(her.frame, her.left != 0);
-    const struct Frame *hf = hero_frames + her.frame; patch_hero(l, (WORD)(her.x >> 4) + (her.left ? 1 - hf->dx - (hf->words << 4) : hf->dx) - v->x, unseen() || out_of_sight() ? -99 : GROUND + 1 - (her.h >> 4) + hf->dy - v->y); if (her.mode == M_DOWN && her.frame > F_FALL + 1 && (!lad.shaken || lad.struck) && !lad.inside) patch_guard(l); else if (hero_n < 5 && !her_flash && !lad_flat && cfg.company) lend(l); impact_hero(l, v);
+    ULONG were = lent_n; const struct Frame *hf = hero_frames + her.frame; patch_hero(l, (WORD)(her.x >> 4) + (her.left ? 1 - hf->dx - (hf->words << 4) : hf->dx) - v->x, unseen() || out_of_sight() ? -99 : GROUND + 1 - (her.h >> 4) + hf->dy - v->y); if (her.mode == M_DOWN && her.frame > F_FALL + 1 && (!lad.shaken || lad.struck) && !lad.inside) patch_guard(l); else if (hero_n < 5 && !her_flash && !lad_flat && cfg.company) lend(l); lends = lent_n != were; impact_hero(l, v);
     hw.color[31] = flash ? 0xfff : pal_hero[14];   // a full charge glints
     if ((UWORD)(fields - last_flip) > 1) lag.missed++;
     job(was);
@@ -930,8 +959,8 @@ static UWORD run(void) {                                       // returns 1 to s
                 if (blaze.left && (blaze.left > 30 || t & 2)) { small[n].p = &thrown_pose[STICK_WAYS + WHIRL_TURNS + 1 + ((t >> 1) + (blaze.x >> 4)) % FIRES]; small[n].y = GROUND + 1 - blaze.h; small[n++].x = blaze.x; }
             }
             if (!gale.life) for (const struct Stick *q = sticks; q != sticks + STICKS; q++) if (q->life && n < SMALL_ONES - 1) { small[n].p = &thrown_pose[(q->vx < 0 ? 3 : 0) + (q->vy > STICK_SLANT ? 0 : q->vy < -STICK_SLANT ? 2 : 1)]; small[n].y = GROUND + 1 - q->y; small[n].x = small[n].y - 22 >= v.y ? q->x : -2000; n++; }
-            if (burst.left && !gale.life) { small[n].p = burst_now(); small[n].y = GROUND + 1 - burst.h; small[n].x = small[n].y - 24 >= v.y ? burst.x : -2000; n++; }
-            if (stage == VILLAGE && shines && gate_still()) for (UWORD i = 0; i < 2; i++) if (!shots[i].life) { small[i].p = torchlight(); small[i].x = GATE_AT + SHINE_X; small[i].y = GROUND - level_at(GATE_AT >> 8); break; }   // it takes the place of an arrow. If both are in the air it is out for a moment
+            if (burst.left && !gale.life && n < SMALL_ONES) { small[n].p = burst_now(); small[n].y = GROUND + 1 - burst.h; small[n].x = small[n].y - 24 >= v.y ? burst.x : -2000; n++; }
+            if (stage == VILLAGE && shines && siege.state != S_BEFORE && gate_still()) for (UWORD i = 0; i < 2; i++) if (!shots[i].life) { small[i].p = torchlight(); small[i].x = GATE_AT + SHINE_X; small[i].y = GROUND - level_at(GATE_AT >> 8); break; }   // it takes the place of an arrow. If both are in the air it is out for a moment
             for (UWORD i = 1; i < n; i++) for (UWORD j = i; j && small[j].y < small[j - 1].y; j--) { struct Big q = small[j]; small[j] = small[j - 1]; small[j - 1] = q; }   // highest first: the beam comes back to it soonest
             find_layer(s); later_erase_small(s, old_y, still); back_n = 0;
             static struct Zone zone[12]; before_n = s->rects; copy(before, s->rect, sizeof(struct Rect) * before_n);   // for breeze.h

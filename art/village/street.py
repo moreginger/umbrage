@@ -340,7 +340,7 @@ def across(pic, x, barn):
     for X in (56, 120): beam(pic, (x+X, g-CEILING), (x+X, g), 6, 0, 306)
     for X, a in ((56, -13), (56, 13), (120, -13), (120, 13)): beam(pic, *sorted(((x+X, g-CEILING+15), (x+X+a, g-CEILING+3))), 3.4, 0, 308)
     if barn:
-        heap = np.clip(1-((xx-x-84)/25.)**2, 0, 1)**.6*(19+5*(N(4, 99, 311)-.5)); m = room & (yy >= g-heap); stalk = noise(WID, HGT, 1, 9, 312)[yy, np.clip(xx+(yy-g+20)//2, 0, WID-1)]; q = tone(.46+.012*(xx-x-84)+(stalk-.5)*.9, [INK, DARK, WOOD, WOOD, TAN], .4); pic[m] = q[m]
+        heap = np.clip(1-((xx-x-84)/29.)**2, 0, 1)**.55*(26+5*(N(4, 99, 311)-.5)); m = room & (yy >= g-heap); stalk = noise(WID, HGT, 1, 9, 312)[yy, np.clip(xx+(yy-g+20)//2, 0, WID-1)]; q = tone(.46+.012*(xx-x-84)+(stalk-.5)*.9, [INK, DARK, WOOD, WOOD, TAN], .4); pic[m] = q[m]
         beam(pic, (x+134, g-38), (x+142, g-1), 2.4, .1, 313)                  # a rake against the wall
         for k in range(-5, 6, 2): pic[g-42:g-37, x+133+k] = WOOD
         pic[g-38, x+127:x+140] = TAN
@@ -367,7 +367,7 @@ def across(pic, x, barn):
 TOWER_X, WAY_L, WAY_R = 16, 192, 256                                         # in the section of the gate: where the tower begins, and the way in. That is four whole columns, so its gate needs few tiles
 LIFT_X, LIFT_ALL, GAP_X = 203, 56, 150                                                    # the big gate: where people wait for it, and how far it goes up. And the hole in the wall that her brother crawls in through
 DITHER = (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])+.5)/16       # the light fades out in a pattern of dots, as it has only the one colour
-GLOW_LINES, GLOW_X = 56, 236
+GLOW_LINES, GLOW_X = 56, 196
 def milestone(pic, x):
     """A stone by the road to the tower, with a bell and three notches cut into it."""
     K.rows(pic, x+3, GROUND-35, '''

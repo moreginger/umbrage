@@ -120,7 +120,8 @@ def foreleg(s, sh, foot, D, ramp, k, far, ang=0, grab=False, bend=1):
     if D['shag'] and not far: s.locks([(el+(w-el)*t+P(-1.8, -2), 110, 9.5-t*4) for t in (.0, .3, .6)], ramp, .30, 30, base=2.3)
     paw(s, foot+pol(ang-90, 2.2), ramp, k*1.06, ang, far, D['claw'], long=D['nails'])
 
-def place(o, ang, k): c, n = math.cos(math.radians(ang)), math.sin(math.radians(ang)); return lambda x, y: o+P(x*c-y*n, x*n+y*c)*k
+SQUASH = [1.]                                                                      # how long the face looks: less when the head is turned towards us or away
+def place(o, ang, k): c, n, z = math.cos(math.radians(ang)), math.sin(math.radians(ang)), SQUASH[0]; return lambda x, y: o+P((x*z if x > 0 else x)*c-y*n, (x*z if x > 0 else x)*n+y*c)*k
 def horn(s, at, shape, rad, ramp, ridges=2.6, own=0., shadow=.3):
     c = curve([at(*p) for p in shape], 6); h, u, v = s.shape([(c, rad)]); m = h >= 0; z = np.maximum(h, 0); gy, gx = np.gradient(z, 1/S/K); n = np.sqrt(gx*gx+gy*gy+1); t = .32+.55*(-gx*L[0]-gy*L[1]+L[2])/n+own
     if ridges: t = t-.30*(np.cos((u+v*.35)*2*math.pi/ridges) > .35)
@@ -154,16 +155,16 @@ def head_skull(s, o, ang, jaw, D, far=False):
     """The bare skull of a goat, or something worn over the face."""
     k = D['head']; at = place(o, ang, k); j = place(at(-1, 3.2), ang+jaw, k)
     horn(s, lambda x, y: at(x+3, y-.2), D['horns'], [2.4, 2.1, 1.5, .4], FARHORN, 2.4, shadow=.1)
-    s.body([([at(-8, 1), at(-2, 1)], D.get('nape', [6.6, 5.8]))], D.get('coat', COAT), 1, -.02, fur=.25, seed=6, rim=False)
-    s.body([([j(0, 1), j(5, 3.2), j(14, 1.6)], [2.2, 1.6, 1.1])], [INK, DARK, MID, LIT, LIT], .4, .0, rim=False)
-    s.lay(s.poly([at(2, 3), at(15.5, 4.2), j(13.4, .6), j(2, .2)]), 0, [INK], 0)
+    if not D.get('bare'): s.body([([at(-8, 1), at(-2, 1)], D.get('nape', [6.6, 5.8]))], D.get('coat', COAT), 1, -.02, fur=.25, seed=6, rim=False)
+    s.body([([j(0, 1), j(5, 3.2), j(14, 1.6)], [2.8, 2.3, 1.4] if D.get('bare') else [2.2, 1.6, 1.1])], [INK, DARK, MID, LIT, LIT], .4, .0, rim=False)
+    if not D.get('bare'): s.lay(s.poly([at(2, 3), at(15.5, 4.2), j(13.4, .6), j(2, .2)]), 0, [INK], 0)                # the open mouth
     for x in (12.4, 9.6): s.dot(j(x, .2), LIT)
     s.body([([at(-2.4, -1.6), at(3.4, -1.8)], [5.4, 5.0]), ([at(3, -1.0), at(9.5, .6), at(16.6, 2.6)], [4.6, 3.5, 2.2])], [DARK, MID, LIT, OWN, OWN, OWN], .6, .02, shadow=.4, rim=False)
     s.lay(s.poly([at(2.6, -2.8), at(6.6, -2.4), at(7.6, .2), at(5.4, 2.0), at(2.8, 1.0)]), 0, [INK], 0)                # the socket
     s.lay(s.poly([at(12.4, .4), at(17.4, 1.7), at(16.6, 2.9), at(12.8, 1.9)]), 0, [INK], 0)                             # the nose
     for i in range(5): q = at(7.4+i*1.9, 3.9+i*.18); s.dot(q, OWN); s.dot(q+P(0, 1), LIT if i % 2 else INK)
     s.dot(at(4.9, -.6), OWN); s.dot(at(4.9, -.6)+P(1, 0), OWN)
-    s.locks([(at(-3-i*2.5, 1+i*.4), 104+i*9, 11) for i in range(3)], D.get('coat', COAT), .30, 43)
+    if not D.get('bare'): s.locks([(at(-3-i*2.5, 1+i*.4), 104+i*9, 11) for i in range(3)], D.get('coat', COAT), .30, 43)
     horn(s, at, D['horns'], [3.0, 2.8, 2.2, .6], HORN, 2.4)
 
 def quad(D, walk=None, pose=None):

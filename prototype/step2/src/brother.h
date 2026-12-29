@@ -10,10 +10,11 @@ enum {
     HANGS_BACK = 10, HANGS_LONG = 36, HANGS_MOST = 54,                                     // when she has fallen: how long he hangs back, how long at most if the beast hasn't got to her, and how long if it isn't near enough to be hit
     MEETS = 62,                                                           // how near the beast has to be for the torch to be seen to hit it
     SWINGS = 6,                                                           // how many pictures the swing of the torch lasts
+    HELPS = 75, HELPED = 60,                                              // how far off the beast has to be for him to simply help her up, and how long it leaves them alone then
     KNOCKED = 130                                                         // after a blow, how long the beast leaves him alone
 };
 static UWORD lad_hidden(void) { WORD x = lad.x >> 4, in = doomed() ? 14 : -2; return rules.on && stage == FOREST && x > CAVE_LEFT + in && x < CAVE_LEFT + CAVE_LONG - in && lad.h < 40; }   // in the cave: the beast is too big for it. But it can reach into the mouth when he comes out to her without a light
-static UWORD lad_safe(void) { return lad.safe || lad_hidden(); }
+static UWORD lad_safe(void) { return lad.safe || lad_hidden() || stable.state == ST_SHUTS || (stabled() && lad.inside); }
 static UWORD lad_blocked(void) { return lad.blocked; }
 static void lad_starts(LONG x) { memset(&lad, 0, sizeof lad); lad.x = x; lad.h = floor_under(x >> 4, 127); for (UWORD i = 0; i < 4; i++) { lad.past_x[i] = x >> 4; lad.past_h[i] = lad.h; } bro.x = x; bro.h = lad.h; bro.frame = RF_IDLE; }
 static void lad_falls(WORD along) { lad.state = R_FALL; lad.along = along; lad.rise = 0; lad.from = lad.h; lad.waits = 0; }
@@ -53,8 +54,9 @@ static UWORD under_something(WORD x, WORD h) {                            // is 
     for (const struct Box *b = boxes; b != boxes_end; b++) if (b->kind == SOLID && x > b->x0 - 14 && x < b->x1 + 14 && b->bottom >= h + HEADROOM && b->bottom < h + TALL) return 1;
     return 0;
 }
+#include "stable.h"
 static void lad_thinks(void) {                                            // every second update
-    if (stage == VILLAGE && lad_within()) return;
+    if (stage == VILLAGE && (lad_stables() || (siege.state != S_BEFORE && lad_within()))) return;
     WORD x = lad.x >> 4, me = her.x >> 4, up = (her.h >> 4) - lad.h;
     switch (lad.state) {
     case R_GO: {
@@ -66,6 +68,7 @@ static void lad_thinks(void) {                                            // eve
         UWORD back = waits_for_him(), late = back && rules.lies > LIES_LONG; if (!back) lad.blocked = 0;
         if (back) {                                                       // she has fallen: he steps in between her and the beast, and wards it off with the torch, if it still burns. If not, it takes him
             WORD d = (WORD)(foe.x >> 4) - x, rise = foe.h - lad.h, spot = me + (d + x > me ? STANDS : -STANDS), high = rules.fight == FIGHTING || late ? 115 : 30, near, past; if (stage == FOREST && spot > CAVE_LEFT - 12 && spot < CAVE_LEFT + CAVE_LONG + 12) spot = me < CAVE_LEFT + CAVE_LONG / 2 ? CAVE_LEFT - 12 : CAVE_LEFT + CAVE_LONG + 12; spot -= x; near = spot < 5 && spot > -5 && up < high && up > -30; past = d + x > me ? x - me : me - x;
+            if ((near || (me - x < 34 && x - me < 34 && up < 30 && up > -30)) && !mind.over && (d > HELPS || d < -HELPS)) { rules.helped = 1; lad.blocked = 0; lad.safe = HELPED; lad.left = me < x; if (her.timer > 30) her.timer = 30; bro.frame = RF_LOW; to = 0; back = 0; lad.waits = 0; break; }   // the beast hasn't got to her: he helps her up, and that costs nothing
             if (late || (!rules.torch && !lad_hidden() && (near || (d < BODY + 14 && d > -BODY - 14 && rise < 40 && rise > -40)))) { lad.blocked = 1; if (!rules.torch) lad.safe = 0; }   // now it comes for him
             if (lad.blocked && !rules.torch && !lad_hidden()) near = 1;
             UWORD waits = mind.over ? mind.over == 1 : rules.lies < (d < MEETS && d > -MEETS ? HANGS_LONG : HANGS_MOST); if (waits) lad.blocked = 0;   // he sets off almost at once, but only strikes when it has roared
@@ -75,6 +78,7 @@ static void lad_thinks(void) {                                            // eve
                 mind.scared = 1; rules.scares++; rules.saves++; torch_strikes(foe.x >> 4); }
         }
         UWORD hides = !back && rules.on && rules.state == R_PLAY && rules.life && rules.fight != WON && x > HIDES - HIDE_FROM; if (hides) { to = HIDES - x; dir = to < 0 ? -1 : 1; }   // into the cave until the fight is over
+        if (hides && rules.fight == FIGHTING && rules.torch && !lad_hidden() && !lad.shaken && !rules.gone && !mind.scared && mind.state < B_BURNT && !mind.back) { WORD d = (WORD)(foe.x >> 4) - x, rise = foe.h - lad.h; if (d * dir > 0 && d < TORCH_REACH && d > -TORCH_REACH && rise < 40 && rise > -40) { mind.scared = 1; rules.scares++; torch_strikes(foe.x >> 4); } }   // on his way back to the cave, he runs into it
         UWORD winds = !back && winds_gate(x); if (winds) { to = GAP - x; dir = to < 0 ? -1 : 1; if (to * dir > STOP_AT) lad.going = 1; }
         for (const struct Box *b = boxes; b != boxes_end; b++) if (b->kind == SOLID && b->top > lad.h + 4 && b->bottom < lad.h + HEADROOM) {
             WORD gap = dir > 0 ? b->x0 - x : x - b->x1; if (gap > -6 && gap <= FOOT) { wall = b; break; }
@@ -82,7 +86,7 @@ static void lad_thinks(void) {                                            // eve
         if (back) { if (wall) { lad.blocked = 1; wall = 0; to = 0; } }     // he can't get to her, so the beast comes for him
         else if (rules.on && dir < 0 && (wall || floor_under(x - 6, lad.h + 6) < lad.h - HARD)) { wall = 0; to = 0; }   // he doesn't climb, or drop, back towards the start
         if (rules.state == R_LAST) { wall = 0; to = 0; }                    // at the shrine he stays where he is
-        if (rules.on && rules.state == R_PLAY && !rules.life && !back && (rules.gone || mind.state >= B_FEAR) && me - x < 60 && x - me < 60) { wall = 0; to = 0; }   // he stays with her until she is up
+        if (rules.on && rules.state == R_PLAY && !rules.life && !back && (rules.gone || rules.helped || mind.state >= B_BURNT) && me - x < 60 && x - me < 60) { wall = 0; to = 0; }   // he stays with her until she is up
         lad.waits = 0; if (lad.shaken) { lad.shaken = lad.shaken > 2 ? lad.shaken - 2 : 0; to = 0; if (lad.swats && lad.shaken < SHAKEN - SWINGS * 2) lad.shaken = 0; if (!lad.shaken) lad.swats = 0; }
         if (wall && wall->bottom == BARRED) { wall = 0; to = 0; }              // a building across the way is too high to pull him over: he waits at the door for her to open it
         if (wall && wall->top > too_tall(wall)) { wall = 0; to = 0; }

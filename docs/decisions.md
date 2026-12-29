@@ -196,6 +196,16 @@
 | 2026-12-28 | Before the second grain store, the low house comes first, then a tall one with a burnt roof | Smoke should have something it comes from in the later part of the village too |
 | 2026-12-28 | Behind the village is one picture of a river crossing, after a concept by Tim, that doesn't scroll. The copper mirrors it in the water, which ripples | It is calmer behind a busy street than the long background, and matches it better. It also saves 8 KB of chip RAM, for about 5% of an update |
 | 2026-12-28 | The village's smoke rises only from what burns in the street: 13 places, over lit windows, hearths and burnt roofs, with four plumes that move from one to the next out of sight | Tim: floating smoke without a source looks bad. It ends by itself before the tower |
+| 2026-12-29 | The beast walks in lurches, with now and then a jump further on, and gets a vanishing attack, a dive, a kick and a low throw in the village. Replaces the gallop, the low lunge and the picture of it standing | It should move like something unnatural. Ducking was too strong an answer |
+| 2026-12-29 | The parry window opens as its arm goes back, and lasts a third of a second | The right moment came too late to feel right |
+| 2026-12-29 | Two sprites side by side draw the beast's light parts, and one hit animation does for her blows and the torch | Better looking and cheaper, which pays for the new moves |
+| 2026-12-29 | Her brother only spends the torch if the beast has reached her, or if he runs into it on the way back to the cave. Otherwise he helps her up for nothing | A fall far from the beast shouldn't cost a strike |
+| 2026-12-29 | The first house across the way in the village is a fight of 8 blows, while her brother hides behind the hay with only the glow of his torch to be seen. Not if his torch is out. The second house stays as it was | Something different on the way to the tower, and all the sprites are free for the beast |
+| 2026-12-29 | The high lunge uses the dive's drawings, from a hover in the air. Replaces rearing up and flying flat out | Its warning is the clearest, and it frees memory |
+| 2026-12-29 | A leap hurts only with a swipe as it lands, which can be parried. Replaces a leap that hurts on contact and can't be parried | It wasn't clear if or when it would hit |
+| 2026-12-29 | At the gate the beast's skull comes off and races along at the height of its head, with a trail that rises from the ground under it. She has to climb out of its way. Tim's idea. Replaces a first version low on the ground with a trail of fire, which could be jumped | A stronger end to the village, and a use for the tower's ledge |
+| 2026-12-29 | Nobody can stand on the stone with the tower's lamp. Elsewhere, what is above the picture is cut off instead of all of her disappearing | A jump from there took her out of the picture |
+| 2026-12-29 | The vanishing attack is saved for the tower, and the kick starts at the cave | Less that is new at once in the village |
 
 ## Open
 

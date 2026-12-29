@@ -15,27 +15,28 @@ Items marked *(Proposed)* are suggestions, not yet agreed.
 | Who | What they have | When it runs out |
 |---|---|---|
 | Brother | A torch that drives the beast off 3 times. It burns lower each time. He takes a fresh one in each stage | The next attack that reaches him loses the stage |
-| Heroine | 4 hearts | She is knocked to the ground, out of a tree if she is in one. The beast comes up to her and roars, and her brother is there almost at once. He steps in between her and the beast and drives it off with a swing of the torch, which uses up one of its 3 times. She can't get up until the beast has been driven off, and he stays until she is up. If the torch is out, she doesn't get up: he comes to her all the same, and the beast takes him. She gets up with 2 hearts, and the other 2 stay broken |
+| Heroine | 4 hearts | She is knocked to the ground, out of a tree if she is in one. Her brother comes to her. If he gets there before the beast does, he simply helps her up, and that costs nothing. Otherwise it roars over her and slowly leans down, until he drives it off with a swing of the torch, which uses up one of its 3 times. She can't get up until then, and he stays until she is up. If the torch is out, she doesn't get up: he comes to her all the same, and the beast takes him. She gets up with 2 hearts, and the other 2 stay broken |
 | Beast | Its nerve: 4 points at every visit. A swipe or a quick arrow takes 1, a full arrow 2. A parry takes nothing | It runs away for 8 to 11 seconds, less in each third |
 
 **The beast is there from the start.** It is behind them, roaring at the sky for almost 2 seconds, which is their head start. The first section is always the same, so that it has open sky behind it.
 
 The beast goes for whichever of the two is nearer. If she stands out of its reach, it goes for him.
 
+- **It doesn't move like an animal.** It walks in lurches: two quick steps, then it stands frozen on one foot, for longer or shorter. Now and then it is suddenly 50 pixels further on, with its head turned to stare. The head stays turned for a moment and comes back over the next step.
 - **The beast is solid.** Neither of them can walk through it, and it can't walk through them: it strikes at whoever is in its way. A well-timed jump from higher up gets over it. It only runs through them when it is driven off.
 - **It also throws shards of wood.** From 70 to 240 pixels away it pulls an arm back with three of them in its hand, then throws them together, points first, at the height of her head and chest. They are fast, but she can parry them, duck, or jump over. Later in the stage it throws twice in a row.
 - **Sometimes it throws a whirl instead:** a spinning wind with green leaves and orange thorns in it, as tall as she is, moving slowly along the ground. She can't parry it. She has to get up on something, or go round behind her brother. In the chase, every third throw is a whirl, but only while his torch is lit.
 - **A lit torch stops shards and whirls, at no cost.** Once it is out, either of them takes her brother if it gets to him.
-- **Orange means it can't be parried.** That goes for the whirl, both lunges and the leap: the beast flashes orange before each. Its close swipes and the shards can be parried, and have no flash.
+- **Orange means it can't be parried.** That goes for the whirl, the lunges and the racing skull: the beast flashes orange before each. Its claws and the shards can be parried, and have no flash. That includes the swipe at the end of a leap.
 
 - **It always answers a blow.** A blow makes it reel, and then nothing else hurts it until it has swiped back. That swipe can't be interrupted, and it steps in as it swings. She has to parry it, duck it or get away. Blows that land too soon glance off with sparks.
+- **The parry window opens as its arm goes back,** and stays open for a third of a second, about what other games give for an ordinary parry. *(Tim's request: the swing itself was too late to react to.)*
 - **A parry does no harm, but buys time.** It throws the beast off balance: it doesn't attack again for 2 seconds, and she can land one blow in that time without an answer.
 - **Its claws pass over her if she ducks or slides.** The second time in a row that she ducks them, it springs away and leaps, so staying down isn't safe.
+- **From the fight at the cave on, it kicks her away if she stays close to it,** above all if she is ducked: after she ducks its claws, after a blow of hers from down there, or if she only sits there. That does no harm, but it puts her out of reach. Her blows don't stop it.
 - **In the chase it gives notice.** It growls 2 seconds before it shows itself. Then it walks into view and stops for a roar, and goes for nobody until that is over. That leaves her at least 3.4 seconds to get back to her brother.
-- **From further off it lunges, high or low.** Neither can be parried. It flashes orange, and its outline says which one is coming:
-    - **High:** it rears up with its arms spread, then flies at her flat out, at the height of her head. Duck or slide under it.
-    - **Low:** it drops onto its hands, then slides along the ground. Get up on something, jump it, or back away.
-- **It leaps when she is up out of its reach,** or when something is in the way. That can't be parried either. It crouches for about two thirds of a second first, and flashes orange twice. It comes down where she was when it crouched, so moving away or climbing as soon as it crouches gets her clear. It reaches down on her, but hardly above itself.
+- **From further off it lunges.** It springs up and hangs in the air for a moment with its head down, flashes orange, then shoots at her horns first, at the height of her head. That can't be parried: duck or slide under it. In the village there is also [a dive](#the-beast-in-the-village), which has to be jumped.
+- **It leaps when she is up out of its reach,** or when something is in the way. It crouches for about two thirds of a second first, without a flash. The leap itself hurts nobody. Near the top it draws its arm back, and as it lands it rakes down in front of itself: that swipe is the attack, and can be parried. It comes down just short of where she was when it crouched, so moving away, or running under it, gets her clear.
 - **After a lunge or a leap it needs about half a second to recover,** which is the time to strike.
 
 ### The long fight at the cave
@@ -106,7 +107,7 @@ This is the simple version, chosen for now. The alternative was to let the final
 
 - **Four versions of her:** unhurt, leg, arm, and both. Only one is in memory at a time. The leg mostly changes running, jumping and landing, and the arm changes the bow, so "both" can largely combine the other two.
 - The sickle and the parry are never weakened, nor is the slide, so she always has a dependable way to fight and to avoid an attack.
-- *(To check)* The lower jump would only just clear the beast's low lunge.
+- *(To check)* The lower jump would only just clear the beast's dive.
 
 Rules to hold to:
 
@@ -170,11 +171,28 @@ The outline was agreed on 2026-12-25. The details and all numbers are *(proposed
 
 ### The beast in the village
 
-- **It gallops on all fours,** nearly as fast as she runs. An arrow trips it, which keeps the bow useful: it sprawls, and is open to blows until it is up.
+- **It isn't there at the start.** The forest's roar is heard, and then nothing happens for about 7 seconds.
+- **It dives at her, head down,** and flicks its horns up at the end. She has to jump it. If she ducks, it tosses her into the air. It likes to do this to someone who is crouching.
+- **It sometimes throws low,** a single shard along the ground. Ducking doesn't help: parry it, jump it or get out of the way.
 - **Its swipes come in twos,** so one parry isn't enough.
 - **It runs along the roofs and drops on her.** Falling straw shows where. It also leaps up at her when she stays on something out of its reach.
+- **At the gate its skull comes off.** Its body disappears, and the skull hangs at the height of its head with its jaw dropping wide open. That is the warning, about two seconds long, with an orange flash at the start and at the end. Then it races along to the edge of the view, snapping, with thorns shooting up from the ground under it and sinking back behind it. *(The thorns stand in for a trail of mist, which Tim likes best and which needs more work: [`trails.py`](../art/beast/trails.py).)*. It can't be parried, hit or jumped: she has to climb onto the ledge of the tower, at its corner or beside the arch. Its body comes back where the skull ends up, and then it needs a moment to recover.
+- **Saved for the tower:** it vanishes, and strikes from her other side, or from the same one if her brother or a wall is in the way there. Its body goes first, and the skull hangs there for a moment. Then the skull and a raised claw come out of nothing, and the rest of it follows. She can turn and parry that. Built, but switched off in the first two stages.
 - **It still throws its shards,** which she can parry, but not the whirl.
-- It keeps its two lunges and its leap. Its claws are red instead of green. *(To try, and judge by how it looks. It should be a deep red, well away from the orange that means an attack can't be parried.)*
+- It keeps its high lunge and its leap. Its claws are red instead of green. *(To try, and judge by how it looks. It should be a deep red, well away from the orange that means an attack can't be parried.)*
+
+### The fight at the stable
+
+**The first of the two houses across the way is also a fight, and always the same one.** Once she has opened the front door, her brother comes in, shuts it behind him, and hides behind the hay, torch and all. Only a red glow on the boards shows where he is. He stays there until she has driven the beast off.
+
+- **It takes 8 blows,** each worth one, and the beast springs away after two in a row. If it goes off for a few seconds, the blows still count.
+- **It claws at the door first,** three times, and then climbs over the roof to get to her.
+- **Staying inside is no answer.** It throws low, in under the back door. As she comes up to that door it springs back, so that she has the room to crawl out.
+- **If she falls, he comes out to her,** and hides again once she is up.
+- Afterwards the beast stays away for 11 seconds.
+- **If his torch is already out as he gets there, there is no such fight.** The door stays open, and they go on as always.
+
+The second house, further on, is as it was: over the roof, and let him in.
 
 ### Its history
 
@@ -201,7 +219,7 @@ A bit longer than the forest. Since 2026-12-28 it is one fixed street, 4,144 pix
 
 | Pixels | Place | What happens |
 |---|---|---|
-| Up to 1,050 | The farms at the foot of the hill, with the first burnt oak | The gallop, the grain store, the barn across the way (576), and the road up into the village |
+| Up to 1,050 | The farms at the foot of the hill, with the first burnt oak | The grain store, the barn across the way (576) with [its fight](#the-fight-at-the-stable), and the road up into the village |
 | 1,050 to 2,500 | Main street, with a tall house on fire (1,264) | Roofs, lamps, drops from above, and the house across the way (1,952). The beam of the burning house can be walked on |
 | 2,500 to 3,700 | The road to the tower, with a second oak | The wagon, another grain store, then up the last slope. From the middle of this road she can't go far back. There the beast begins to go for her brother again and again, and she has to bring him through. |
 | From 3,700 | The foot of the tower | The long fight at its gate, which ends the stage. She can climb onto the stone that carries the lamp and the ledges below the carving of a bell procession. The tower is seen from straight in front and is wider than the screen, so only a part of it comes into view |
@@ -216,6 +234,7 @@ His torch still has 3 strikes, so the extra length also makes it harder. To be t
 - **Her blows don't drive the beast off,** as at the cave. After two of them it springs away, and then throws shards or goes for her again. It throws twice in a row, and three times once the gate is half up.
 - **If she leaves it alone, it goes for the gate.** It stops, looks and growls first, then walks up and claws at the bars. It can't get at him there. Any blow turns it on her for 8 seconds, and she can stand in its way.
 - Undisturbed, he needs 45 seconds. Then he stands in the open gateway, and nothing gets at him there.
+- **If the beast flies off behind the tower, it comes back from there,** over the wall.
 
 **When she falls, he throws his torch.** He looks out of the gap and throws it at the beast, which runs off for a few seconds. The torch breaks up on it in sparks and splinters, and nothing is left burning.
 

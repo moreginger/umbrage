@@ -16,14 +16,16 @@ def split_brother(art, tip, oy):
     for y, x in enumerate(path(np.where(free, np.select([art == 8, art == 9, art == 10], [3., 1.5, 2.], 0.)*swung, 0.), 5.)): reach[y, x:x+16] = 1
     return np.where(art > 7, S.MID, art), np.where(reach & free, np.select([art == 8, art == 9, art == 10], [CREAM, GOLD, ORANGE], 0), 0)
 def split(art):
-    """What the blitter draws, and what the sprite draws. Bone that the sprite can't reach is left tan. The claws are the stage's own colour."""
+    """What the blitter draws, and what the two sprites draw. The first follows the head, then the near arm and leg. The second takes what lies beside that, and isn't always there: her brother comes first.
+    So what neither can reach, and what is under them, is tan. The claws are the stage's own colour."""
     b = art.copy(); b[art == S.OWN] = S.MID; b[art == S.LEAF] = S.DARK; b[art == S.GREEN] = S.LEAF; edge = art == S.SUN; b[edge] = S.MID
-    low = np.indices(art.shape)[0] >= S.OY-34; limb = (art == S.MID) & low          # the light on the beast's near arm and leg
-    reach = np.zeros(art.shape, bool)
-    for y, x in enumerate(path((art == S.OWN)*3.+limb*1.2+edge*2., 5.)): reach[y, x:x+16] = 1
-    on = (art == S.OWN) & reach; sp = np.where(on, CREAM, 0)
+    yy, xx = np.indices(art.shape); limb = (art == S.MID) & (yy >= S.OY-34)          # the light on the beast's near arm and leg
+    worth = (art == S.OWN)*3.+limb*1.2+edge*2.; reach = np.zeros((2,)+art.shape, bool)
+    for k in range(2):
+        for y, x in enumerate(path(worth*~reach[0], 5.)): reach[k, y, x:x+16] = 1
+    reach[1] &= ~reach[0]; on = art == S.OWN; sp = np.where(on, CREAM, 0)
     under = np.zeros_like(on); under[:-1] = ~on[1:]; behind = np.zeros_like(on); behind[:, 1:] = ~on[:, :-1]
-    sp[on & under & ((np.indices(on.shape)[0] > S.OY-60) | behind)] = GOLD         # the shaded side of the skull and horns
-    yy, xx = np.indices(art.shape); sp[limb & reach & ((xx+yy) % 2 == 0)] = GOLD             # gold and tan, mixed
-    sp[edge & reach & ((xx+yy) % 3 > 0)] = GOLD                                               # more gold on the edges that face the sky
-    return b, sp
+    sp[on & under & ((yy > S.OY-60) | behind)] = GOLD                              # the shaded side of the skull and horns
+    sp[limb & ((xx+yy) % 2 == 0)] = GOLD                                          # gold and tan, mixed
+    sp[edge & ((xx+yy) % 3 > 0)] = GOLD                                           # more gold on the edges that face the sky
+    return b, sp*reach[0], sp*reach[1]

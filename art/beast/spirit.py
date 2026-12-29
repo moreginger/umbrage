@@ -69,7 +69,8 @@ def stand(D, walk=None, pose=None):
         if D['ragged']: s.locks([(hip+P(-3+i*2.6, -2), 98-i*4, 13) for i in range(4)], C, .30, 71, base=2.3)
     s.body([([sh+P(-1, 0), hd-pol(D['ha'], 3)], [D['trunk'][-1]*.8, D['neck']])], C, 1, D.get('lift', 0), fur=D['fur'], seed=5)
     if D['ragged']: s.locks([(sh+P(-5+i*2.8, -2+abs(i-1)), 112-i*7, 11) for i in range(4)], C, .36, 51, base=2.5)
-    n = len(s.dots); z = s.k/D.get('headsize', s.k); size(D.get('headsize', s.k)); D['face'](s, hd*z, D['ha'], D['jaw'], D); size(s.k); s.dots[n:] = [(p/z, c) for p, c in s.dots[n:]]      # the head can have a size of its own
+    old = s.mat.copy(), s.tone.copy(); n = len(s.dots); z = s.k/D.get('headsize', s.k); size(D.get('headsize', s.k)); SQUASH[0] = D.get('sq', 1.); D['face'](s, hd*z, D['ha'], D['jaw'], D); SQUASH[0] = 1.; size(s.k); s.dots[n:] = [(p/z, c) for p, c in s.dots[n:]]      # the head can have a size of its own
+    head = (s.mat != old[0]) | (s.mat == s.ramps.index(HORN)) | (s.tone > old[1]); m = len(s.dots)
     hand = arm(s, sh+P(-1.5, 2), nh, D, False, na)
     if 'stick' in D:                                                                     # what it is about to throw
         shards(s, hand+pol(D['na'], 3)+P(-3, -5), D['stick'], spread=.8)
@@ -87,6 +88,10 @@ def stand(D, walk=None, pose=None):
         for i in range(3):
             tip = hand+pol(na-34+i*32, 9)-c; r = np.hypot(*(hand+pol(na, 5)-c))+(i-1)*4; a1 = math.degrees(math.atan2(tip[1], tip[0])); a0 = a1-D['sweep']*(1-.22*abs(i-1))
             for q in range(90): e = q/90; p = c+pol(a0+(a1-a0)*e, r*(1-.06*(1-e))); s.dots.append((p, D['clawc'])); (e > .5) and s.dots.append((p+P(0, 1), D['clawc']))
+    if D.get('ghost'):                                                                 # only its skull and horns, and the claw it has raised: what there is of it before and after it vanishes
+        keep = head & (np.hypot(XX-hd[0]+2, YY-hd[1]+2) < 21); dots = s.dots[n:m]
+        if D['ghost'] > 1: keep |= np.hypot(XX-hand[0], YY-hand[1]) < 9; dots += s.dots[m:]
+        s.mat[~keep] = 0; s.tone[~keep] = 0; s.rim[~keep] = False; s.dots = dots; s.behind = []
     s.edge = D.get('edge', OWN); s.sunny = D['ramp']; a = s.done(D['rim'])
     if D['drift']:
         y, x = np.mgrid[0:H, 0:W]; h = OY-y; keep = np.clip((h-1)/17, 0, 1) > np.tile(BAYER, (H//4, W//4)); a[~keep] = 0
@@ -131,6 +136,10 @@ FINAL['size'] = .95; FINAL['headsize'] = 1.; FINAL.update(edge=SUN, rim=1.)     
 PACE = (.5, .5, .95, 1.5, 1.6, 1.0, .65, .7, 1.1, 1.4, 1.3, .8); STEPS = len(PACE); FINAL.update(lifts=(5.5, 10.5), stride=30, base=(-1.5, -.5), duty=.56)
 PHASE = [sum(PACE[:i+1])/sum(PACE) for i in range(STEPS)]; CYCLE = FINAL['stride']/FINAL['duty']*FINAL['size']         # how far it goes in two steps, in pixels
 def walk(D, i): return stand(D, walk=PHASE[i % STEPS])
+# It doesn't walk evenly, but freezes with a foot down and then lurches on. So six of those are enough: twice a leg on its way and a foot that is down. The third is also how it stands.
+# Now and then it is suddenly further on, and then its head is turned to us, and only half back in the pictures of the next step. Each is a picture of the walk and how far the head is turned
+LURCH = (2, 4, 5, 8, 10, 11); TURNED = ((5, 2), (8, 1), (10, 1))
+def turned(D, i, k): ha, dx, dy, sq = ((0, 0, 0, 1.), (-17, -1, -1, .9), (-34, -2, -2, .8))[k]; return walk(dict(D, ha=D['ha']+ha, hd=(D['hd'][0]+dx, D['hd'][1]+dy), sq=sq), i)
 # a rake with the near claw: coil, rear up and hold (the warning), step in and strike, drag down, follow through, recover. The first number is how long each lasts, in 30ths of a second
 CLAW = [(4, dict(hip=(-3, 4), sh=(-5, 5), hd=(-6, 5), ha=4, nh=(-15, -3), na=40, fh=(-1, 3))),
         (10, dict(hip=(-1, 0), sh=(-5, -3), hd=(-4, -2), ha=-10, jaw=12, nh=(-23, -35), na=-190, fh=(7, -7), ff=(4, -4))),
@@ -142,18 +151,13 @@ def claw(D, i):
     o = {}
     for k, v in CLAW[i][1].items(): o[k] = v if k in ('sweep', 'na') else tuple(a+b for a, b in zip(D[k], v)) if isinstance(v, tuple) else D[k]+v
     return stand(D, pose=o)
-# struck: the head snaps back, it staggers a step, then gathers itself
-HURT = [(3, dict(hip=(-3, 1), sh=(-9, 1), hd=(-17, -1), ha=-52, jaw=24, nh=(-16, -4), na=150, fh=(9, -8), fa=-30)),
-        (5, dict(hip=(-6, 4), sh=(-12, 5), hd=(-16, 4), ha=-20, jaw=16, nh=(-2, -4), na=20, fh=(-3, -3), fa=-10, hf=(-7, 0), ff=(1, 0))),
-        (6, dict(hip=(-5, 6), sh=(-7, 10), hd=(-7, 12), ha=16, jaw=6, nh=(-6, 6), na=90, fh=(-6, 6), hf=(-7, 0), ff=(1, 0)))]
-# the torch: the arm it had out in front is burnt. It snatches that arm up and back, and then nurses it against its side and shakes it, with a snarl at whoever did it. It never cowers: its back stays straight
-FEAR = [(3, dict(hip=(-1, -1), sh=(-4, -3), hd=(-8, -5), ha=-24, jaw=16, nh=(13, -10), na=-30, fh=(-2, 4), fa=50)),
-        (6, dict(hip=(-2, -1), sh=(-10, -3), hd=(-17, -6), ha=-44, jaw=30, nh=(-37, -12), na=-150, fh=(2, 7), fa=60, hf=(-4, 0), ff=(4, 0), curve=(1, 0))),
-        (6, dict(hip=(-3, -1), sh=(-9, -3), hd=(-14, -5), ha=-26, jaw=26, nh=(-31, 0), na=170, fh=(4, 0), fa=20, hf=(-5, 0), ff=(2, 0), curve=(1, 0))),
-        (7, dict(hip=(-3, 0), sh=(-8, -2), hd=(-12, -4), ha=-18, jaw=16, nh=(-29, 5), na=140, fh=(5, -3), fa=5, hf=(-5, 0), ff=(2, 0), grip=.5))]
+# struck: her blade comes round level from our side, past its chest and away from us, rising a little at the end. It folds over the blade, then its near side is driven round with it, so its back turns to us and the head goes after it, late
+HURT = [(4, dict(hip=(-7, 2), sh=(-1, 6), hd=(3, 9), ha=40, jaw=26, sq=.95, nh=(17, -9), na=5, fh=(9, -5), fa=0, curve=(-4.5, 0), hf=(-3, 0), ff=(-3, 0))),
+        (6, dict(hip=(-5, 1), sh=(-3, -1), hd=(-6, -7), ha=-58, jaw=30, sq=.62, nh=(15, -17), na=-35, fh=(-33, -9), fa=-170, curve=(-4.5, 1), hf=(-9, 0), ff=(1, 0))),
+        (6, dict(hip=(-6, 5), sh=(-6, 8), hd=(-6, 9), ha=8, jaw=14, sq=.82, nh=(5, 4), na=70, fh=(-17, 5), fa=110, curve=(-2.5, 1), hf=(-9, 0), ff=(3, 0)))]
 def act(D, poses, i):
     o = {}
-    for k, v in poses[i][1].items(): o[k] = v if k in ('sweep', 'na', 'fa', 'charge', 'grip') else tuple(a+b for a, b in zip(D[k], v)) if isinstance(v, tuple) else D[k]+v
+    for k, v in poses[i][1].items(): o[k] = v if k in ('sweep', 'na', 'fa', 'charge', 'grip', 'sq') else tuple(a+b for a, b in zip(D[k], v)) if isinstance(v, tuple) else D[k]+v
     return stand(D, pose=o)
 # Climbing. Places are measured from the corner of the ledge, with the rock ahead and below. It can start from a ledge as high as its waist (32 to 35) or its shoulders (48 to 56).
 # The rest is the same for both. The first number is how long each lasts, in 30ths of a second
@@ -176,47 +180,75 @@ LEAP = [(7, dict(hip=(-12, -19), sh=(4, -32), hd=(16, -32), ha=10, jaw=4, nh=(-8
         (3, dict(hip=(-4, -35), sh=(12, -49), hd=(23, -53), ha=0, jaw=16, nh=(24, -29), na=10, fh=(29, -38), fa=0, hf=(-20, -2), ff=(-14, 0), rolls=(1., .9))),
         (0, dict(hip=(-7, -35), sh=(10, -48), hd=(21, -50), ha=4, jaw=22, nh=(25, -26), na=20, fh=(29, -35), fa=5, hf=(-24, -15), ff=(-16, -8), rolls=(1.2, .9)))]
 def leap(D, i): return stand(D, pose=LEAP[i][1])
-# The two lunges, each with its own warning. The outlines have to tell them apart: one is tall, the other is flat on the ground.
-# High: it rears up with its arms spread, then flies flat at head height. There is a gap of at least 32 pixels below it
-HIGH = [dict(hip=(-6, -33), sh=(-3, -52), hd=(5, -59), ha=-18, jaw=12, nh=(17, -59), na=-60, fh=(-19, -56), fa=-130, hf=(-8, 0), ff=(6, 0)),
-        dict(hip=(-5, -35), sh=(-6, -54), hd=(-1, -64), ha=-46, jaw=22, nh=(17, -72), na=-65, fh=(-25, -69), fa=-125, hf=(-6, 0), ff=(9, -9)),
-        dict(hip=(-9, -40), sh=(8, -48), hd=(19, -49), ha=4, jaw=14, nh=(28, -44), na=0, fh=(27, -52), fa=-10, hf=(-24, -18), ff=(-21, -34), rolls=(1.2, 1.1)),
-        dict(hip=(-9, -45), sh=(10, -47), hd=(21, -47), ha=0, jaw=24, nh=(30, -42), na=8, fh=(29, -50), fa=-5, hf=(-24, -42), ff=(-21, -47), rolls=(1.5, 1.4))]
-# Low: it drops onto its hands with its back end up, then skids along the ground, and digs its claws in to stop
-LOW = [dict(hip=(-13, -28), sh=(4, -33), hd=(16, -30), ha=26, nh=(14, -3), na=5, fh=(21, -5), fa=5, hf=(-17, 0), ff=(-8, 0)),
-       dict(hip=(-15, -32), sh=(5, -21), hd=(18, -15), ha=8, jaw=14, nh=(22, -3), na=5, fh=(14, -4), fa=8, hf=(-23, 0), ff=(-13, 0)),
-       dict(hip=(-12, -15), sh=(7, -17), hd=(18, -15), ha=2, jaw=22, nh=(30, -12), na=-8, fh=(12, -4), fa=10, hf=(-24, -1), ff=(-19, 0), rolls=(1.2, 1.1)),
-       dict(hip=(-12, -14), sh=(8, -16), hd=(19, -13), ha=6, jaw=24, nh=(29, -4), na=4, fh=(8, -4), fa=10, hf=(-24, -1), ff=(-18, 0), rolls=(1.2, 1.1)),
-       dict(hip=(-13, -18), sh=(4, -28), hd=(15, -29), ha=14, jaw=10, nh=(24, -3), na=5, fh=(17, -4), fa=8, hf=(-7, 0), ff=(3, 0))]
+# The claws come down as it does, and they are the attack: near the top of the leap the arm goes up and back, and just before it lands it rakes down in front of it
+AIR = [dict(hip=(-8, -38), sh=(3, -52), hd=(13, -55), ha=2, jaw=20, nh=(-19, -78), na=-150, fh=(22, -45), fa=0, hf=(-17, -13), ff=(-5, -20), rolls=(.9, .3), curve=(-3, 1)),
+       dict(hip=(-7, -31), sh=(10, -43), hd=(20, -44), ha=16, jaw=24, nh=(30, -20), na=42, fh=(-3, -34), fa=140, hf=(-16, -7), ff=(-5, -3), rolls=(1.0, .4), sweep=78)]
+# The dive: from the crouch before a leap it tips forward, arms swept back, and flies low with the skull first. Then the head is thrown up, and comes down as it gets its feet under it. The horns always point back.
+# The high lunge has the same pictures, but goes off in the air: it rises, hangs there for a moment with its head down, and shoots across with room below it
+DIVE = [dict(hip=(-12, -26), sh=(4, -37), hd=(17, -36), ha=36, jaw=2, nh=(-18, -23), na=165, fh=(-13, -28), fa=175, hf=(-18, 0), ff=(-9, 0), rolls=(.7, .3), curve=(-2, -2)),
+        dict(hip=(-13, -24), sh=(5, -30), hd=(19, -26), ha=46, jaw=2, nh=(-22, -31), na=175, fh=(-18, -37), fa=185, hf=(-25, -3), ff=(-20, 0), rolls=(1.1, 1.0), curve=(-1, -2)),
+        dict(hip=(-13, -20), sh=(7, -21), hd=(21, -15), ha=50, jaw=2, nh=(-19, -29), na=190, fh=(-15, -33), fa=195, hf=(-29, -13), ff=(-26, -17), rolls=(1.4, 1.3), curve=(0, -2)),
+        dict(hip=(-13, -21), sh=(4, -34), hd=(16, -45), ha=-62, jaw=30, nh=(-18, -23), na=150, fh=(-14, -30), fa=165, hf=(-21, 0), ff=(-6, 0), curve=(1, 3), rolls=(.8, 0)),
+        dict(hip=(-10, -27), sh=(3, -43), hd=(14, -47), ha=-8, jaw=12, nh=(-9, -20), na=120, fh=(-3, -27), fa=110, hf=(-13, 0), ff=(3, 0), curve=(-1, 0))]
+# The kick, for someone who stays down in front of it: the knee comes up, then the foot goes out as it leans back
+KICK = [dict(hip=(-5, -33), sh=(-1, -51), hd=(9, -55), ha=22, jaw=8, nh=(-9, -32), na=120, fh=(13, -36), fa=20, hf=(8, -16), ff=(-2, 0), rolls=(.3, 0)),
+        dict(hip=(-1, -33), sh=(-10, -49), hd=(-1, -55), ha=12, jaw=20, nh=(-24, -34), na=150, fh=(8, -42), fa=-20, hf=(28, -23), ff=(-3, 0), rolls=(-.9, 0), curve=(-1, 1))]
 # Throwing the shards: the arm goes back and low, unlike the claws, with the points up behind it, and then over. The whirl: both arms go back, and sweep round
 HURL = [dict(hip=(-9, -30), sh=(0, -47), hd=(11, -52), ha=8, jaw=6, nh=(-23, -31), na=170, fh=(18, -45), fa=-20, hf=(-12, 0), ff=(5, 0), stick=125),
         dict(hip=(-3, -30), sh=(10, -46), hd=(20, -49), ha=8, jaw=18, nh=(34, -48), na=-15, fh=(-3, -31), fa=120, hf=(-13, 0), ff=(11, 0))]
 STIR = [dict(hip=(-9, -26), sh=(1, -40), hd=(12, -43), ha=6, jaw=10, nh=(-23, -20), na=150, fh=(-16, -33), fa=170, hf=(-12, 0), ff=(7, 0)),
         dict(hip=(-5, -28), sh=(9, -43), hd=(19, -45), ha=4, jaw=22, nh=(33, -26), na=10, fh=(33, -38), fa=-10, hf=(-13, 0), ff=(10, 0))]
+# The same from a crouch, with the arm level: at the height of her shins, so ducking is no help
+SKIM = [dict(hip=(-11, -24), sh=(-2, -38), hd=(9, -41), ha=14, jaw=6, nh=(-20, -21), na=175, fh=(15, -30), fa=0, hf=(-15, 0), ff=(4, 0), stick=165),
+        dict(hip=(-5, -23), sh=(9, -34), hd=(20, -35), ha=14, jaw=18, nh=(32, -18), na=5, fh=(-4, -24), fa=130, hf=(-16, 0), ff=(11, 0))]
 def held(D, pose): return stand(D, pose=pose)
 # A roar of anger at the sky: it draws itself in, rears up, and throws its head back, with its arms raised in front of it and its hands half clenched. The last two alternate for as long as it lasts, and its hands shake
 ROAR = [(5, dict(hip=(0, 3), sh=(1, 5), hd=(1, 8), ha=24, jaw=-4, nh=(1, -4), na=-30, fh=(3, -4), fa=-30, grip=.8)),
         (4, dict(hip=(1, -1), sh=(-4, -3), hd=(-7, -6), ha=-50, jaw=12, nh=(8, -9), na=-45, fh=(10, -20), fa=-50, ff=(3, 0), grip=0)),
         (4, dict(hip=(3, -2), sh=(-6, -4), hd=(-16, -8), ha=-100, jaw=30, nh=(8, -19), na=-60, fh=(8, -35), fa=-65, hf=(-1, 0), ff=(6, 0), curve=(3, 0), grip=.25)),
         (4, dict(hip=(3, -1), sh=(-7, -3), hd=(-18, -7), ha=-106, jaw=36, nh=(7, -21), na=-52, fh=(7, -37), fa=-55, hf=(-1, 0), ff=(6, 0), curve=(3.5, 0), grip=.6))]
-# Standing over someone who has fallen: its back arched over them, skull thrust down, claws raised on either side. Two pictures, for its breathing
-LOOM = [(10, dict(hip=(0, 0), sh=(4, 0), hd=(9, 5), ha=32, jaw=10, nh=(-23, -27), na=-165, fh=(15, 0), fa=60, hf=(-1, 0), ff=(7, 0), curve=(-1, -1))),
-        (10, dict(hip=(0, 1), sh=(5, 2), hd=(10, 8), ha=36, jaw=20, nh=(-24, -23), na=-175, fh=(16, 3), fa=66, hf=(-1, 0), ff=(7, 0), curve=(-1, -1)))]
-
-# In the village it runs on all fours: it lands on its hands, folds up, throws itself off its feet and flies. One bound is six pictures, and it covers GALLOP pixels in each
-BOUND, GALLOP = 6, 8
-def gallop_pose(i):
-    return dict(hip=((-15, -27), (-11, -29), (-10, -31), (-14, -29), (-17, -29), (-17, -30))[i], sh=((5, -24), (4, -28), (5, -33), (7, -35), (8, -33), (7, -28))[i], hd=((18, -23), (17, -30), (19, -36), (21, -37), (22, -33), (20, -27))[i],
-        ha=(20, 12, 2, -2, 6, 16)[i], jaw=(4, 8, 14, 18, 14, 6)[i], nh=((13, -5), (-1, -6), (-7, -12), (14, -17), (23, -17), (21, -8))[i], fh=((19, -5), (6, -6), (0, -9), (21, -22), (25, -22), (26, -13))[i], na=(35, 80, 130, 40, 10, 30)[i], fa=(30, 70, 120, 30, 5, 20)[i],
-        hf=((-23, -12), (-3, -7), (2, 0), (-13, 0), (-24, -4), (-25, -13))[i], ff=((-18, -16), (3, -10), (7, -1), (-8, -1), (-22, -8), (-22, -18))[i], rolls=((.9, .9), (-.2, -.2), (0, 0), (.9, .8), (1.2, 1.1), (1.2, 1.1))[i], curve=((-2, 2), (-3, -4), (-3, -5), (-2, -1), (0, 2), (-1, 3))[i], elbow=1)
-RUN = [gallop_pose(i) for i in range(BOUND)]
+# Over someone who has fallen: it leans down to them bit by bit, and stays there
+LEAN_OVER = [dict(hip=(-8, -32), sh=(4, -50), hd=(15, -52), ha=34, jaw=6, nh=(5, -25), na=85, fh=(13, -31), fa=80, hf=(-10, 0), ff=(3, 0)),
+             dict(hip=(-10, -31), sh=(6, -45), hd=(18, -43), ha=42, jaw=8, nh=(11, -18), na=75, fh=(20, -25), fa=65, hf=(-11, 0), ff=(3, 0), curve=(-2, -2)),
+             dict(hip=(-12, -30), sh=(8, -38), hd=(20, -33), ha=48, jaw=12, nh=(11, -9), na=80, fh=(27, -13), fa=60, hf=(-12, 0), ff=(2, 0), curve=(-2, -4)),
+             dict(hip=(-13, -29), sh=(9, -32), hd=(21, -24), ha=50, jaw=26, nh=(10, -7), na=60, fh=(28, -9), fa=50, hf=(-13, 0), ff=(1, 0), curve=(-1, -5))]
+def ghosts(D): return [stand(dict(D, ghost=1), walk=PHASE[5]), claw(dict(D, ghost=2), 1)]
+# Its skull by itself, at the height of its head. First the jaw drops wide open and the head tips back, and it stays like that: the warning. Then it races along and snaps, with streaks behind it.
+# Thorns shoot up from the ground under it, and sink back behind it. They stay where they are as it moves on by RACES in each picture, so there are as many of them to a round of the pictures as fit exactly
+RACES, THORNS = 13, 10                                                        # RACES is SKULL_STEP in beast.h
+def bare_skull(D, jaw, ha):
+    D = dict(D, bare=1); s = Pic(D['size']); s.edge = D.get('edge', OWN); s.sunny = D['ramp']; head_skull(s, P(*D['hd']), ha, jaw, D); return s.done(D['rim'])
+def streaks(a, k):
+    rnd = lambda i: (math.sin(k*127.1+i*311.7)*43758.5453) % 1
+    for i, (h, x) in enumerate(((56, 0), (51, -1), (46, 1), (41, 7))):
+        x -= int(5*rnd(i))
+        for d in range(min(x+32, 17+int(16*rnd(i+7)))):
+            if d > 16 and (d+k) % 3 == 0: continue
+            if not a[OY-h, OX+x-d]: a[OY-h, OX+x-d] = OWN if d < 11 else LIT
+def thorns(k):
+    a = np.zeros((H, W), int); gap = 4*RACES/THORNS; rnd = lambda i, z=0: (math.sin(i % THORNS*127.1+z*311.7)*43758.5453) % 1; x0 = OX+13; out = []
+    for i in range(-20, 40):
+        d = k*RACES-i*gap-rnd(i)*3                                             # how far behind the jaw it is
+        if -9 < d < 45: e = (40*math.sin(math.pi/2*(d+9)/15)**1.6 if d < 6 else 40*math.exp(-(d-6)/19))*(.55+.6*rnd(i, 1)); out.append((rnd(i, 3), d, e, .42+.35*rnd(i, 2), 1.6+2.2*min(1, e/26)))
+    for _, d, e, lean, w in sorted(out):
+        for h in range(int(e) if e >= 3 else 0):
+            u = h/e; r = w*(1-u)**.8; c = x0-d+lean*h*(.35+.65*u)
+            for x in range(math.floor(c-r), math.ceil(c+r)+1):
+                q = (x-c)/max(r, .6)
+                if abs(q) <= 1.15 and OX-32 <= x < OX+32: a[OY-1-h, x] = INK if q < -.75 else WOOD if q < -.05 else OWN if d < 24 and (q >= .8 or u > .6) else MID
+    return a
+def skulls(D):
+    """The jaw on its way down, wide open, and then the ones with the thorns."""
+    out = [bare_skull(D, 44, -16), bare_skull(D, 74, -32)]
+    for k, (jaw, ha) in enumerate(((74, -32), (48, -26), (18, -14), (48, -26))): q = bare_skull(D, jaw, ha); q = np.where(q > 0, q, thorns(k)); streaks(q, k); out.append(q)
+    return out
 # The second blow of a pair comes down from above, so ducking doesn't help: both arms up over its head, then down onto the ground in front
 OVER = [dict(hip=(-5, -30), sh=(2, -51), hd=(9, -54), ha=-14, jaw=14, nh=(-3, -69), na=-125, fh=(15, -68), fa=-70, hf=(-10, 0), ff=(8, 0)),
         dict(hip=(-1, -26), sh=(13, -39), hd=(22, -38), ha=24, jaw=24, nh=(29, -9), na=60, fh=(24, -11), fa=65, hf=(-10, 0), ff=(11, 0), sweep=70)]
 if __name__ == '__main__':
     import sys; from PIL import Image
     PAL = {0: (90, 90, 110), 1: (17, 0, 17), 2: (68, 68, 119), 3: (187, 136, 85), 4: (136, 153, 187), 5: (51, 34, 85), 6: (102, 68, 34), 7: (187, 34, 34), 8: (187, 34, 34)}
-    pics = [walk(FINAL, 0)]+[held(FINAL, q) for q in RUN+OVER]; a = np.concatenate(pics, 1); im = np.zeros(a.shape+(3,), np.uint8); print(a.shape, np.unique(a), OWN, SUN)
+    pics = [walk(FINAL, 0)]+[held(FINAL, q) for q in DIVE+AIR+KICK+SKIM+LEAN_OVER+OVER]+ghosts(FINAL)+skulls(FINAL); a = np.concatenate(pics, 1); im = np.zeros(a.shape+(3,), np.uint8); print(a.shape, np.unique(a), OWN, SUN)
     for v in np.unique(a): im[a == v] = PAL.get(int(v), (255, 238, 204))
     Image.fromarray(im).resize((a.shape[1]*3, a.shape[0]*3), 0).save(sys.argv[1])
     for q in pics: ys, xs = np.where(q > 0); print(xs.max()-xs.min()+1, ys.max()-ys.min()+1, OY-ys.min(), OY-ys.max())

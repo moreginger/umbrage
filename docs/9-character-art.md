@@ -140,16 +140,18 @@ An arm looks glued on when it has a dark line all round it, one even tone, and a
 
 ## The beast's lunges and throws
 
-Added on 2026-12-24. The poses are `HIGH`, `LOW`, `HURL` and `STIR` in [`spirit.py`](../art/beast/spirit.py), and what it throws is in [`thrown.py`](../art/beast/thrown.py).
+Added on 2026-12-24. The poses are `DIVE`, `HURL`, `SKIM` (the low throw) and `STIR` in [`spirit.py`](../art/beast/spirit.py), and what it throws is in [`thrown.py`](../art/beast/thrown.py).
 
-| | High lunge | Low lunge |
+| | High lunge | Dive, only in the village |
 |---|---|---|
-| She has to | Duck or slide under it | Get up on something, jump it, or back away |
-| Warning, 2 poses | It rears up to its full height: arms spread high, skull and horns thrown back | It drops onto its hands: skull almost on the ground, back end high |
-| Lunge, 2 poses | Stretched out flat at her head height, with a gap of 32 pixels under it. She is 30 tall when she crouches | Sliding along the ground, one arm sweeping ahead, no higher than her waist |
-| Landing | The crouch it lands in from a leap | 1 pose: slides to a stop with its claws in the ground |
+| She has to | Duck or slide under it | Jump it, get up on something, or back away |
+| Warning, 2 poses | It springs off the ground and hangs there, head down, in the dive's first two poses. Tim liked how clearly those announce the attack, so since 2026-12-29 they serve for both | It crouches, as before a leap |
+| Lunge | The dive's third pose at her head height, with a gap of 30 pixels under it, just enough for her when she crouches, then the head flicks up. She is 30 tall when she crouches | 5 poses: it drops forward, slides head down with the horns ahead, flicks them up, and comes to rest |
+| Landing | The last of the dive's five | The last of the five |
 
-- **The outline tells them apart,** one tall and one flat, as both flash orange. The second warning pose comes almost at once, and is held for about 0.8 seconds, so that the orange flash already shows it. The first pose of the low lunge looks too much like the crouch before a leap.
+- **The outline tells them apart,** one tall and one low, as both flash orange. The second warning pose of the high one comes almost at once, and is held for about 0.8 seconds, so that the orange flash already shows it.
+- **The horns are never drawn upside down.**
+- **The racing skull** is the head by itself, without a neck, and with nothing drawn inside the open mouth. The jaw drops and the top of the head tips back: the warning. While it races it snaps, 4 pictures in turn, with a few streaks behind it for speed, and nothing in front. Thorns rise from the ground under it, 40 pixels at most, and sink back behind it. They stay in place as it moves on. A tall wave behind it was rejected, as it looked like fire.
 - **Before the shards** it pulls one arm back with three of them in its hand (2 poses). **Before a whirl** it draws both arms back (2 poses). Neither looks like the close swipe.
 - **Shards:** three thin points of torn wood, thrown together. They don't spin: there is a rising, a level and a falling picture for each way, up to 32 by 23 pixels. No orange, as they can be parried.
 - **Whirl:** 4 turns, 48 by 46 pixels. A cold purple and grey wind with a few green leaves, and orange thorny stems, as it can't be parried.
