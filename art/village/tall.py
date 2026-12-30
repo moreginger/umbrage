@@ -18,7 +18,44 @@ def road(edges, tall=360, top=60, COB=COB):
     """edges: how high the road is at each 16 pixels. Gives the picture with the road's zero level on line GROUND+top."""
     n = (len(edges)-1)*16; x = np.arange(n); e = np.array(edges); high = e[x//16]+(e[x//16+1]-e[x//16])*(x % 16)//16; y = np.arange(tall)[:, None]-top
     at = y+high[None, :]; a = np.where((at >= 0) & (at <= g+9), COB[np.clip(at, 0, g+9), x % 64], 0); a[at < g-6] = 0
-    wall = BAND[(y-g-10) % 32, x % 64]; return np.where(at >= g+10, wall, np.where(at == g+9, INK, a)), high
+    wall = BAND[(y-g-10) % 32, x % 64]; pic = np.where(at >= g+10, wall, np.where(at == g+9, INK, a)); k = 0
+    while k < len(e)-1:                                                       # each slope, from where it starts to rise to where it is level again
+        if e[k] == e[k+1]: k += 1; continue
+        m = k
+        while m < len(e)-1 and e[m] != e[m+1]: m += 1
+        raked(pic, k*16, m*16, high, top); k = m
+    return pic, high
+BEDS = (9, 22, 31)                                                            # the lines between the courses of BAND
+def raked(pic, x0, x1, high, top):
+    """The stones along the top of a slope. Each lies level on a course of the wall, as masons build it, and only its top is cut to the slope. Where there is room for another course below, the next stone starts one higher, at a joint of that course."""
+    beds = lambda y: [q for q in range(y, y+40) if (q-g-10) % 32 in BEDS]; face = lambda x: g-int(high[x])                      # the lines that a stone can lie on, and that of its top
+    x0 -= next((n for n in (1, 2, 3) if COB[g+3, (x0-n) % 64] == INK), 0)     # from a joint of the level stones, if there is one close by
+    cuts = [(x0, beds(face(x0)+9)[0])]
+    for x in range(x0+1, x1-8):
+        now = cuts[-1][1]; up = beds(face(x)+9)[0]
+        if up < now and BAND[(up+3-g-10) % 32, x % 64] == INK and BAND[(up+5-g-10) % 32, x % 64] == INK: cuts.append((x, up))
+    stones = []
+    for (a, y), b in zip(cuts, [c[0] for c in cuts[1:]]+[x1]):                # long ones are split
+        n = max(1, round((b-a)/23)); w = [a+round((b-a)*(i/n+(.03 if i % 2 else 0))) for i in range(n)]+[b]; stones += [(w[i], w[i+1], y) for i in range(n)]
+    for i, (a, b, bed) in enumerate(stones):
+        r = random.Random(a*3+bed); dull = i % 3 == 1; wear = [r.choice((-1, 0, 0, 1)) for _ in range(9)]; tall = bed-face(b-1)
+        for x in range(a, b):
+            f = face(x); side = x-a; far = b-1-x
+            for y in range(f, bed+1):
+                d = y-f; up = bed-y; edge = (2 if dull else 5)+wear[side//4 % 9]+(far < 4)
+                c = ASH if d < edge else SLATE if up > (4 if dull else 3)-min(3, side//5) or tall < 12 else DARK   # its worn top, and its face, which darkens towards the lower left
+                if side == 1 and d > 1 and c == ASH: c = SLATE                # the light comes from the right
+                elif far == 0 and 1 < d < 10 and c == SLATE: c = ASH
+                if up in (1, 2) and (up == 1 or (side < 3 or r.random() < .12)): c = DARK
+                if up == 0 or side == 0: c = INK if d or side else DARK
+                if side == 1 and up == 1 or far == 0 and up == 1: c = INK     # worn corners
+                pic[y+top, x] = c
+        if b-a > 14:                                                          # a chip and a chisel mark or two
+            for _ in range(2):
+                x = r.randrange(a+4, b-6); y = face(x)+r.randrange(3, 8); n = r.randrange(2, 5)
+                for j in range(n): pic[y+top, x+j] = SLATE if pic[y+top, x+j] == ASH else DARK
+    if x1 < pic.shape[1]:                                                     # the last joint, against the level stones, up to the very top
+        for y in range(face(x1), stones[-1][2]+1): pic[y+top, x1] = INK if y > face(x1) else DARK
 
 # ---- bits
 def slab(pic, x0, x1, y0, y1, c): pic[max(0, y0):y1, x0:x1] = c
