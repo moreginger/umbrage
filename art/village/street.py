@@ -406,28 +406,22 @@ def milestone(pic, x):
 #ddddsss#..##..#dddsssss#
 #dddddss##dsa###ddddssss#
 #########################''', K.KEY)
-def mould(pic, x):
-    """The clay mould of a bell, broken open in two after the casting. 64 wide. The near half has slumped to 24 high, and the other still stands, 44 high. One can see the shape of the bell inside."""
+def bell(pic, x):
+    """The first great bell they cast. It cracked as it cooled, so it was left here, still on the beam it was to hang from. 64 wide and 44 high. She pulls her brother up onto the beam, which is wide enough for two."""
     g = GROUND
-    for X, w, h, k in ((45, 18, 44, 0), (14, 13, 24, 1)):
-        for j in range(h):
-            z = j/h; out = w*np.interp(z, (0, .10, .5, .85, 1), (1., .98, .88, .76, .62)); d0 = 2 if k == 0 else -2; ins = w*np.interp(z, (0, .05, .16, .30, .60, .76, .87), (.88, .82, .60, .45, .39, .32, 0)) if z < .87 else 0
-            jag = (0, 0, 1, 1, 0, 2, 2, 1)[(j//2+k*3) % 8]
-            for i in range(-int(out)-1, int(out)+2):
-                u = (i+.5)/out
-                if abs(u) >= 1: continue
-                a = i+.5-(-d0); v = 2 if u > -.25 else 1; v = 3 if u > .62 and u < .92 else v; band = j % 11 in (7, 8)
-                if band: v = min(3, v+1) if j % 11 == 8 else 0                # rings of rope that held the clay together
-                elif (int(u*7+9)*5+j//4*3) % 11 == 0: v = max(1, v-1)
-                if abs(a) < ins+3-jag*.5 and ins: v = 3 if a > 0 and abs(a) > ins+1 else 2 if a > 0 else 0 if abs(a) < ins+1.5 else 1         # the broken edge
-                if j >= h-2: v = 3 if u > -.6 else 2
-                if abs(u) > 1-1.3/out or j == 0: v = 0
-                c = CLAY[v]
-                if ins and abs(a) < ins:                                      # inside: smooth, blackened, with the lines that were pressed into the bell
-                    e = ins-abs(a); c = SLATE if a < 0 and e < 1.6 and j > 2 else DARK if a < 0 and e < 5-(j % 7 == 3) else INK
-                    if int(z*h) in (int(.18*h), int(.70*h)) and a < ins*.4: c = SLATE if a < 0 else DARK
-                K.dot(pic, x+X+i, g-1-j, c)
-    K.rows(pic, x+24, g-7, '...##...\n..#wt#..\n.#dwwt#.\n#ddwwtt#\n#dddwwt#\n########\n', K.KEY); K.rows(pic, x+57, g-5, '..##..\n.#wt#.\n#dwwt#\n#ddww#\n######', K.KEY); K.rows(pic, x, g-3, '.##..\n#wt#.\n####.', K.KEY)
+    K.bell(pic, x+32, g-1, 34, 27, 203, 0, dither=.5)
+    crack = ((38, 1), (38, 4), (40, 7), (39, 10), (42, 13), (40, 16), (41, 19), (39, 22), (40, 25))       # up from its lip, with a piece out of the lip itself
+    for (x0, h0), (x1, h1) in zip(crack, crack[1:]):
+        for h in range(h0, h1): X = x+x0+(x1-x0)*(h-h0)//(h1-h0); K.dot(pic, X, g-h, INK); K.dot(pic, X+1, g-h, INK if h < 12 else ASH if h % 3 else TAN); K.dot(pic, X-1, g-h, DARK)
+    for h, l, r in ((1, 34, 43), (2, 35, 43), (3, 35, 42), (4, 36, 42), (5, 37, 41)):
+        for X in range(l, r): K.dot(pic, x+X, g-h, INK if X < r-1 else ASH)
+    K.timber(pic, (x+4, g-39), (x+60, g-39), 9, 216)                      # the beam: her feet are on its top edge
+    for X in (22, 38):                                                        # two iron straps hold the crown of the bell to it
+        for h in range(33, 45):
+            for i in range(5): K.dot(pic, x+X+i, g-h, INK if i in (0, 4) else ASH if h in (43, 37) and i == 2 else SLATE if i == 3 else DARK)
+    for X in (4, 58):                                                         # an iron band at each end, and the pin it was to turn on
+        for h in range(35, 44): K.dot(pic, x+X, g-h, INK); K.dot(pic, x+X+1, g-h, SLATE)
+    K.rows(pic, x+50, g-5, '...##..\n..#ta#.\n.#dwta#\n#ddwwt#\n#######', K.KEY); K.rows(pic, x+3, g-3, '.##..\n#wt#.\n####.', K.KEY)
 def road_cart(pic, x):
     """The wagon that was to take the great bell up to the tower. It never got there. 80 wide. Its bed is 46 high, and there is just room to slide under it."""
     g = GROUND
@@ -509,7 +503,7 @@ BARRED = -99                                                                  # 
 def pieces():
     P = {
      'lamp': lambda a: (lamp(a, 24, GLASS, 15), glass(a, 24, GLASS, 0)), 'barrel': lambda a: barrel(a, 16), 'cart': lambda a: cart(a, 0), 'frame': lambda a: frame(a, 0), 'hay': lambda a: hay(a, 0),
-     'fence': lambda a: fence(a, 0), 'milestone': lambda a: milestone(a, 0), 'road cart': lambda a: road_cart(a, 0), 'mould': lambda a: mould(a, 0)}
+     'fence': lambda a: fence(a, 0), 'milestone': lambda a: milestone(a, 0), 'road cart': lambda a: road_cart(a, 0), 'cracked bell': lambda a: bell(a, 0)}
     out = {}
     for n, draw in P.items(): a = np.zeros((HGT, WID), int); draw(a); a[GROUND:] = 0; out[n] = a
     return out

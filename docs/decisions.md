@@ -213,6 +213,11 @@
 | 2026-12-30 | The racing skull keeps its jaw open, moves in every update, and has fog under it instead of thorns | It moved in every second update, which looked uneven |
 | 2026-12-30 | The racing skull bobs, draws back a little and gathers speed, without a pause | It hung still for two seconds and then went at full speed at once |
 | 2026-12-30 | The fog is violet-grey, is low, and tails off behind. It is a chain of swirls that roll back, each into the next one's place, in 16 pictures, over the full 64 pixels. It takes four sprites. The skull is smeared by its speed, without streaks. Tim chose it from ten sketches | The first fog hardly showed against the tower, and didn't move well. In the next one, a swirl disappeared each time round, and the one after rose too high in front |
+| 2026-12-30 | The beast's low lunge is switched off for now | It came so rarely that nobody learnt the answer, and the racing skull already chases her off the ground |
+| 2026-12-30 | The blow from above is as quick as the normal one. Shards can be parried for a third of a second, like every blow | Its arms were up for so long that people pressed too early, and one window for everything is easier to learn |
+| 2026-12-30 | In the fights at the stable and the gate the beast stays when her brother saves her, and gives her about a second and a half once she is up | Tim's request, from his play test |
+| 2026-12-30 | While she is up on the tower, the beast throws twice before it leaps, at 45 degrees at most | It never threw at her there |
+| 2026-12-30 | A cracked bell on its beam instead of the two halves of a clay mould | The low half was too narrow for the two of them, so she was pushed into the high one, and nobody could tell what a mould was |
 
 ## Open
 

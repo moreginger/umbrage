@@ -31,7 +31,7 @@ def vaults():
 VA = vaults()
 CELLARS = [('fire', 1088), ('empty', 1408), ('roots', 1856), ('casks', 2048), ('flooded', 2368), ('bones', 2688), ('empty', 3008)]
 for k, x in CELLARS: y = 60+g+10-int(high[x]); full[y:y+50, x:x+64] = VA[k]
-STREET_RUN = [('fence', -32), ('store', 64), ('hay', 192), ('oak', 224), ('fence', 480), ('small tree', 704), ('cart', 512), ('barn', 576), ('hay', 800), ('mould', 896), ('barrel', 1024),
+STREET_RUN = [('fence', -32), ('store', 64), ('hay', 192), ('oak', 224), ('fence', 480), ('small tree', 704), ('cart', 512), ('barn', 576), ('hay', 800), ('cracked bell', 896), ('barrel', 1024),
  ('low', 1056), ('lamp', 1200), ('town', 1264), ('great', 1472), ('small tree', 1840), ('longer', 1712), ('barrel', 1920), ('home', 1952), ('lamp', 2128), ('broken', 2176), ('fence', 2368), ('lamp', 2448), ('road cart', 2512),
  ('frame', 2608), ('hay', 2752), ('low', 2800), ('burnt', 2928), ('store', 3136), ('milestone', 3296), ('oak', 3296), ('fence', 3584), ('keep', KEEP)]
 solid = lambda l, r, h, b=0: (l, r, h, b, S.SOLID)
@@ -39,7 +39,7 @@ ledge = lambda l, r, h: (l, r, h, h-8, S.LEDGE)
 LOW, WALL = kit.LOW, kit.WALL
 ACROSS = [solid(8, 168, LOW, WALL), solid(8, 18, WALL, S.BARRED), solid(158, 168, WALL, S.UNDER)]
 STAND = {'town': [ledge(BEAM[0]+4, BEAM[1]-4, g-BEAM[2])], 'keep': [ledge(a+16, min(b, 400)+16, keep.PANEL) for a, b in keep.WALK], 'low': [ledge(18, 126, LOW)], 'barrel': [ledge(8, 24, 24)], 'cart': [ledge(4, 66, 30)], 'frame': [ledge(6, 102, 59)], 'hay': [ledge(8, 40, 31)], 'barn': ACROSS, 'home': ACROSS,   # nobody can stand on the stone with the tower's lamp: a jump from there would take her out of the picture
- 'road cart': [solid(4, 76, 46, S.UNDER)], 'store': [solid(10, 86, 82, S.UNDER)], 'mould': [solid(2, 28, 24), solid(28, 62, 44)]}      # what she can stand on or has to get past. She can only just reach a roof 112 high from something that stands next to it, and the highest ones not at all. Nor the one after the house across the street, where she has to come down to let her brother in
+ 'road cart': [solid(4, 76, 46, S.UNDER)], 'store': [solid(10, 86, 82, S.UNDER)], 'cracked bell': [solid(5, 59, 44)]}      # what she can stand on or has to get past. She can only just reach a roof 112 high from something that stands next to it, and the highest ones not at all. Nor the one after the house across the street, where she has to come down to let her brother in
 HOUSES = ('barn', 'longer', 'home', 'low')
 DEEPER = np.arange(16); DEEPER[[S.ASH, S.TAN, S.WOOD, S.DARK]] = [S.WOOD, S.WOOD, S.DARK, S.INK]
 def behind_roof(pic, x, a, e, later):

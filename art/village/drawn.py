@@ -160,8 +160,9 @@ def wheel(pic, cx, cy, R, seed, spokes=8, rim=4, ground=None, turn=.2):
                 if abs(off) <= half: up = off*(1 if math.cos(a) > 0 else -1); c = TAN if up < -.35 and lit > -.3 else WOOD if up < .6 else DARK
                 elif abs(off) <= half+.75 and off*(1 if math.cos(a) > 0 else -1) > 0: c = INK
             if c is not None: dot(pic, X, Y, c)
-def bell(pic, cx, foot, tall, wide, seed=0, mouth=3, ramp=(INK, DARK, WOOD, TAN, ASH), light=0.0):
-    """A bronze bell. foot: the line of its lip. wide: half of its width there. mouth: how far one sees up into it."""
+def bell(pic, cx, foot, tall, wide, seed=0, mouth=3, ramp=(INK, DARK, WOOD, TAN, ASH), light=0.0, dither=0.0):
+    """A bronze bell. foot: the line of its lip. wide: half of its width there. mouth: how far one sees up into it. dither: how far one shade reaches into the next, in shades."""
+    grit = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
     prof = lambda z: wide*np.interp(z, (0, .05, .11, .20, .34, .55, .74, .86, .94, 1), (1, .985, .90, .78, .685, .61, .565, .52, .40, .20))
     top = foot-tall
     for Y in range(top, foot+1):
@@ -169,6 +170,7 @@ def bell(pic, cx, foot, tall, wide, seed=0, mouth=3, ramp=(INK, DARK, WOOD, TAN,
         for i in range(-W, W):
             u = (i+.5)/w; k = np.interp(u, (-1, -.84, -.62, -.38, -.10, .12, .30, .40, .54, .66, .84, 1), (.4, .9, 1.2, 1.6, 2.05, 2.5, 3.0, 3.9, 3.9, 3.0, 2.1, 1.3))+light
             if z > .86: k -= .5*(1-u)
+            k += dither*((grit[Y % 4][(cx+i) % 4]+.5)/16-.5)
             v = int(round(k))
             for at in (.155, .24, .69, .80):                                  # raised lines around it: light above, dark below
                 d = (z-at)*tall

@@ -31,7 +31,7 @@ static void changes(WORD x) {                                    // the tiles of
     UWORD slot = (UWORD)x >> 4 & (SLOTS - 1), q = (section_at(slot) << 4) + (x & 15), w = works[slot], *to = ring + (x & (RING - 1)) * MAP_ROWS;
     for (const struct Move *m = tile_moves + move_first[q], *end = tile_moves + move_first[q + 1]; m != end; m++) {
         if (m->why == BY_WIND) continue;
-        if (m->why == BY_OPENING) { if (w & UNBARRED) to[m->row] = m->tile[1]; continue; }
+        if (m->why == BY_OPENING) { to[m->row] = m->tile[w & UNBARRED ? 1 : 0]; continue; }
         if (m->why == BY_LIGHTING) { to[m->row] = m->tile[shines]; continue; }
     }
 }

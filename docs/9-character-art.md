@@ -142,7 +142,7 @@ An arm looks glued on when it has a dark line all round it, one even tone, and a
 
 Added on 2026-12-24. The poses are `DIVE`, `HURL`, `SKIM` (the low throw) and `STIR` in [`spirit.py`](../art/beast/spirit.py), and what it throws is in [`thrown.py`](../art/beast/thrown.py).
 
-| | High lunge | Dive, only in the village |
+| | High lunge | Dive, only in the village, switched off since 2026-12-30 |
 |---|---|---|
 | She has to | Duck or slide under it | Jump it, get up on something, or back away |
 | Warning, 2 poses | It springs off the ground and hangs there, head down, in the dive's first two poses. Tim liked how clearly those announce the attack, so since 2026-12-29 they serve for both | It crouches, as before a leap |

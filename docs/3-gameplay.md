@@ -35,7 +35,7 @@ The beast goes for whichever of the two is nearer. If she stands out of its reac
 - **Its claws pass over her if she ducks or slides.** The second time in a row that she ducks them, it springs away and leaps, so staying down isn't safe.
 - **From the fight at the cave on, it kicks her away if she stays close to it,** above all if she is ducked: after she ducks its claws, after a blow of hers from down there, or if she only sits there. That does no harm, but it puts her out of reach. Her blows don't stop it.
 - **In the chase it gives notice.** It growls 2 seconds before it shows itself. Then it walks into view and stops for a roar, and goes for nobody until that is over. That leaves her at least 3.4 seconds to get back to her brother.
-- **From further off it lunges.** It springs up and hangs in the air for a moment with its head down, flashes orange, then shoots at her horns first, at the height of her head. That can't be parried: duck or slide under it. In the village there is also [a dive](#the-beast-in-the-village), which has to be jumped.
+- **From further off it lunges.** It springs up and hangs in the air for a moment with its head down, flashes orange, then shoots at her horns first, at the height of her head. That can't be parried: duck or slide under it.
 - **It leaps when she is up out of its reach,** or when something is in the way. It crouches for about two thirds of a second first, without a flash. The leap itself hurts nobody. Near the top it draws its arm back, and as it lands it rakes down in front of itself: that swipe is the attack, and can be parried. It comes down just short of where she was when it crouched, so moving away, or running under it, gets her clear.
 - **After a lunge or a leap it needs about half a second to recover,** which is the time to strike.
 
@@ -107,7 +107,7 @@ This is the simple version, chosen for now. The alternative was to let the final
 
 - **Four versions of her:** unhurt, leg, arm, and both. Only one is in memory at a time. The leg mostly changes running, jumping and landing, and the arm changes the bow, so "both" can largely combine the other two.
 - The sickle and the parry are never weakened, nor is the slide, so she always has a dependable way to fight and to avoid an attack.
-- *(To check)* The lower jump would only just clear the beast's dive.
+- *(To check)* The lower jump would only just clear the beast's dive, if that comes back.
 
 Rules to hold to:
 
@@ -172,13 +172,15 @@ The outline was agreed on 2026-12-25. The details and all numbers are *(proposed
 ### The beast in the village
 
 - **It isn't there at the start.** The forest's roar is heard, and then nothing happens for about 7 seconds.
-- **It dives at her, head down,** and flicks its horns up at the end. She has to jump it. If she ducks, it tosses her into the air. It likes to do this to someone who is crouching.
+- **The dive is switched off for now** (`LOW_LUNGES` in `src/beast.h`): a lunge along the ground, head down, that has to be jumped. It came so rarely that nobody could learn the answer, and the racing skull already chases her off the ground.
 - **It sometimes throws low,** a single shard along the ground. Ducking doesn't help: parry it, jump it or get out of the way.
-- **Its swipes come in twos,** so one parry isn't enough.
+- **Its swipes come in twos,** so one parry isn't enough. The second comes from above and can't be ducked. It is as quick as the first, with the same parry window.
 - **It runs along the roofs and drops on her.** Falling straw shows where. It also leaps up at her when she stays on something out of its reach.
 - **At the gate its skull comes off.** Its body disappears, and the skull hangs at the height of its head with its jaw dropping wide open. It never hangs still: it draws back a little, gathers speed and races along to the edge of the view with its jaw still open, and floats up and down by 3 pixels all the while. It flashes orange as it comes off, and again as it starts forwards. From close by it draws back for longer, so that there is time to climb: a test player who reacts after a quarter of a second was hit 10 times in 40, and 23 in 40 when the skull hung still for two seconds first. It goes over low fog that curls over under the jaw and rolls back into a long tail. In the warning the fog comes up out of the ground. It can't be parried, hit or jumped: she has to climb onto the ledge of the tower, at its corner or beside the arch. Its body comes back where the skull ends up, and then it needs a moment to recover.
 - **Saved for the tower:** it vanishes, and strikes from her other side, or from the same one if her brother or a wall is in the way there. Its body goes first, and the skull hangs there for a moment. Then the skull and a raised claw come out of nothing, and the rest of it follows. She can turn and parry that. Built, but switched off in the first two stages.
 - **It still throws its shards,** which she can parry, but not the whirl.
+- **On the tower's ledge she isn't safe from the shards.** While the beast is after her it mostly throws, twice before it leaps up to her. It never throws at more than 45 degrees: if she is too steeply above it, it springs back first to make room.
+- **In the fights at the stable and the gate, a rescue doesn't drive it off.** When her brother saves her with the torch, it reels, springs back and keeps its distance until she is up, and for about a second and a half after that. Then the fight goes on.
 - It keeps its high lunge and its leap. Its claws are red instead of green. *(To try, and judge by how it looks. It should be a deep red, well away from the orange that means an attack can't be parried.)*
 
 ### The fight at the stable
@@ -199,7 +201,7 @@ The second house, further on, is as it was: over the roof, and let him in.
 
 **This village cast bells, and believed that the sound of a bell guides the dead home.** Nobody says so. It is in what is left behind, so that the houses aren't just any burnt houses:
 
-- **In the street:** a mould for a bell on the slope, a bell-shaped hole where one was dragged out of a house, and the wagon it was loaded on. Here and there an arched cellar opens under the street, with roots that have broken through, water with something in it, a stack of skulls, casks, stairs or a furnace that is still lit.
+- **In the street:** a great bell on the slope that cracked in the casting, still on its beam, which she pulls her brother up onto, a bell-shaped hole where one was dragged out of a house, and the wagon it was loaded on. Here and there an arched cellar opens under the street, with roots that have broken through, water with something in it, a stack of skulls, casks, stairs or a furnace that is still lit.
 - **Behind it:** kilns like bottles, a tall frame where a bell was hung to hear how it rang, a loft with clay bells drying, the hall where the bronze was poured, and small bells on crooked poles over the poor houses.
 
 The village stands on a hill. The street rises twice, 32 pixels into the village and 16 up to the tower. The view goes up with it, so the edge of the street stays where it is on the screen, and the courses of the wall below it stay level. The background goes from the valley to the roofs seen from above.
@@ -283,7 +285,7 @@ Charging on the ground is a commitment: she stops because there is an opening, o
 | Issue | Proposed answer |
 |---|---|
 | Telling a tap from a hold | Fire let go within a sixth of a second is a tap. She keeps moving until it is decided |
-| When the parry takes effect | A blow that lands within a sixth of a second of pressing fire is parried, and she turns to face it. For over half a second after that, a new press doesn't count, so hammering the button isn't a shield. On the ground only |
+| When the parry takes effect | A blow that lands within a third of a second of pressing fire is parried, and she turns to face it. That goes for every blow and for the shards. For over half a second after that, a new press doesn't count, so hammering the button isn't a shield. On the ground only |
 | Feel | Small allowances for late jumps and early button presses |
 
 ### Stopped by an obstacle

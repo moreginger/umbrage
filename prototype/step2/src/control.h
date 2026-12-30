@@ -13,7 +13,7 @@ enum {
     TAP = 5,                                                              // fire let go within this long is a tap, for the sickle. Any longer and she draws the bow
     STRIKE = 14, SWEPT = 6, REACH = 32, LUNGE = PX(3), GLIDE = 3,   // the sickle: how long a swipe takes, how much of that is the follow-through, its reach, the step into it, and how fast it slows her
     THORN_FAST = PX(1.25),                                                // pushing through brambles
-    PARRY = 9, IN_TIME = 10, STICK_TIME = 6, TOO_SOON = 12,                                // the parry is a press of fire just before a blow lands: how long it takes, how long before the blow still counts, which is from when the beast's arm goes back, how long before a stick hits, and how long after that a new press doesn't, so hammering the button isn't a shield
+    PARRY = 9, IN_TIME = 10, TOO_SOON = 12,                                // the parry is a press of fire just before a blow lands: how long it takes, how long before the blow still counts, which is from when the beast's arm goes back, and how long after that a new press doesn't, so hammering the button isn't a shield
     LEANS = 28, BREATH = 9,                                               // stopped by an obstacle: the least height she can lean on, and how long each of the 3 pictures of a breath lasts
     HURT = 14, SAFE = 30, THROWN = PX(3.5), TOSSED = PX(3), STEADY = 4,               // being hit: how long she can't act, how long nothing can hit her after that, how fast she is thrown back, how fast she goes up if she was in the air, and how fast she stops on the ground
     WHIRL = 11,                                                           // how long she takes to turn round at a run, for the pictures only
@@ -181,7 +181,7 @@ static void thrown_fly(void) {
         if (!s->life) { cue(C_ARROW_WOOD); breaks(x, y, s->vx); continue; }
         if (lad_meets(x, 12, y - TALL, y)) { s->life = 0; continue; }
         if (!open || d >= STICK_NEAR || d <= -STICK_NEAR || y < h || y > h + tall) continue;
-        s->life = 0; if (her.guard <= TOO_SOON + IN_TIME - STICK_TIME && her.guard > TOO_SOON) her.guard = TOO_SOON; if (parries(x - s->vx * 4)) breaks(x, y, s->vx); else hit(x - s->vx * 4);
+        s->life = 0; if (parries(x - s->vx * 4)) breaks(x, y, s->vx); else hit(x - s->vx * 4);
     }
 }
 static void hit(WORD from) {                                              // from: where the blow comes from. She turns to face it and is thrown back, and loses her shot, her swing or her grip
