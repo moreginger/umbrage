@@ -246,35 +246,22 @@ LEAN_OVER = [dict(hip=(-8, -32), sh=(4, -50), hd=(15, -52), ha=34, jaw=6, nh=(5,
              dict(hip=(-12, -30), sh=(8, -38), hd=(20, -33), ha=48, jaw=12, nh=(11, -9), na=80, fh=(27, -13), fa=60, hf=(-12, 0), ff=(2, 0), curve=(-2, -4)),
              dict(hip=(-13, -29), sh=(9, -32), hd=(21, -24), ha=50, jaw=26, nh=(10, -7), na=60, fh=(28, -9), fa=50, hf=(-13, 0), ff=(1, 0), curve=(-1, -5))]
 def ghosts(D): return [stand(dict(D, ghost=1), walk=PHASE[5]), claw(dict(D, ghost=2), 1)]
-# Its skull by itself, at the height of its head. First the jaw drops wide open and the head tips back, and it stays like that: the warning. Then it races along and snaps, with streaks behind it.
-# Thorns shoot up from the ground under it, and sink back behind it. They stay where they are as it moves on by RACES in each picture, so there are as many of them to a round of the pictures as fit exactly
-RACES, THORNS = 13, 10                                                        # RACES is SKULL_STEP in beast.h
+# Its skull by itself, at the height of its head, with the jaw wide open and the head tipped back. Alone it is the warning. Then it races along, with fog.py under it
+SMEAR, SOFT = 21, 18                                                           # how far it is smeared as it races, and how much of the back of it goes soft
 def bare_skull(D, jaw, ha):
     D = dict(D, bare=1); s = Pic(D['size']); s.edge = D.get('edge', OWN); s.sunny = D['ramp']; head_skull(s, P(*D['hd']), ha, jaw, D); return s.done(D['rim'])
-def streaks(a, k):
-    rnd = lambda i: (math.sin(k*127.1+i*311.7)*43758.5453) % 1
-    for i, (h, x) in enumerate(((56, 0), (51, -1), (46, 1), (41, 7))):
-        x -= int(5*rnd(i))
-        for d in range(min(x+32, 17+int(16*rnd(i+7)))):
-            if d > 16 and (d+k) % 3 == 0: continue
-            if not a[OY-h, OX+x-d]: a[OY-h, OX+x-d] = OWN if d < 11 else LIT
-def thorns(k):
-    a = np.zeros((H, W), int); gap = 4*RACES/THORNS; rnd = lambda i, z=0: (math.sin(i % THORNS*127.1+z*311.7)*43758.5453) % 1; x0 = OX+13; out = []
-    for i in range(-20, 40):
-        d = k*RACES-i*gap-rnd(i)*3                                             # how far behind the jaw it is
-        if -9 < d < 45: e = (40*math.sin(math.pi/2*(d+9)/15)**1.6 if d < 6 else 40*math.exp(-(d-6)/19))*(.55+.6*rnd(i, 1)); out.append((rnd(i, 3), d, e, .42+.35*rnd(i, 2), 1.6+2.2*min(1, e/26)))
-    for _, d, e, lean, w in sorted(out):
-        for h in range(int(e) if e >= 3 else 0):
-            u = h/e; r = w*(1-u)**.8; c = x0-d+lean*h*(.35+.65*u)
-            for x in range(math.floor(c-r), math.ceil(c+r)+1):
-                q = (x-c)/max(r, .6)
-                if abs(q) <= 1.15 and OX-32 <= x < OX+32: a[OY-1-h, x] = INK if q < -.75 else WOOD if q < -.05 else OWN if d < 24 and (q >= .8 or u > .6) else MID
-    return a
-def skulls(D):
-    """The jaw on its way down, wide open, and then the ones with the thorns."""
-    out = [bare_skull(D, 44, -16), bare_skull(D, 74, -32)]
-    for k, (jaw, ha) in enumerate(((74, -32), (48, -26), (18, -14), (48, -26))): q = bare_skull(D, jaw, ha); q = np.where(q > 0, q, thorns(k)); streaks(q, k); out.append(q)
+SEEN = {INK: (17, 0, 17), OWN: (255, 238, 204), MID: (187, 136, 85), LIT: (136, 136, 153), DARK: (51, 34, 85), WOOD: (102, 68, 34), SUN: (238, 187, 102)}      # about how these colours look by the tower
+def smeared(one):
+    """What a shutter left open would show: the skull averaged over the way it came, as dots where that is thin. The horns and the back of the head go soft too, and the face stays sharp."""
+    solid = one > 0; rgb = np.zeros(one.shape+(3,)); x0 = np.where(solid.any(0))[0].min(); out = one.copy()
+    for c in np.unique(one[solid]): rgb[one == c] = SEEN.get(int(c), SEEN[MID])
+    over = sum(np.roll(solid*1., -q, 1) for q in range(SMEAR))/SMEAR; mean = sum(np.roll(rgb, -q, 1) for q in range(SMEAR))/SMEAR/np.maximum(over, 1e-6)[..., None]
+    for y, x in zip(*np.where(over > 0)):
+        b = BAYER[y % 4][x % 4]
+        if (x >= x0+15 or b < (x-x0)/SOFT) if solid[y, x] else min(.82, over[y, x]*1.25) < b*.9+.04: continue
+        m = mean[y, x]*1.06+(b-.5)*34; out[y, x] = min((OWN, MID, LIT, WOOD, DARK), key=lambda c: sum((m-SEEN[c])**2))
     return out
+def skulls(D): one = bare_skull(D, 74, -32); return [one, smeared(one)]
 # The second blow of a pair comes down from above, so ducking doesn't help: both arms up over its head, then down onto the ground in front
 OVER = [dict(hip=(-5, -30), sh=(2, -51), hd=(9, -54), ha=-14, jaw=14, nh=(-3, -69), na=-125, fh=(15, -68), fa=-70, hf=(-10, 0), ff=(8, 0)),
         dict(hip=(-1, -26), sh=(13, -39), hd=(22, -38), ha=24, jaw=24, nh=(29, -9), na=60, fh=(24, -11), fa=65, hf=(-10, 0), ff=(11, 0), sweep=70)]

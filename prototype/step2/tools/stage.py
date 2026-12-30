@@ -40,7 +40,7 @@ def changes(b, c): return (np.frombuffer(b, np.uint8) ^ np.frombuffer(c, np.uint
 right = heroine('hero')
 parts = {'samples': rd('samples')+rd('effects'), 'right': right, 'lines': b''.join(rd('lines')[k::4] for k in range(4)), 'guards': guards(rd('guards')), 'lent': rd('lent'), 'left': changes(heroine('hero_left'), mirrored(right)), 'beast': figures('beast'),
          'brother': figures('brother'), 'music': rd('music')}
-parts['forest_more'] = figures('beast', 'forest'); parts['village_more'] = figures('beast', 'village'); parts['forest_sound'] = rd('brambles')
+parts['forest_more'] = figures('beast', 'forest'); parts['village_more'] = figures('beast', 'village'); parts['forest_sound'] = rd('brambles'); parts['village_fog'] = rd('village_fog')
 STAGES = 'forest', 'village'                                                   # then what belongs to one stage
 for n in STAGES: parts.update({n+'_tiles': tiles(rd(n+'_tiles')) if n == 'forest' else rd(n+'_tiles'), **({n+'_back': picture(rd(n+'_back'), int(re.search(r'BACK_W=(\d+)', A)[1])//8, 2)} if n == 'forest' else {}), n+'_tables': rd(n+'_tables'), n+'_map': rd(n+'_map')[0::2]+rd(n+'_map')[1::2]})
 def pack(n):

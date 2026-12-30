@@ -22,7 +22,6 @@ The stage starts by itself when it has loaded. Press fire on the last page to go
 | Hold fire | Draw the bow. The stick aims. On the ground she stops, in the air the jump carries on |
 | Hold down at the edge of a rock or log, with her brother at the foot of it | Pull him up. It goes by itself once it starts. Moving away from him, or a press of fire, lets go |
 | Let go of fire after a hold | Shoot |
-| Stick just after letting go of fire | Turns the arrow towards the stick. She keeps it on the string for a moment, to give time to move the stick. Holding the stick where she was aiming leaves the arrow alone |
 
 | Key | Changes |
 |---|---|
@@ -39,7 +38,6 @@ The stage starts by itself when it has loaded. Press fire on the last page to go
 **The village is one fixed street,** 17 sections of 256 pixels long: farms, the main street, the road to the tower, and [the fight at its gate](../../docs/3-gameplay.md#stage-2-the-village). How it starts, and the claws in the door at the end, are still to come, and it borrows the forest's music. `make EXTRA=-DSTAGE=1` starts in it.
 
 - **A barn and a house across the way** stop her brother. She goes over the roof, crawls back in under the jammed back door, and walks into the front door to push it open (`BAR_FOR` in `src/village.h`).
-- **An arrow brings down a hanging lamp.** The beast won't cross the burning oil (`FIRE_FOR`), and takes a hard blow if the lamp lands on it.
 - **A grain store and a wagon** can be crawled or slid under.
 - **From the last slope to the gate** the beast goes for her brother all the time (`ESCORT`).
 - **The street climbs** 32 pixels into the village and 16 up to the tower. `RISES` in [`road.py`](../../art/village/road.py) says where, and `STREET_RUN` what stands along it.
@@ -73,7 +71,7 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 | `src/brother.h` | What her brother does, and how she pulls him up |
 | `src/rules.h` | What wins and loses a stage, with its settings |
 | `src/journey.h` | The course of a stage: the last blow at its end, and the page after it |
-| `src/village.h` | Barred doors, falling lamps, and the settings of the fight at the gate |
+| `src/village.h` | Barred doors, and the settings of the fight at the gate |
 | `src/siege.h` | The fight at the gate |
 | `src/tower.h` | Unpacks the tower on the way to it, moves its gate, and fades the light to the moon's |
 | `src/sky.h` | The village's sky: smoke from what burns in the street, the river crossing, and embers |
@@ -81,7 +79,7 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 | `src/bot.h` | A test player, to measure how hard the stage is. Only in builds made with `EXTRA=-DBOT`, which need 1 MB of expansion in the emulator (`--slow_memory=1024`) |
 | `src/main.c` | The engine, cut down from step 1 to its recommended version, with small changes to the drawing order |
 | `src/sections.h` | Puts the sections of the stage in order, and the grass on them |
-| `src/breeze.h` | Moves the leaves and grass, and redraws brambles, gates and lamps when they change |
+| `src/breeze.h` | Moves the leaves and grass, and redraws brambles and gates when they change |
 | `src/pips.h` | Her hearts, drawn in the earth by her own sprites |
 | `src/music.h` | Plays the music |
 | `src/voices.h` | Plays the sound effects, and mixes them into the drums |

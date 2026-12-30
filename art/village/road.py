@@ -21,7 +21,6 @@ def make():
         return cut(f)
     out['barn open'], out['home open'] = opened(True), opened(False)
     for k in range(4): a = out['lamp'].copy(); S.glass(a, 24, GLASS, k); out[f'lamp {k}'] = a
-    b = blank(); lamp(b, 24, GLASS, 15); part = (slice(GLASS-13, GLASS+8), slice(16, 33)); b[part] = np.where(np.isin(out['lamp'][part], (INK, SLATE, TAN, EMBER, WOOD)) & (np.abs(xx[part]-24) < 8) & (yy[part] > GLASS-12), 0, b[part]); b[g:] = 0; out['lamp down'] = b
     out['beam'] = BEAM; return out
 A = pickle.load(open(CACHE, 'rb')) if os.path.exists(CACHE) else {}
 if A.pop('stamp', None) != stamp(): A = make(); pickle.dump({**A, 'stamp': stamp()}, open(CACHE, 'wb'))
@@ -75,7 +74,7 @@ seat(full, STREET_RUN, edges, high); pic = paint(STREET_RUN, full, high)
 TALL = slice(60-S.PAD+UP, 60-S.PAD+UP+HGT+2*S.PAD)                               # the lines that the map has
 class Section:
     lawn = [None]*16; group = 0
-    def __init__(s, pic, x, lev): s.tall = pic[TALL, x:x+SEC]; s.pic = s.tall[S.PAD:-S.PAD]; s.x = x; s.edges = [lev(x+16*i)+UP for i in range(17)]; s.boxes = []; s.lamps = []
+    def __init__(s, pic, x, lev): s.tall = pic[TALL, x:x+SEC]; s.pic = s.tall[S.PAD:-S.PAD]; s.x = x; s.edges = [lev(x+16*i)+UP for i in range(17)]; s.boxes = []
 SECTIONS = []
 def sections():
     if SECTIONS: return SECTIONS
@@ -83,7 +82,6 @@ def sections():
     for n, x in STREET_RUN:
         for l, r, h, b, kind in STAND.get(n, []):
             s = SECTIONS[(x+l)//SEC]; e = int(high[x+(l+r)//2])+UP; s.boxes.append((x+l-s.x, x+r-s.x, h+e, b if b == S.BARRED else b+e if b or kind == S.LEDGE else 0, kind))
-        if n == 'lamp': s = SECTIONS[(x+24)//SEC]; assert not s.lamps; s.lamps.append(x+24-s.x)
     base, h0 = road([0]*17, 400, 60); last = [('barrel', 32), ('fence', 224)]; seat(base, last, [0]*17, h0); SECTIONS.append(Section(paint(last, base, h0), 0, lambda x: 0)); return SECTIONS      # the last one is what is behind her at the start
 def cells():
     """The tiles that change: for each section, (column, row and what changes it, the tile for each pose)."""
@@ -96,7 +94,7 @@ def cells():
                 t = [p[y*16:y*16+16, x*16:x*16+16].astype(np.uint8).tobytes() for p in pics]; out[x//16].append((x % 16, int(y)+why*256, t+[t[-1]]*(4-len(t))))
     swap = lambda i, n: paint(STREET_RUN[:i]+[(n, STREET_RUN[i][1])]+STREET_RUN[i+1:], full, high)
     for i, (n, x) in enumerate(STREET_RUN):
-        if n == 'lamp': differ([swap(i, f'lamp {k}') for k in range(4)], S.WIND); differ([pic, swap(i, 'lamp down')], S.BREAKS)
+        if n == 'lamp': differ([swap(i, f'lamp {k}') for k in range(4)], S.WIND)
         if n in ('barn', 'home'): differ([pic, swap(i, n+' open')], S.OPENS)
     a = A['keep']; b = a.copy(); x0, x1, top = keep.GAP[0]+16, keep.GAP[1]+16, keep.GAP[2]
     for Y in range(top+1, g-3):
@@ -106,13 +104,13 @@ def cells():
             if v == 4 or u == 8 or d > 19: continue
             lit = 1.0-d/16+.22*(v == 3 or u == 7); b[Y, X] = EMBER if lit > S.DITHER[Y % 4][X % 4] else DARK if d < 16 else INK
     # her brother behind the hay in the barn, with his torch: a red glow on the boards behind it, and along the top of the hay
-    i = [n for n, _ in STREET_RUN].index('barn'); a2 = A['barn']; c = a2.copy(); hay = lambda X: max(0, 1-((X-84)/29)**2)**.55*26
-    for X in range(64, 120):                                                   # the open door covers what is left of there
+    MID_HAY = 92; i = [n for n, _ in STREET_RUN].index('barn'); a2 = A['barn']; c = a2.copy(); rough = S.N(4, 99, 311); hay = lambda X: max(0, 1-((X-MID_HAY)/29)**2)**.55*(26+5*(rough[g-20, X]-.5))      # the same heap as in street.barn
+    for X in range(66, 124):                                                   # the open door covers what is left of there
         top = g-hay(X)
         for Y in range(g-58, g-5):
-            d = math.hypot(X+.5-84, (Y-g+24)*1.05); lit = 1.12-d/31; t = S.DITHER[Y % 4][X % 4]
+            d = math.hypot(X+.5-MID_HAY, (Y-g+24)*1.05); lit = 1.12-d/31; t = S.DITHER[Y % 4][X % 4]
             if Y < top+4 and a2[Y, X] in (INK, DARK) and lit > t: c[Y, X] = EMBER if lit-.18 > t else DARK if a2[Y, X] == INK else WOOD
-            elif 0 <= Y-top < 3 and abs(X-84) < 24 and a2[Y, X] and (X+Y) % 2: c[Y, X] = EMBER
+            elif 0 <= Y-top < 3 and abs(X-MID_HAY) < 27 and a2[Y, X] and (X+Y) % 2: c[Y, X] = EMBER
     A['barn glow'] = c; opens = [{(q[0], q[1] % 256) for q in o if q[1] >> 8 == S.OPENS} for o in out]; differ([pic, swap(i, 'barn glow')], S.LIGHTS); assert not any((q[0], q[1] % 256) in p for o, p in zip(out, opens) for q in o if q[1] >> 8 == S.LIGHTS)      # a tile can change for one reason only
     A['keep lit'] = b; k = len(STREET_RUN)-1; differ([pic, paint(STREET_RUN[:-1]+[('keep lit', KEEP)], full, high)], S.LIGHTS)
     # the lamp on the tower flickers too
@@ -141,4 +139,4 @@ def use():
     done = cells(); W.STOPS, W.sections, W.cells, W.LINES = GOLD_STOPS, sections, lambda: done, HGT+MOST_RISE
 if __name__ == '__main__':
     use(); q = sections(); f = lambda ss: {a[y:y+16, x:x+16].astype(np.uint8).tobytes() for a in ss for y in range(0, 288, 16) for x in range(0, 256, 16)}
-    print(len(f(s.tall for s in q)), 'tiles', [len(s.boxes) for s in q], [len(c) for c in W.cells()], [s.lamps for s in q])
+    print(len(f(s.tall for s in q)), 'tiles', [len(s.boxes) for s in q], [len(c) for c in W.cells()])

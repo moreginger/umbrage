@@ -6,7 +6,7 @@ The technology is chosen in [Technical](8-technical.md), which also [defines ste
 
 **Step 1 passed in an emulator on 2026-12-21** ([results](8-technical.md#results)).
 
-**Step 2 is [built](../prototype/step2/README.md) and has been played once, with changes made since** (2026-12-21). It also has the controls of step 3: the bow, aftertouch, the sickle and the parry, against a beast that moves but doesn't attack. Whether they are enjoyable is for a person to judge.
+**Step 2 is [built](../prototype/step2/README.md) and has been played once, with changes made since** (2026-12-21). It also has the controls of step 3: the bow, the sickle and the parry, against a beast that moves but doesn't attack. Whether they are enjoyable is for a person to judge.
 
 **It now has a whole first stage that can be won or lost** (2026-12-23), which covers most of steps 4 and 5: see [the rules](3-gameplay.md#winning-and-losing-a-stage). The wounds of step 6 are only named at the end.
 
@@ -18,7 +18,7 @@ Pass marks are *(Proposed)*.
 |---|---|---|---|
 | 1 | **Three figures at once.** All three move and overlap over a scrolling, layered background | Motion stays smooth, at the frame rate chosen in [Constraints](2-constraints.md), in the worst case: all three overlapping while scrolling | Decide what to cut from the measurements |
 | 2 | **Moving.** Run, jump, slide and crawl, with trailing hair | Moving around an empty stage is enjoyable on its own. The hair doesn't cost smoothness | Adjust speeds and timing |
-| 3 | **Aiming and weapons.** Stop to aim, bow, aftertouch, sickle and parry, against a target that moves but doesn't attack | New players hit what they aim at within a few minutes, and tapping for the sickle or holding for the bow never gives them the wrong one | Simplify aftertouch first, then change how long a tap can last |
+| 3 | **Aiming and weapons.** Stop to aim, bow, sickle and parry, against a target that moves but doesn't attack | New players hit what they aim at within a few minutes, and tapping for the sickle or holding for the bow never gives them the wrong one | Change how long a tap can last |
 | 4 | **The beast.** Two or three attacks, over a few linked sections | Every hit taken feels like the player's own mistake. The fight can be won and lost | Clearer warnings before attacks, then slower attacks |
 | 5 | **The brother.** Torch, stones and distraction | Players use the openings he makes, and prefer playing with him to playing without | Fewer, simpler actions. Drop the stones first |
 | 6 | **Wounds.** Each of the two, switched on one at a time, then both | Each changes how people play, none is the obvious pick, and the stage can still be finished | Rebalance the weakest or strongest one |

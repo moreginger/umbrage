@@ -450,7 +450,7 @@ static void hero_pose(UWORD frame, UWORD left) {
 
 // ---- the copper list: sprites, picture addresses, then the same five instructions for each line -----
 // sw: the line where sprites 6 and 7 change from the sky to the figures. was_y, was_e: the lines the beast's sprite and the brother's took. moved: the words that place them, to undo
-struct CopList { UWORD glow, *ember, *ash, turn; WORD sw, was_y[2], was_e[2]; const UWORD *extra; UWORD *moved[40], **last, *mem, *planes, *scroll, *sprptr, *sprpos, *lines, *side; WORD back_y, front_y; UWORD *patched; UWORD patched_was; struct Lit { UBYTE *at; UWORD stride; } lit[40], *lits; struct Moved { UWORD *at, was; } moves[48], *steps; UWORD *own; UWORD *pips, pips_show; WORD pips_at; UWORD pips_row; };
+struct CopList { UWORD glow, *ember, *ash, turn; WORD sw, was_y[2], was_e[2]; const UWORD *extra; UWORD *moved[56]; WORD fog_y, fog_e; UWORD fogged, **last, *mem, *planes, *scroll, *sprptr, *sprpos, *lines, *side; WORD back_y, front_y; UWORD *patched; UWORD patched_was; struct Lit { UBYTE *at; UWORD stride; } lit[40], *lits; struct Moved { UWORD *at, was; } moves[48], *steps; UWORD *own; UWORD *pips, pips_show; WORD pips_at; UWORD pips_row; };
 static struct CopList list[2]; static UBYTE *back_chip; static UWORD *back_cols, *front_cols;
 enum { EDGES = 4, BACK_MOD = BACK_ROW * 2 - 42, SMOKE_MOD = SMOKE_ROW - 42 };
 #ifndef EDGE_R
@@ -514,7 +514,7 @@ static UWORD *village_line(struct CopList *l, UWORD *c, UWORD i, UWORD sky) {
 }
 static SMALL void build_list(struct CopList *l) {
     UWORD size = stage ? VILLAGE_LIST : FOREST_LIST, *c = l->mem = chip(size), sky = cfg.bars ? 0x1fe : 0x180; l->side = chip(64); l->back_y = l->front_y = -1; l->patched = 0; l->turn = l->glow = 0;
-    l->sw = NO_LINE; l->was_y[0] = l->was_y[1] = l->was_e[0] = l->was_e[1] = 0; l->last = l->moved; *c++ = 0x104; *c++ = stage ? 0x23 : 0x1b; l->lits = l->lit; l->steps = l->moves; l->own = 0;   // the embers go behind the front layer and in front of the back one
+    l->sw = NO_LINE; l->fog_y = l->fog_e = 0; l->fogged = 0; l->was_y[0] = l->was_y[1] = l->was_e[0] = l->was_e[1] = 0; l->last = l->moved; *c++ = 0x104; *c++ = stage ? 0x23 : 0x1b; l->lits = l->lit; l->steps = l->moves; l->own = 0;   // the embers go behind the front layer and in front of the back one
     *c++ = 0x084; *c++ = (ULONG)l->side >> 16; *c++ = 0x086; *c++ = (ULONG)l->side; { for (UWORD i = 0; i < 12; i++) { *c++ = 0x1a2 + i * 2; *c++ = pal_hero[i]; } }   // the hearts change these, and impact.h
     l->ember = 0; for (UWORD i = 0; i < 7; i++) { *c++ = 0x182 + i * 2; if (stage == VILLAGE && 0x182 + i * 2 == EMBER_REG) l->ember = c; if (stage == VILLAGE && 0x182 + i * 2 == ASH_REG) l->ash = c; *c++ = pal_front[i]; }   // the front colours as they are at the top
     for (UWORD i = 0; i < 3; i++) { *c++ = 0x192 + i * 2; *c++ = stage ? strip_top[i] : back_top[i]; }
@@ -622,16 +622,48 @@ static void bone_draw(struct CopList *l, UWORD who, WORD y, WORD from, WORD e, c
     acc_lines(l, who, from, e - from, s + (from - y) * 3);
 }
 static void star_line(struct CopList *l, UWORD y, UWORD on) { UWORD *q = slots(l, y); q[0] = on && star_def[y][0] ? 0x170 : 0x1fe; q[1] = star_def[y][0]; q[3] = on ? star_def[y][1] : 0; q[5] = on ? star_def[y][2] : 0; }
+// The fog under the beast's skull: four sprites side by side. The two at the front are the pair that is otherwise lent to her brother. The two behind are 6 and 7, on the lines below the skull and the torch flame.
+// Its shades take the place of six of the heroine's colours, from just above it down. There is little of those below her waist. The words that place sprites 6 and 7 are free on most lines, so the colours go there.
+// When she needs the third pair herself, as she crawls or falls, 6 and 7 draw the front instead, and there is nothing behind.
+static struct { WORD x, y; UWORD up, left, pic; } acc_f; static UWORD *fog_chip; static UWORD fog_key;   // where it is on the screen
+static void fog_lines(UWORD *d, UWORD low, UWORD high, UWORD step, const UWORD *s, UWORD n, UWORD left) {   // one of its sprites. low, high: where the two halves of a line go
+    if (left) for (; n; n--, d += step) { UWORD a = *s++, b = *s++; d[low] = backwards[a & 255] << 8 | backwards[a >> 8]; d[high] = backwards[b & 255] << 8 | backwards[b >> 8]; }
+    else for (; n; n--, d += step) { d[low] = *s++; d[high] = *s++; }
+}
+INLINE const UWORD *fog_part(UWORD i) { return fog_bin + (muluw(acc_f.pic, FOG_ALL) + (i < 2 ? i * FOG_TALL : FOG_TALL * 2 + (i - 2) * FOG_LOW)) * 2; }   // 0 and 1: the front, the foremost last. 2 and 3: behind
+INLINE WORD fog_at(UWORD i) { WORD o = FOG_AHEAD - 64 + (i < 2 ? 32 + i * 16 : (i - 2) * 16); return acc_f.x + 128 + (acc_f.left ? -15 - o : o); }
+static void fog_front(struct CopList *l) {                       // with her, late in the update
+    UWORD k = l != list, key = 0x8000 | acc_f.pic << 7 | acc_f.up << 1 | acc_f.left, n = acc_f.up; ULONG *d = lent_buf[k]; WORD y = acc_f.y - n + 1 + TOP, e = acc_f.y + 1 + TOP;
+    if (lent_key[k] != key) { lent_key[k] = key; for (UWORD i = 0; i < 2; i++) { ULONG *q = d + i * LENT_COL; q[0] = 0; fog_lines((UWORD *)(q + 1), 0, 1, 2, fog_part(i), n, acc_f.left); q[n + 1] = 0; } }
+    UWORD *c = l->sprpos + 16; for (UWORD i = 0; i < 2; i++, c += 4, d += LENT_COL) {
+        WORD at = fog_at(i); if (at < 90 || at > 460) at = 0; put_ptr(l->sprptr + 16 + i * 4, (ULONG)d); c[1] = y << 8 | (at >> 1 & 255); c[3] = e << 8 | (y >> 8 & 1) << 2 | (e >> 8 & 1) << 1 | (at & 1);
+    }
+}
+static void fog_place(struct CopList *l, WORD y, UWORD k, UWORD reg, UWORD v) { UWORD *q = slots(l, y) + k * 6; q[0] = reg; q[1] = v; *l->last++ = q; }   // k: which of a line's two places
+static void fog_behind(struct CopList *l, WORD from) {           // from: the first line it can have
+    UWORD all = hero_n > 4, i0 = all ? 0 : 2, high = all ? FOG_TALL : FOG_LOW, short_by = FOG_TALL - acc_f.up; WORD n = (WORD)high - (WORD)short_by, y = acc_f.y - n + 1, e = acc_f.y + 1; const UWORD odd = fog_at(i0) & 1;
+    if (n > 0 && y < from) { n -= from - y; } if (n > 0) {
+        y = e - n; UWORD key = 0x8000 | all << 14 | acc_f.pic << 1 | acc_f.left; if (fog_key != key) { fog_key = key; wait_blit(); for (UWORD i = 0; i < 2; i++) fog_lines(fog_chip + i * FOG_TALL * 3, 2, 0, 3, fog_part(i0 + i), high, acc_f.left); }
+        UWORD skip = y - (acc_f.y + 1 - (WORD)(high - short_by));
+        fog_place(l, y - 3, 0, 0x1ba, fog_shades[0]); fog_place(l, y - 3, 1, 0x1bc, fog_shades[1]); fog_place(l, y - 2, 0, 0x1be, fog_shades[2]); fog_place(l, y - 1, 0, 0x172, odd); fog_place(l, y - 1, 1, 0x17a, odd);
+        for (UWORD i = 0; i < 2; i++) { WORD at = fog_at(i0 + i) >> 1; acc_move(l, (UBYTE *)l->lines + i * 12, i ? 0x1780000 : 0x1700000, y, at); acc_lines(l, !i, y, n, fog_chip + (i * FOG_TALL + skip) * 3); }
+        fog_place(l, e, 0, 0x1ba, pal_hero[12]); fog_place(l, e, 1, 0x1bc, pal_hero[13]); fog_place(l, e + 1, 0, 0x1be, pal_hero[14]); l->fog_y = y; l->fog_e = e;
+    }
+    if (all) return; l->fogged = 1; WORD at = acc_f.y - acc_f.up; for (UWORD i = 0; i < 6 && at > first_slot(); at--) for (UWORD k = 0; k < 2 && i < 3; k++) { UWORD *q = slots(l, at) + k * 6; if (*q == 0x1fe) fog_place(l, at, k, 0x1b2 + i * 2, fog_shades[i]), i++; else continue; if (i == 3) return; }
+}
 static void accents(struct CopList *l) {
     { UWORD **p = l->moved, **last = l->last; while (p != last) **p++ = 0x1fe; l->last = l->moved; }
     WORD oy[2], oe[2]; for (UWORD i = 0; i < 2; i++) { oy[i] = l->was_y[i]; oe[i] = l->was_e[i]; l->was_y[i] = l->was_e[i] = 0; }
+    if (l->fog_e) { acc_blank(l, 0, l->fog_y, l->fog_e); acc_blank(l, 1, l->fog_y, l->fog_e); } l->fog_y = l->fog_e = 0; l->fogged = 0;
     const WORD LOW = LOW_LINES; WORD old = l->sw; if (old < NO_LINE) { UWORD *q = slots(l, old); q[6] = 0x1fe; q[7] = 0; q[8] = 0x17e; q[9] = 0; q[10] = 0x17c; q[11] = 0; }
     const UWORD ir = acc_r.frame * 2 + (acc_r.left != 0), left = acc_b.left != 0; const struct Bone *b1 = beast_bones + acc_b.frame * 2, *b2 = b1 + 1; const struct Accent *ar = &brother_accent[ir];
     WORD yb = acc_b.y + b1->dy, eb = yb + b1->n, y2 = acc_b.y + b2->dy, e2 = y2 + b2->n, yr = acc_r.y + ar->dy, er = yr + ar->n, yf = fl_y;   // lines of the list
     WORD xb = acc_b.x + 128 + left, xr = acc_r.x + 128 + ar->odd, on_b = xb > 60 && xb < 500 && b1->n, on_r = xr > 60 && xr < 500; if (!cfg.company) on_b = on_r = 0;
     if (eb > LOW - 1) eb = LOW - 1; if (e2 > LOW - 1) e2 = LOW - 1; if (er > LOW - 1) er = LOW - 1;   // the line after each one's last has to be there too, to turn its sprite off
     static const struct Accent still = { .move = { { 0, 0 }, { 999, 0 } } }; UWORD lit = on_r && fl_f != OUT, shirt = on_r && !(on_b && lends && lit); WORD ef = yf + 16, gap = yr > LOW - 1 ? LOW - 1 : yr; if (ef > gap) ef = gap;   // when he is down on the ground, the flame can reach the last line too
-    WORD top = on_b ? yb < y2 || !b2->n ? yb : y2 : NO_LINE; if (on_r && (lit ? yf : yr) < top) top = lit ? yf : yr; if (top < first_slot()) top = first_slot();
+    const UWORD foggy = acc_f.up && cfg.company && acc_f.x > -70 && acc_f.x < 390 && acc_f.y < LOW - 4 && acc_f.y - FOG_TALL > first_slot() + 8; WORD from = 0;
+    if (foggy) { from = on_b ? eb : 0; if (lit && ef > from) from = ef; from += 3; WORD y = acc_f.y + 1 - (hero_n > 4 ? FOG_TALL : FOG_LOW) + FOG_TALL - acc_f.up; if (y > acc_f.y + 1) y = acc_f.y + 1; if (y < from) y = from; y -= 3; if (er > y) er = y; if (e2 > y) e2 = y; if (er <= yr) shirt = 0; }   // what else those two sprites draw stops above it
+    WORD top = on_b ? yb < y2 || !b2->n ? yb : y2 : NO_LINE; if (on_r && (lit ? yf : yr) < top) top = lit ? yf : yr; if (foggy && acc_f.y - (WORD)acc_f.up - 5 < top) top = acc_f.y - acc_f.up - 5; if (top < first_slot()) top = first_slot();
     WORD sw = top > LOW - 2 ? NO_LINE : top - 1; l->sw = sw;
     if (stage == FOREST && (old < 113 - ABOVE || sw < 113 - ABOVE)) for (WORD y = old < sw ? old : sw; y < 113 - ABOVE; y++) star_line(l, y, y < sw);
     if (sw == NO_LINE) on_b = on_r = lit = shirt = 0;
@@ -653,6 +685,7 @@ static void accents(struct CopList *l) {
         else if (q->what == SHIRT) acc_draw(l, yr, er, acc_pose(1, brother_accents + ar->at, ar->n, ir), ar, xr >> 1);
         else bone_draw(l, 1, y2, q->y, q->e, bone_pose(2, b2, left, aside, (acc_b.frame * 2 + left) * 4 + 1 + aside), b2, xb >> 1, left);
     }
+    if (foggy && sw < NO_LINE) fog_behind(l, from);
     if (sw < NO_LINE) { UWORD *q = slots(l, sw); q[6] = 0x104; q[7] = 0x24; q[8] = 0x17a; q[9] = xb & 1; q[10] = 0x172; q[11] = odd; }
 }
 // The embers in the village glow brighter and dimmer. They have one colour, which changes on some of the lines, so those are all there is to change in the table: an eighth of them in each update. The lamps' orange stays as it is, and the beast's claws glow with them
@@ -779,7 +812,7 @@ static void take_over(void) {
     CIAA(15) = 0; CIAA(6) = 0xff; CIAA(7) = 0xff; CIAA(15) = 0x11;   // timer B of CIA A runs freely, for measuring. Its timer A would disturb the keyboard
     *(volatile APTR *)0x6c = (APTR)vblank;
 }
-static SMALL void guard_setup(void) { for (UWORD i = 0; i < 2; i++) { guard_buf[i] = (ULONG *)chip(GUARD_COL * 6 * 4); guard_key[i] = ~0UL; lent_buf[i] = (ULONG *)chip(LENT_COL * 8); lent_key[i] = 0xffff; } }
+static SMALL void guard_setup(void) { for (UWORD i = 0; i < 2; i++) { guard_buf[i] = (ULONG *)chip(GUARD_COL * 6 * 4); guard_key[i] = ~0UL; lent_buf[i] = (ULONG *)chip(LENT_COL * 8); lent_key[i] = 0xffff; } fog_chip = stage == VILLAGE ? chip(FOG_TALL * 12) : 0; fog_key = 0; if (fog_chip) for (UWORD i = 0; i < FOG_TALL * 2; i++) fog_chip[i * 3 + 1] = i < FOG_TALL ? 0x174 : 0x17c; }
 static SMALL void flame_setup(void) {                          // each picture of the flame three times: upright, and leaning to the left and to the right
     UWORD *d = flame_chip = chip(FLAME_LINES * 18); for (UWORD k = 0; k < 3; k++) for (UWORD i = 0; i < FLAME_LINES; i++, d += 3) {
         const UWORD *s = flame_lines + i * 2; UWORD up = 15 - (i & 15), by = up * up / 48; d[1] = 0x174; for (UWORD j = 0; j < 2; j++) d[j * 2] = !k ? s[j] : k == 1 ? s[j] << by : s[j] >> by; }
@@ -843,7 +876,7 @@ static SMALL void setup(void) {
     if (cfg.bot & 128) rules.life = 1;                           // nearly down
     if (cfg.bot & 32) rules.torch = 0;                           // as if his torch were out
 #endif
-    foe.x = her.x + PX(1) * 130L; bro.x = her.x - PX(1) * 50L; order_n = 0; memset(thorn, 0, sizeof thorn); memset(works, 0, sizeof works); memset(mends, 0, sizeof mends); mending = lifted = 0; village_starts(); order_seed = cfg.demo ? cfg.demo : cfg.seed ? cfg.seed : (UWORD)(fields ^ beam() ^ timer()); boxes_at = -1; boxes_near(her.x >> 4); foe.here = cfg.company; mind_starts(foe.x); lad_starts(bro.x); foe.left = mind.left = 1;
+    foe.x = her.x + PX(1) * 130L; bro.x = her.x - PX(1) * 50L; order_n = 0; memset(thorn, 0, sizeof thorn); memset(works, 0, sizeof works); memset(mends, 0, sizeof mends); mending = lifted = 0; village_starts(); memset(&fog, 0, sizeof fog); order_seed = cfg.demo ? cfg.demo : cfg.seed ? cfg.seed : (UWORD)(fields ^ beam() ^ timer()); boxes_at = -1; boxes_near(her.x >> 4); foe.here = cfg.company; mind_starts(foe.x); lad_starts(bro.x); foe.left = mind.left = 1;
     moon = moon_at = 0; ash_top = pal_front[(ASH_REG - 0x182) / 2]; if (stage == VILLAGE) { tower_follow((WORD)(her.x >> 4) - 160); smoke_start(); }
     if (rules.on) {                                              // in the forest the beast is already there, behind them, roaring
         her.x += PX(1) * 56L; her.h = floor_under(her.x >> 4, 127) << 4; mind_starts(her.x - PX(1) * 110L); lad_starts(her.x + PX(1) * 48L);
@@ -887,8 +920,8 @@ static void hero_step(struct CopList *l, const struct View *v, UWORD t, UWORD la
     UWORD was = job_now; job(J_HERO); ULONG at = beam_now(); UWORD f = (UWORD)(at >> 16) - last_flip, lines = f < 2 ? (2 - f) * 263 - (UWORD)at : 0;
     { lag.sum += lines; lag.n++; if (lines < lag.least) lag.least = lines; if (lines > lag.most) lag.most = lines; }
     control(rules.on && rules.state != R_PLAY ? last_stick() : (cfg.demo ? demo_stick(t) : BOT_OR(joystick())) | blow); blow = 0; hero_pose(her.frame, her.left != 0);
-    ULONG were = lent_n; const struct Frame *hf = hero_frames + her.frame; patch_hero(l, (WORD)(her.x >> 4) + (her.left ? 1 - hf->dx - (hf->words << 4) : hf->dx) - v->x, unseen() || out_of_sight() ? -99 : GROUND + 1 - (her.h >> 4) + hf->dy - v->y); if (her.mode == M_DOWN && her.frame > F_FALL + 1 && (!lad.shaken || lad.struck) && !lad.inside) patch_guard(l); else if (hero_n < 5 && !her_flash && !lad_flat && cfg.company) lend(l); lends = lent_n != were; impact_hero(l, v);
-    hw.color[31] = flash ? 0xfff : pal_hero[14];   // a full charge glints
+    ULONG were = lent_n; const struct Frame *hf = hero_frames + her.frame; patch_hero(l, (WORD)(her.x >> 4) + (her.left ? 1 - hf->dx - (hf->words << 4) : hf->dx) - v->x, unseen() || out_of_sight() ? -99 : GROUND + 1 - (her.h >> 4) + hf->dy - v->y); if (her.mode == M_DOWN && her.frame > F_FALL + 1 && (!lad.shaken || lad.struck) && !lad.inside) patch_guard(l); else if (hero_n < 5 && l->fogged) fog_front(l); else if (hero_n < 5 && !her_flash && !lad_flat && cfg.company) lend(l); lends = lent_n != were; impact_hero(l, v);
+    { static UWORD was; UWORD c = flash ? 0xfff : pal_hero[14]; if (c != was && !l->fogged) hw.color[31] = was = c; }   // a full charge glints. The fog changes this colour part-way down
     if ((UWORD)(fields - last_flip) > 1) lag.missed++;
     job(was);
 }
@@ -927,7 +960,7 @@ static UWORD run(void) {                                       // returns 1 to s
         struct Actor b, r; actor(&b, 1); actor(&r, 2);
         WORD tx = torch_tip[shown_r.frame % BROS][0], ty = r.y + torch_tip[shown_r.frame % BROS][1]; if (shown_r.left) tx = -tx;   // the flame goes on the torch in the brother's hand, in the pose that is on show
         fl_f = torch_tip[shown_r.frame % BROS][1] < -90 ? OUT : flame_now(t); if (fl_f != OUT && shown_r.frame % BROS >= RF_LIMP && shown_r.frame % BROS < RF_LIMP + LIMPS) fl_f += FLAME_FRAMES * (shown_r.left ? 2 : 1);   // in the swing his own sprite has the fire in it. As he walks it leans back
-         fl_x = r.x + tx - 7 - v.x; fl_y = ty - 15 - v.y; acc_b.frame = shown_b.frame; acc_b.left = shown_b.left; acc_b.x = b.x - v.x; acc_b.y = b.y - v.y; acc_r.frame = shown_r.frame; acc_r.left = shown_r.left; acc_r.x = r.x - v.x; acc_r.y = r.y - v.y;
+         fl_x = r.x + tx - 7 - v.x; fl_y = ty - 15 - v.y; acc_b.frame = shown_b.frame; acc_b.left = shown_b.left; acc_b.x = b.x - v.x; acc_b.y = b.y - v.y; acc_r.frame = shown_r.frame; acc_r.left = shown_r.left; acc_r.x = r.x - v.x; acc_r.y = r.y - v.y; acc_f.up = fog.up; if (fog.up) { acc_f.x = fog.x - v.x; acc_f.y = GROUND + 1 - fog.h - v.y; acc_f.left = fog.left; acc_f.pic = fog.pic; }
         {
             static WORD old_y; static struct Layer after; after.x = wx; after.y = wy;
             big_box(&after, &big[0], &beast.pose[beast.use], b.x, b.y); big_box(&after, &big[1], &brother.pose[brother.use], r.x, r.y); big_over = overlap(&big[0].now, &big[1].now);
@@ -954,8 +987,7 @@ static UWORD run(void) {                                       // returns 1 to s
             for (UWORD i = 0; i < 2; i++) { const struct Shot *q = &shots[i]; small[i].p = &arrow[shot_angle(q)]; small[i].y = GROUND + 1 - q->y; small[i].x = q->life && small[i].y - 16 >= v.y ? q->x : -2000; }   // the top 8 lines are for scenery only, and the beam is back there too soon
             if (gale.life) { small[n].p = &thrown_pose[STICK_WAYS + (gale.vx < 0 ? 3 - (t >> 1 & 3) : t >> 1 & 3)]; small[n].y = GROUND + 1 - gale.y; small[n++].x = gale.x; }
             else if (stage == VILLAGE) {
-                if (dropped.falls) { small[n].p = &thrown_pose[STICK_WAYS + WHIRL_TURNS + (dropped.falls == 1 ? 0 : 1 + FIRES + (siege.along < 0 ? t >> 1 & 3 : 3 - (t >> 1 & 3)))]; small[n].y = GROUND + 1 - dropped.h; small[n++].x = dropped.x; }
-                if (blaze.left && (blaze.left > 30 || t & 2)) { small[n].p = &thrown_pose[STICK_WAYS + WHIRL_TURNS + 1 + ((t >> 1) + (blaze.x >> 4)) % FIRES]; small[n].y = GROUND + 1 - blaze.h; small[n++].x = blaze.x; }
+                if (dropped.falls) { small[n].p = &thrown_pose[STICK_WAYS + WHIRL_TURNS + (siege.along < 0 ? t >> 1 & 3 : 3 - (t >> 1 & 3))]; small[n].y = GROUND + 1 - dropped.h; small[n++].x = dropped.x; }
             }
             if (!gale.life) for (const struct Stick *q = sticks; q != sticks + STICKS; q++) if (q->life && n < SMALL_ONES - 1) { small[n].p = &thrown_pose[(q->vx < 0 ? 3 : 0) + (q->vy > STICK_SLANT ? 0 : q->vy < -STICK_SLANT ? 2 : 1)]; small[n].y = GROUND + 1 - q->y; small[n].x = small[n].y - 22 >= v.y ? q->x : -2000; n++; }
             if (burst.left && !gale.life && n < SMALL_ONES) { small[n].p = burst_now(); small[n].y = GROUND + 1 - burst.h; small[n].x = small[n].y - 24 >= v.y ? burst.x : -2000; n++; }

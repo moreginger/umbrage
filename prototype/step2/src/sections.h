@@ -4,7 +4,7 @@ enum { BEHIND = 20, SLOTS = 128, VILLAGE_DEMO = 7 };                  // BEHIND:
 static WORD ring_x; static UBYTE order[SLOTS]; static UWORD order_n, order_seed;   // order: which section is in each slot, decided when it is first needed
 static struct Box boxes[MOST_BOXES * 3], *boxes_end; static WORD boxes_at;
 static UBYTE thorn[SLOTS];                          // whether the brambles in each slot have been cut. One blow clears them
-static UBYTE works[SLOTS]; enum { UNBARRED = 1, LAMP_DOWN = 2 };   // what has changed in each slot of the village: its door has been opened, its lamp shot down
+static UBYTE works[SLOTS]; enum { UNBARRED = 1 };   // what has changed in each slot of the village: its door has been opened
 static UWORD lifted;                                // how far up the village gate is, in lines
 static UWORD shines;                                // does her brother's torch light up the inside of the tower?
 static UWORD *shine_chip, shine_at;                  // its light in the gateway, and how far up the gate was when that was worked out
@@ -31,7 +31,7 @@ static void changes(WORD x) {                                    // the tiles of
     UWORD slot = (UWORD)x >> 4 & (SLOTS - 1), q = (section_at(slot) << 4) + (x & 15), w = works[slot], *to = ring + (x & (RING - 1)) * MAP_ROWS;
     for (const struct Move *m = tile_moves + move_first[q], *end = tile_moves + move_first[q + 1]; m != end; m++) {
         if (m->why == BY_WIND) continue;
-        if (m->why == BY_OPENING || m->why == BY_BREAKING) { if (w & (m->why == BY_OPENING ? UNBARRED : LAMP_DOWN)) to[m->row] = m->tile[1]; continue; }
+        if (m->why == BY_OPENING) { if (w & UNBARRED) to[m->row] = m->tile[1]; continue; }
         if (m->why == BY_LIGHTING) { to[m->row] = m->tile[shines]; continue; }
     }
 }

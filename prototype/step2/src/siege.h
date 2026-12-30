@@ -14,10 +14,10 @@ static void gate_shuts_in(void) {                                          // he
 }
 static void lobs(void) {                                                   // his torch, in an arc that comes down on the beast
     WORD d = (WORD)(foe.x >> 4) - (WORD)(lad.x >> 4); d += d < 0 ? 12 : -12; WORD n = 14 + ((d < 0 ? -d : d) >> 4); rules.torch = 0; cue(C_THROW);
-    dropped.falls = 2; dropped.x = lad.x >> 4; dropped.h = lad.h + 40; dropped.v = -(9 * n >> 1); siege.x = lad.x; siege.along = d * 16 / n; siege.thrown = n;
+    dropped.falls = 1; dropped.x = lad.x >> 4; dropped.h = lad.h + 40; dropped.v = -(9 * n >> 1); siege.x = lad.x; siege.along = d * 16 / n; siege.thrown = n;
 }
 static void torch_flies(void) {                                            // every update that it is in the air
-    dropped.v += 9; dropped.h -= dropped.v >> 4; siege.x += siege.along; dropped.x = siege.x >> 4; WORD g = ground_at(dropped.x); if (siege.thrown) siege.thrown--; if (siege.thrown && dropped.h > g) return;
+    if (!dropped.falls) return; dropped.v += 9; dropped.h -= dropped.v >> 4; siege.x += siege.along; dropped.x = siege.x >> 4; WORD g = ground_at(dropped.x); if (siege.thrown) siege.thrown--; if (siege.thrown && dropped.h > g) return;
     dropped.falls = 0; cue(C_WARDS); cue(C_ARROW_WOOD); bursts(SPARKS, dropped.x, dropped.h > g + 8 ? dropped.h : g + 8); siege.breaks = 6; foe_flash = FIGURE_FLASH;   // it goes to pieces on the beast: sparks, then splinters
     if (rules.state == R_PLAY && !rules.gone) { mind.scared = 1; rules.scares++; if (!rules.life) rules.saves++; }
 }

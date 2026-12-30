@@ -50,6 +50,6 @@ See the [prototype plan](7-prototype.md).
 | Stages feel repetitive or endless | Play one stage with only a few sections | More sections, or shorter fights |
 | Winning feels like a punishment | Watch new players: do they lose on purpose? | Make the companion's suffering and the endings matter more |
 | One wound is always the best choice | Track which wounds testers pick | Rebalance, or offer only some of them each time |
-| Moving and aiming on one stick feels clumsy | Try it in the smallest fun version | Simplify aiming or aftertouch |
+| Moving and aiming on one stick feels clumsy | Try it in the smallest fun version | Simplify aiming |
 | Generated figures are inconsistent between frames | Try one full run cycle early, before relying on it | Draw the animation by hand over generated key poses |
 | The title is close to an existing game's name | Check before any public or paid release | Keep "Umbrage" and change the rest |

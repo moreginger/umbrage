@@ -176,7 +176,7 @@ The outline was agreed on 2026-12-25. The details and all numbers are *(proposed
 - **It sometimes throws low,** a single shard along the ground. Ducking doesn't help: parry it, jump it or get out of the way.
 - **Its swipes come in twos,** so one parry isn't enough.
 - **It runs along the roofs and drops on her.** Falling straw shows where. It also leaps up at her when she stays on something out of its reach.
-- **At the gate its skull comes off.** Its body disappears, and the skull hangs at the height of its head with its jaw dropping wide open. That is the warning, about two seconds long, with an orange flash at the start and at the end. Then it races along to the edge of the view, snapping, with thorns shooting up from the ground under it and sinking back behind it. *(The thorns stand in for a trail of mist, which Tim likes best and which needs more work: [`trails.py`](../art/beast/trails.py).)*. It can't be parried, hit or jumped: she has to climb onto the ledge of the tower, at its corner or beside the arch. Its body comes back where the skull ends up, and then it needs a moment to recover.
+- **At the gate its skull comes off.** Its body disappears, and the skull hangs at the height of its head with its jaw dropping wide open. It never hangs still: it draws back a little, gathers speed and races along to the edge of the view with its jaw still open, and floats up and down by 3 pixels all the while. It flashes orange as it comes off, and again as it starts forwards. From close by it draws back for longer, so that there is time to climb: a test player who reacts after a quarter of a second was hit 10 times in 40, and 23 in 40 when the skull hung still for two seconds first. It goes over low fog that curls over under the jaw and rolls back into a long tail. In the warning the fog comes up out of the ground. It can't be parried, hit or jumped: she has to climb onto the ledge of the tower, at its corner or beside the arch. Its body comes back where the skull ends up, and then it needs a moment to recover.
 - **Saved for the tower:** it vanishes, and strikes from her other side, or from the same one if her brother or a wall is in the way there. Its body goes first, and the skull hangs there for a moment. Then the skull and a raised claw come out of nothing, and the rest of it follows. She can turn and parry that. Built, but switched off in the first two stages.
 - **It still throws its shards,** which she can parry, but not the whirl.
 - It keeps its high lunge and its leap. Its claws are red instead of green. *(To try, and judge by how it looks. It should be a deep red, well away from the orange that means an attack can't be parried.)*
@@ -186,8 +186,9 @@ The outline was agreed on 2026-12-25. The details and all numbers are *(proposed
 **The first of the two houses across the way is also a fight, and always the same one.** Once she has opened the front door, her brother comes in, shuts it behind him, and hides behind the hay, torch and all. Only a red glow on the boards shows where he is. He stays there until she has driven the beast off.
 
 - **It takes 8 blows,** each worth one, and the beast springs away after two in a row. If it goes off for a few seconds, the blows still count.
-- **It claws at the door first,** three times, and then climbs over the roof to get to her.
-- **Staying inside is no answer.** It throws low, in under the back door. As she comes up to that door it springs back, so that she has the room to crawl out.
+- **It comes from the left and attacks from the top of the stable.** It claws at the door twice, climbs onto the roof, runs along it and waits over the back door. As she comes out it drops in front of her with a swipe. Now and then it goes back up.
+- **It starts whatever the beast is doing.** If the beast is inside the barn or past it as her brother comes in, it runs off, and comes back from the left. If she is still outside, he waits for her by the hay.
+- **Staying inside is no answer.** After a while it comes down and throws low, in under the back door. As she comes up to that door it springs back, so that she has the room to crawl out.
 - **If she falls, he comes out to her,** and hides again once she is up.
 - Afterwards the beast stays away for 11 seconds.
 - **If his torch is already out as he gets there, there is no such fight.** The door stays open, and they go on as always.
@@ -211,7 +212,6 @@ The village stands on a hill. The street rises twice, 32 pixels into the village
 | Houses across the way | A barn and a house block the street, with a barred door. She goes over the roof, crawls or slides back in under the back door, whose upper half is jammed, and pushes the front door open from inside by walking into it, which takes 1.5 seconds. Meanwhile her brother is alone outside. A hint shows it while the stage loads |
 | A wagon with a bell on it | She can climb over it, or crawl or slide under. It is the bell that was dragged out of the house with the hole in its wall |
 | A grain store on stone feet | They crawl or slide under it. The feet are short and broad, and end under the beams |
-| Hanging lamps | An arrow brings one down. The beast won't cross the fire for 6 seconds, and is hurt if the lamp lands on it. Each works once |
 
 ### How it runs
 
@@ -220,7 +220,7 @@ A bit longer than the forest. Since 2026-12-28 it is one fixed street, 4,144 pix
 | Pixels | Place | What happens |
 |---|---|---|
 | Up to 1,050 | The farms at the foot of the hill, with the first burnt oak | The grain store, the barn across the way (576) with [its fight](#the-fight-at-the-stable), and the road up into the village |
-| 1,050 to 2,500 | Main street, with a tall house on fire (1,264) | Roofs, lamps, drops from above, and the house across the way (1,952). The beam of the burning house can be walked on |
+| 1,050 to 2,500 | Main street, with a tall house on fire (1,264) | Roofs, drops from above, and the house across the way (1,952). The beam of the burning house can be walked on |
 | 2,500 to 3,700 | The road to the tower, with a second oak | The wagon, another grain store, then up the last slope. From the middle of this road she can't go far back. There the beast begins to go for her brother again and again, and she has to bring him through. |
 | From 3,700 | The foot of the tower | The long fight at its gate, which ends the stage. She can climb onto the stone that carries the lamp and the ledges below the carving of a bell procession. The tower is seen from straight in front and is wider than the screen, so only a part of it comes into view |
 
@@ -264,13 +264,12 @@ Joystick and one button.
 | Hold fire on the ground | Skid to a quick stop and draw the bow; the stick only aims |
 | Hold fire in the air | Draw and aim while the jump carries on along its path |
 | Release fire after a hold | Shoot |
-| Stick after release | Aftertouch: bends the arrow in flight. She holds the arrow for a moment first, to give time for it |
 
 ### Weapons
 
 | Weapon | Range | Behaviour |
 |---|---|---|
-| Bow | Long | Aimed in 8 directions, with aftertouch. The arrow falls and turns along its path, drawn at 16 angles. Arrows are infinite |
+| Bow | Long | Aimed in 8 directions. The arrow can't be steered. It falls and turns along its path, drawn at 16 angles. Arrows are infinite |
 | Sickle | Close, with a bit of reach | A desperate, wide swipe from left to right with her arm straight and her whole body behind it. Two attacks: across, and down from the air. Well timed, the same button is a parry |
 
 **There is no weapon switch.** A tap is always the sickle and a hold is always the bow. When she uses neither, the bow is on her back, the sickle is through the back of her belt and her hands are free.
@@ -285,7 +284,6 @@ Charging on the ground is a commitment: she stops because there is an opening, o
 |---|---|
 | Telling a tap from a hold | Fire let go within a sixth of a second is a tap. She keeps moving until it is decided |
 | When the parry takes effect | A blow that lands within a sixth of a second of pressing fire is parried, and she turns to face it. For over half a second after that, a new press doesn't count, so hammering the button isn't a shield. On the ground only |
-| Aftertouch also moves the player | Keep it to a brief window and a gentle bend, so it is a nudge, not steering |
 | Feel | Small allowances for late jumps and early button presses |
 
 ### Stopped by an obstacle

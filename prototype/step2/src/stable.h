@@ -1,5 +1,5 @@
 // The fight at the stable, the first of the two buildings that stand across the way. Once she has let her brother in he shuts the front door behind him and hides behind the hay, torch and all: a red glow is all there is to see of him.
-// He stays there until she has driven the beast off, which takes more blows than usual. It claws at the door first, and then it comes over the roof and waits for her behind the building. If she stays in there with him, it throws low, in under the back door.
+// He stays there until she has driven the beast off, which takes more blows than usual. It comes from the left, claws at the door, and then waits for her on the roof, over the back door, and drops on her as she comes out. If she stays in there with him, it goes down and throws low, in under that door.
 // If she falls he comes out to her, and goes back into hiding once she is up. If his torch is out as he gets there, none of this happens: they have trouble enough.
 static void lad_goes(WORD dir) {                                           // a step along the floor
     UWORD low = lad.h == ground_at(lad.x >> 4) && under_something(lad.x >> 4, lad.h); lad.left = dir < 0; if (++lad.step >= (low ? DUCKS : LIMPS)) lad.step = 0;
@@ -15,10 +15,11 @@ static UWORD lad_stables(void) {                                           // wh
     switch (stable.state) {
     case ST_BEFORE:
         if (x > BACK_DOOR + 20) { stable.state = ST_DONE; return 0; }
-        if (!open || !rules.life || lad.state != R_GO || lad.shaken || x < DOOR + 24 || x > HAY || me < DOOR + 34) return 0;
+        if (!open || !rules.life || lad.state != R_GO || lad.shaken || x < DOOR + 24 || x > BACK_DOOR - 8) return 0;
         if (!rules.torch) { stable.state = ST_DONE; return 0; }
-        { WORD b = mind.x >> 4; if (!rules.gone && b > DOOR - 20 && b < BACK_DOOR && mind.h < ground_at(b) + 60) { if (mind.state != B_GO) return 0; mind.x = (LONG)(DOOR - 24) << 4; } }   // it doesn't get in with him
-        stable.state = ST_SHUTS; stable.at = 0; lad.going = lad.waits = lad.step = 0; rules.nerve = STABLE_HITS; rules.stung = 0; if (rules.gone > 60) rules.gone = 60; stable.knocked = (WORD)(mind.x >> 4) > DOOR && !rules.gone; stable.knocks = 0;   // fall through
+        if (me < DOOR + 34) { if (x < HAY - 4) return 0; lad.step = lad.going = lad.waits = 0; lad.left = 1; bro.frame = RF_IDLE + (++lad.at >> 4 & 1); return 1; }   // she is still outside: he waits for her by the hay
+        if (!rules.gone && mind.state != B_BURNT && mind.state != B_FLEE && (WORD)(mind.x >> 4) > DOOR - 24) { mind.scared = mind.burned = mind.arrives = 0; cue(C_GROWL); go_to(B_FLEE); }   // it mustn't be shut in with them, or be behind the stable already: it runs off, and comes back from the left
+        stable.state = ST_SHUTS; stable.at = 0; lad.going = lad.waits = lad.step = 0; rules.nerve = STABLE_HITS; rules.stung = 0; if (rules.gone > 60) rules.gone = 60; stable.knocked = stable.knocks = stable.lurks = 0;   // fall through
     case ST_SHUTS:
         if (!stable.at && x > DOOR + 28) { lad_goes(-1); return 1; }
         lad.left = 1; bro.frame = stable.at < 9 ? RF_REACH : RF_IDLE; if (stable.at == 5) stable_door(1); if (++stable.at > 12) { stable.state = ST_HIDES; stable.at = 0; } return 1;

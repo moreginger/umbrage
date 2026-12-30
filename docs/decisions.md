@@ -206,6 +206,13 @@
 | 2026-12-29 | At the gate the beast's skull comes off and races along at the height of its head, with a trail that rises from the ground under it. She has to climb out of its way. Tim's idea. Replaces a first version low on the ground with a trail of fire, which could be jumped | A stronger end to the village, and a use for the tower's ledge |
 | 2026-12-29 | Nobody can stand on the stone with the tower's lamp. Elsewhere, what is above the picture is cut off instead of all of her disappearing | A jump from there took her out of the picture |
 | 2026-12-29 | The vanishing attack is saved for the tower, and the kick starts at the cave | Less that is new at once in the village |
+| 2026-12-30 | Arrows can't be steered in flight. They are about 20% faster, and fall faster, so they reach as far as before | Hard to use |
+| 2026-12-30 | Hanging lamps can't be shot down any more. They still hang there and flicker | It added little, and saves memory |
+| 2026-12-30 | In the fight at the stable the beast comes from the left and attacks from the roof. The fight starts whatever the beast is doing | It could be skipped if the beast attacked at the wrong moment |
+| 2026-12-30 | Her brother strikes as soon as he reaches the beast, without waiting for it to roar and lean down | He stood there doing nothing |
+| 2026-12-30 | The racing skull keeps its jaw open, moves in every update, and has fog under it instead of thorns | It moved in every second update, which looked uneven |
+| 2026-12-30 | The racing skull bobs, draws back a little and gathers speed, without a pause | It hung still for two seconds and then went at full speed at once |
+| 2026-12-30 | The fog is violet-grey, is low, and tails off behind. It is a chain of swirls that roll back, each into the next one's place, in 16 pictures, over the full 64 pixels. It takes four sprites. The skull is smeared by its speed, without streaks. Tim chose it from ten sketches | The first fog hardly showed against the tower, and didn't move well. In the next one, a swirl disappeared each time round, and the one after rose too high in front |
 
 ## Open
 

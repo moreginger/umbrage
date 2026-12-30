@@ -1,6 +1,6 @@
 // What a blow looks like. Splinters fly off the beast, a parry throws a star and sparks, and whoever is hurt flashes.
 // The splinters and sparks are small things in the front layer, one burst at a time. Their pictures are worked out at the start, so they take no room on the disk.
-// The star is drawn by the heroine's third pair of sprites, so it has her colours. When her pose needs that pair, there is no star.
+// The star is drawn by the heroine's third pair of sprites, so it has her colours. When her pose or the fog needs that pair, there is no star.
 enum { BITS_RIGHT, BITS_LEFT, SPARKS, BURSTS };                            // splinters that fly right or left, and sparks that fly all ways
 enum { BURST_FRAMES = 5, BURST_FOR = 12, BIT_COUNT = 6, SHARDS = 9, BURST_BYTES = 32 * 4 * 3, STAR_HIGH = 31, STARRY = 3, STAR_BYTES = 2 * (STAR_HIGH * 4 + 8), HURT_FLASH = 3, FIGURE_FLASH = 2 };
 static struct { WORD x, h, along, up; UWORD kind, left; } burst;                      // where it is, and for how many more updates
@@ -22,11 +22,11 @@ static __attribute__((noinline)) void burst_done(UWORD *p) {               // to
         p[0] = a; p[2] = b; p[4] = c; UWORD *n = p + BURST_BYTES / 2; n[0] = n[2] = n[4] = m;
     }
 }
-enum { THINGS = STICK_WAYS + WHIRL_TURNS + 1 + FIRES + FLIES };
-static struct Pose thrown_pose[THINGS];                                    // what the beast throws, then a falling lamp, its fire and the brother's torch in the air. The pictures were loaded with its own, and each needs a mask
+enum { THINGS = STICK_WAYS + WHIRL_TURNS + FLIES };
+static struct Pose thrown_pose[THINGS];                                    // what the beast throws, then the brother's torch in the air. The pictures were loaded with its own, and each needs a mask
 static __attribute__((noinline, optimize("Os"))) void thrown_setup(void) {
     for (UWORD k = 0; k < THINGS; k++) {
-        if (k >= STICK_WAYS && (stage == FOREST) != (k < STICK_WAYS + WHIRL_TURNS)) continue;   // the whirl is only loaded in the forest, and the lamp, fire and torch only in the village
+        if (k >= STICK_WAYS && (stage == FOREST) != (k < STICK_WAYS + WHIRL_TURNS)) continue;   // the whirl is only loaded in the forest, and the torch only in the village
         const struct Frame *f = beast_frames + BF_STICK + k; UWORD w = f->words, n = w * f->h; UWORD *p = (UWORD *)(chip_beast + f->ofs), *m = chip(n * 6); thrown_pose[k] = (struct Pose){ (UBYTE *)p, 0, f->dx, f->dy + (k < STICK_WAYS ? STICK_MIDDLE : 0), w, f->h, 0, (UBYTE *)m };
         for (UWORD y = f->h; y; y--, p += w * 3, m += w * 3) for (UWORD x = 0; x < w; x++) m[x] = m[x + w] = m[x + w * 2] = p[x] | p[x + w] | p[x + w * 2];
     }
@@ -71,7 +71,7 @@ static __attribute__((optimize("Os"))) void impact_setup(void) {
         UWORD c = v > size[f] + 4 ? 13 : v > size[f] ? 14 : 15, *q = (UWORD *)(star_chip + f * STAR_BYTES + 4) + y * 2, *r = q + STAR_BYTES / 4, bit = 0x8000 >> x;
         if (c & 1) q[0] |= bit; if (c & 2) q[1] |= bit; r[0] |= bit; r[1] |= bit;
     }
-    flat_chip = chip(96); for (UWORD i = 0; i < 48; i++) flat_chip[i] = i < 24 ? -(C_TAN >> (i >> 3) & 1) : -(C_FIRE >> ((i >> 3) - 3) & 1);   // three rows, one for each plane: tan. Then the same for orange
+    flat_chip = chip(96); for (UWORD i = 0; i < 48; i++) flat_chip[i] = i < 24 ? -(C_TAN >> (i >> 3) & 1) : -((stage == VILLAGE ? C_LEAF : C_FIRE) >> ((i >> 3) - 3) & 1);   // three rows, one for each plane: tan. Then the same for orange, which the village has in the place of the leaves. The forest's orange is grey there
 }
 static const struct Pose *burst_now(void) { UWORD age = BURST_FOR - burst.left; return burst_pose + burst.kind * BURST_FRAMES + (age < 2 ? age : age < 4 ? 2 : age < 7 ? 3 : 4); }
 static void impact_step(void) { if (burst.left) { burst.left--; burst.x += burst.along; burst.h += burst.up; if (burst.kind != SPARKS) burst.up--; }   // the whole burst flies too, so it covers more ground than its picture
@@ -84,7 +84,7 @@ static void impact_hero(struct CopList *l, const struct View *v) {
     if (her_flash) her_flash--;
     if (*p != how) { *p = how; UWORD *c = l->mem + 7; for (UWORD i = 0; i < 12; i++, c += 2) *c = how == 1 ? 0xfff : how ? (pal_hero[i] >> 1 & 0x777) + 0x800 : pal_hero[i]; }
     if (!star.left) return;
-    UWORD f = STARRY - star.left--; if (hero_n > 4) return;
+    UWORD f = STARRY - star.left--; if (hero_n > 4 || l->fogged) return;
     WORD x = star.x - v->x - 7 + 128, y = GROUND + 1 - star.h - 15 - v->y + TOP, e = y + STAR_HIGH; if (x < 100 || x > 440 || y < TOP) return;
     ULONG a = (ULONG)star_chip + f * STAR_BYTES; UWORD *c = l->sprpos + 16;
     for (UWORD i = 4; i < 6; i++, c += 4, a += STAR_BYTES / 2) { put_ptr(l->sprptr + i * 4, a); c[1] = y << 8 | (x >> 1 & 255); c[3] = e << 8 | 0x80 | (y >> 8 & 1) << 2 | (e >> 8 & 1) << 1 | (x & 1); }

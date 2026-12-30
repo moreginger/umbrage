@@ -71,10 +71,10 @@ static void lad_thinks(void) {                                            // eve
             if ((near || (me - x < 34 && x - me < 34 && up < 30 && up > -30)) && !mind.over && (d > HELPS || d < -HELPS)) { rules.helped = 1; lad.blocked = 0; lad.safe = HELPED; lad.left = me < x; if (her.timer > 30) her.timer = 30; bro.frame = RF_LOW; to = 0; back = 0; lad.waits = 0; break; }   // the beast hasn't got to her: he helps her up, and that costs nothing
             if (late || (!rules.torch && !lad_hidden() && (near || (d < BODY + 14 && d > -BODY - 14 && rise < 40 && rise > -40)))) { lad.blocked = 1; if (!rules.torch) lad.safe = 0; }   // now it comes for him
             if (lad.blocked && !rules.torch && !lad_hidden()) near = 1;
-            UWORD waits = mind.over ? mind.over == 1 : rules.lies < (d < MEETS && d > -MEETS ? HANGS_LONG : HANGS_MOST); if (waits) lad.blocked = 0;   // he sets off almost at once, but only strikes when it has roared
+            UWORD waits = mind.over ? mind.over == 1 : rules.lies < (d < MEETS && d > -MEETS ? HANGS_LONG : HANGS_MOST); if (waits) lad.blocked = 0;   // he sets off almost at once, and strikes as soon as he is there
             if (rules.lies < HANGS_BACK && !mind.over) near = 1;
             to = near ? 0 : spot; dir = to ? (to < 0 ? -1 : 1) : d < 0 ? -1 : 1; if (near) lad.left = d < 0;
-            if (rules.torch && !waits && (near ? d < WARDS && d > -WARDS : (past > STANDS - 12 || ((past > -8 || (d + x - me < BODY && d + x - me > -BODY)) && d < BODY + 8 && d > -BODY - 8)) && d < TORCH_REACH && d > -TORCH_REACH) && rise < high + 20 && rise > -40) {   // past: how far he is on the beast's side of her. If it stands right by her, he can't get past it, so he strikes from where he is
+            if (rules.torch && (near ? rules.lies >= HANGS_BACK && d < WARDS && d > -WARDS : (past > STANDS - 12 || ((past > -8 || (d + x - me < BODY && d + x - me > -BODY)) && d < BODY + 8 && d > -BODY - 8)) && d < TORCH_REACH && d > -TORCH_REACH) && rise < high + 20 && rise > -40) {   // past: how far he is on the beast's side of her. If it stands right by her, he can't get past it, so he strikes from where he is
                 mind.scared = 1; rules.scares++; rules.saves++; torch_strikes(foe.x >> 4); }
         }
         UWORD hides = !back && rules.on && rules.state == R_PLAY && rules.life && rules.fight != WON && x > HIDES - HIDE_FROM; if (hides) { to = HIDES - x; dir = to < 0 ? -1 : 1; }   // into the cave until the fight is over

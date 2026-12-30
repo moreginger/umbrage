@@ -493,9 +493,6 @@ def small_door():
     out = []
     for bar in (True, False): a = np.zeros((HGT, WID), int); front_door(a, 0, True, bar); a = a[GROUND-64:GROUND, :16].copy(); a[a == DARK] = INK; out.append(a)
     return out
-FIRES = 8
-def falling():
-    a = np.zeros((16, 16), int); b = np.zeros((HGT, WID), int); lamp(b, 24, GLASS, 15); glass(b, 24, GLASS, 2); q = b[GLASS-8:GLASS+8, 16:32]; a[:15, 2:14] = q[:15, 2:14]; return a
 FLIES = 4                                                                     # how many pictures the thrown torch turns over in
 def flying(k):
     """Her brother's torch in the air, 32 by 24: it turns end over end, and its flame is left behind it, up and to both sides."""
@@ -507,22 +504,6 @@ def flying(k):
             up = hy-Y; lean = 1.4*math.sin(up*.9+k*1.7); w = 4.4*(1-up/9)**.6 if 0 <= up < 9 else math.sqrt(max(0, 16-up*up)) if -4 < up < 0 else 0; d = abs(X+.5-hx-lean*(up > 1))
             if d < w: a[Y, X] = TAN if d < w*.6 and -3 < up < 5 else EMBER
     return a
-def fire(k):
-    """32 wide and 24 high: tongues of flame of different heights, pale at the heart. Each sways as if a wave ran up it, and once in the loop its tip breaks off, rises and goes out."""
-    a = np.zeros((24, 32), int); now = k/FIRES; turn = 2*math.pi
-    for n, (x, h, w) in enumerate(((5, 8, 3.2), (10, 14, 4), (16, 18, 4.6), (22, 13, 4), (27, 9, 3.2), (13, 10, 4), (19, 9, 4))):
-        t = (now+n*.37) % 1; tall = h*(.80+.38*min(1, t/.6) if t < .6 else 1.18-.38*(t-.6)/.4)
-        for y in range(24):
-            up = 23-y; u = up/tall; mid = x+1.9*u*math.sin(turn*(u*.8-now+n*.29)); wide = w*max(0, 1-u)**.7*(.75+.5*u)
-            for X in range(32):
-                f = abs(X+.5-mid)/max(wide, .1)
-                if u < 1 and f < 1: a[y, X] = max(a[y, X], 3 if f < .45 and u < .55 else 2 if f < .8 and u < .8 else 1)
-        if t > .55 and h > 9:                                                 # what broke off
-            q = (t-.55)/.45; Y = 23-h*1.1-q*(23-h*1.1-1); r = 2.1*(1-q)+.5
-            for y in range(24):
-                for X in range(32):
-                    if ((X+.5-x-1.5*math.sin(turn*q+n))/r)**2+((y-Y)/(r*1.4))**2 < 1: a[y, X] = max(a[y, X], 1)
-    return np.array([0, EMBER, EMBER, TAN])[a]
 # ---- the pieces: how to draw each, its width, how far it reaches out on the left, and what she can stand on: (left, right, height) ------------------------------------------------
 BARRED = -99                                                                  # instead of the bottom of a box: a door that can be opened. The game knows it by this
 def pieces():
@@ -533,4 +514,4 @@ def pieces():
     for n, draw in P.items(): a = np.zeros((HGT, WID), int); draw(a); a[GROUND:] = 0; out[n] = a
     return out
 STREET = PIECES = None
-WIND, OPENS, BREAKS, LIFTS, LIFTS_FULL, LIFTS_LAST, LIGHTS = range(7)                          # what makes a tile change: gusts and flames, a door that is opened, a lamp that is shot down, the big gate as it goes up, and the torchlight in the hole beside it
+WIND, OPENS, LIFTS, LIFTS_FULL, LIFTS_LAST, LIGHTS = range(6)                          # what makes a tile change: gusts and flames, a door that is opened, the big gate as it goes up, and the torchlight in the hole beside it

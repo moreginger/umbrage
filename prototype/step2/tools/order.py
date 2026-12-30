@@ -2,7 +2,7 @@
 convert.py gives the palettes and all the art these numbers. After changing the art a lot, or for a new stage, look for better ones. It takes a minute or two:
 python3 order.py BUILD      (after make. Put what it prints below, then make again)"""
 FRONT = [4, 3, 1, 7, 6, 5, 2]                                              # the front layer: the tiles, the beast, her brother and small things. Colour 1 in the drawings becomes the first of these, and so on
-HEROINE = [3, 1, 2, 6, 7, 5, 11, 9, 8, 10, 4, 12, 13, 14, 15]              # the last three have to stay, as the beast's and brother's sprites use them too
+HEROINE = [3, 1, 2, 8, 9, 12, 5, 4, 6, 7, 10, 11, 13, 14, 15]              # the last three have to stay, as the beast's and brother's sprites use them too. 9 to 11 are what the fog borrows: her red, light and linen, as there is little of those below her waist
 
 if __name__ == '__main__':
     import itertools, multiprocessing, random, re, sys, zlib
@@ -19,10 +19,10 @@ if __name__ == '__main__':
     def size(pics, n, order):                                                # zlib is quick, and close enough to tell which order is better
         new = np.array([0]+order); return len(zlib.compress(b''.join(np.packbits(np.stack([new[a] >> p & 1 for p in range(n)], 1).astype(np.uint8), axis=2).transpose(2, 1, 0).tobytes() for a in pics), 9))
     def heroine_job(seed):                                                   # swap two colours for as long as that helps
-        pics = heroine(); m = HEROINE[:12]; random.Random(seed).shuffle(m) if seed else 0; full = lambda q: q+HEROINE[12:]; best = size(pics, 4, full(m))
+        pics = heroine(); m = HEROINE[:12]; some = [k for k in range(12) if k not in (4, 10, 11)]; v = [m[k] for k in some]; random.Random(seed).shuffle(v) if seed else 0; [m.__setitem__(*q) for q in zip(some, v)]; full = lambda q: q+HEROINE[12:]; best = size(pics, 4, full(m))
         while True:
             tries = []
-            for i, j in itertools.combinations(range(12), 2): q = m[:]; q[i], q[j] = q[j], q[i]; tries.append((size(pics, 4, full(q)), q))
+            for i, j in itertools.combinations([k for k in range(12) if k not in (4, 10, 11)], 2): q = m[:]; q[i], q[j] = q[j], q[i]; tries.append((size(pics, 4, full(q)), q))
             if min(tries)[0] >= best: return best, full(m)
             best, m = min(tries)
     def front_job(k):                                                        # every order there is

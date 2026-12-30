@@ -1,14 +1,10 @@
 // What stands in the way in the village, and what can be done about it. Two buildings stand across the way, with a barred door. She climbs over the roof, crawls or slides back in under the back door, whose upper half is jammed, and pushes the front door open for her brother, who is alone in the meantime.
-// Hanging lamps: an arrow brings one down, and the oil burns where it lands. The beast won't cross it, and takes a hard blow if it is underneath.
 // And the big gate at the end, which her brother has to wind up while the beast is about: the gate fight. That part needs all three of them, and is in siege.h.
 enum {
     BAR_FOR = 45, BAR_NEAR = 12, HEAVE = 15, PUSHES = 10 + HALF_WIDTH,     // how long she leans on the door, how near it she has to be to start, how long each heave takes, and how far from it her feet are meanwhile
-    LAMP_HIGH = GROUND - 136, LAMP_NEAR = 8, LAMP_TALL = 9,               // where the glass is above the street, and how near an arrow has to come
-    FIRE_FOR = 180, FIRE_WIDE = 34, LAMP_BLOW = 2,                        // how long the oil burns, how near the middle of it the beast comes, and how much of its nerve a lamp on the head takes
     TOO_TALL = 115                                                        // the beast climbs nothing higher than this above the street
 };
-static struct { WORD x, h, v; UWORD falls; } dropped;                      // a lamp on its way down, or his torch if he has thrown it: see torch_flies() in siege.h. falls: 1 or 2
-static struct { WORD x, h; UWORD left; } blaze;                            // the burning oil, and for how many more updates
+static struct { WORD x, h, v; UWORD falls; } dropped;                      // his torch, if he has thrown it: see torch_flies() in siege.h
 static UWORD unbars; static WORD bar_x;                                    // for how long she has been lifting the bar, and where that gate is
 static struct { UWORD state, wound, falls, stalks, on_her, hushed, thrown, breaks, beyond; LONG x; WORD along; } siege;    // the gate fight: see siege.h. hushed: he has stopped winding, because the beast is near. beyond: the beast went off behind the tower, and comes back from there. The rest is his torch in the air: for how many updates, when its splinters fly after it has hit, where, and how fast
 enum { S_BEFORE, S_WINDS, S_OPEN, S_SHUT };
@@ -19,28 +15,15 @@ enum {
     LOBS = 12, LOB_AT = 4,                                                // the throw of his torch: how many pictures he is out in the hole for, and in which one he lets go
     SIEGE_FIRST = 130, SIEGE_ON_HER = 240, SIEGE_LOOKS = 50, SIEGE_AWAY = 150   // for how long the beast is after her when it comes, and after any blow. How long it looks at him before it goes for him, and how long it stays away
 };
-enum { BARN = START * 256 + 576, DOOR = BARN + 8, HAY = BARN + 84, BACK_DOOR = BARN + 168, STABLE_HITS = 8, KNOCKS = 3, LOW_REST = 40, THROWS_IN = 44, STANDS_OFF = 130, COMES_OUT = 40 };   // the stable, its front door, where her brother hides, and its far end. How many blows it takes to drive the beast off there, how often it claws at the door, and how many pictures between shards if she stays in. How far from the back door it throws those from, how far off it waits if she is at that door, and how near the door that is
+enum { BARN = START * 256 + 576, DOOR = BARN + 8, HAY = BARN + 92, BACK_DOOR = BARN + 168, STABLE_HITS = 8, KNOCKS = 2, LURKS_FOR = 200, LOW_REST = 40, THROWS_IN = 44, STANDS_OFF = 130, COMES_OUT = 40 };   // the stable, its front door, where her brother hides, and its far end. How many blows it takes to drive the beast off there, how often it claws at the door, for how many updates it waits for her on the roof, and how many pictures between shards if she stays in. How far from the back door it throws those from, how far off it waits if she is at that door, and how near the door that is
 enum { ST_BEFORE, ST_SHUTS, ST_HIDES, ST_WON, ST_DONE };
-static struct { UWORD state, at, knocks, knocked; } stable;               // see stable.h. knocked: the beast has given up on the door
+static struct { UWORD state, at, knocks, knocked, lurks; } stable;               // see stable.h. knocked: the beast has given up on the door
 static UWORD stabled(void) { return stage == VILLAGE && (stable.state == ST_SHUTS || stable.state == ST_HIDES); }   // is that fight on?
 static WORD too_tall(const struct Box *b) { return stage == VILLAGE ? TOO_TALL + ground_at(b->x0) : TOO_TALL; }
 static UWORD pressing(void) { return rules.fight == FIGHTING || siege.state == S_WINDS || stabled(); }   // the long fights, at the cave, at the stable and at the gate: her blows don't drive it off, and it doesn't stand still for long
 static void torch_flies(void);
-static UWORD burning(void) { return (dropped.falls != 0) + (blaze.left != 0); }   // each of them takes the place of a shard among the small things that can be drawn
-static void village_starts(void) { dropped.falls = blaze.left = unbars = shines = 0; memset(&siege, 0, sizeof siege); memset(&stable, 0, sizeof stable); }
-static UWORD fire_ahead(WORD x, WORD dir, WORD far) { if (!blaze.left) return 0; WORD d = (blaze.x - x) * dir; return d > -8 && d < far + FIRE_WIDE; }   // is there fire in its way, within so far? If it is already in the middle, it may get out on either side
-static UWORD lamp_struck(WORD x, WORD y) {                                 // an arrow is here: is there a lamp?
-    if (stage != VILLAGE) return 0; UWORD slot = (UWORD)x >> 8, at = section_lamp[section_at(slot)]; WORD d = (x & 255) - at, g = level_at(slot); y -= g + LAMP_HIGH; if (y < -LAMP_TALL || y > LAMP_TALL) return 0;
-    if (!at || d > LAMP_NEAR || d < -LAMP_NEAR || works[slot & (SLOTS - 1)] & LAMP_DOWN || dropped.falls) return 0; if (sticks[0].life && sticks[1].life) sticks[1].life = 0;
-    works[slot & (SLOTS - 1)] |= LAMP_DOWN; WORD c = (WORD)((slot << 8) + at - 8) >> 4; to_mend(c, 7, 112 + MAP_PAD - g, 40); cue(C_ARROW_WOOD); dropped.falls = 1; dropped.x = (slot << 8) + at; dropped.h = LAMP_HIGH - 8 + g; dropped.v = 0; return 1;
-}
-static void lamp_falls(void) {                                             // every update
-    if (blaze.left) blaze.left--; if (!dropped.falls) return; if (dropped.falls == 2) { torch_flies(); return; }
-    dropped.v += 9; dropped.h -= dropped.v >> 4; WORD g = ground_at(dropped.x), d = dropped.x - (WORD)(foe.x >> 4);
-    if (foe.here && !rules.gone && d > -26 && d < 26 && dropped.h > foe.h + 10 && dropped.h < foe.h + 48) { strike_beast(LAMP_BLOW); foe.tough = 0; cue(C_ARROW_HIT); d = 99; dropped.h = g; }   // on its head
-    if (dropped.h > g) return;
-    dropped.falls = 0; cue(C_WARDS); bursts(SPARKS, dropped.x, g + 12); blaze.x = dropped.x; blaze.h = g; blaze.left = FIRE_FOR;
-}
+static UWORD burning(void) { return dropped.falls != 0; }                  // it takes the place of a shard among the small things that can be drawn
+static void village_starts(void) { dropped.falls = unbars = shines = 0; memset(&siege, 0, sizeof siege); memset(&stable, 0, sizeof stable); }
 static const struct Box *door_here(void) {                                 // a barred door just to the left of her, with the bar on this side
     WORD me = (WORD)(her.x >> 4); for (const struct Box *b = boxes; b != boxes_end; b++) if (b->bottom == BARRED && me >= b->x1 && me < b->x1 + BAR_NEAR) return b;
     return 0;

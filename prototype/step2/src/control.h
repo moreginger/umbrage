@@ -8,8 +8,8 @@ enum {
     LATE_JUMP = 4, EARLY_JUMP = 4,                                        // a jump still counts this long after leaving a ledge, or this long before landing
     CRAWL = PX(1.25), SLIDE = PX(3.75), SLIDE_FADE = 1, SLIDE_END = PX(2), SLIDE_FROM = PX(2.75),
     AIM_HOLD = 4, DRAWN = 6, FULL = 20,                                   // charging: how long the aim stays once the stick is let go, the least that will shoot, and a full charge
-    KEEP = 4, RECOVER = 8, BEND = 9,                                      // after letting go: how long the arrow stays on the string, how long she holds the pose, and how long the stick can turn the arrow
-    ARROW = 38, ARROW_MORE = 39, ARROW_FALL = 2,                        // the arrow: its least speed, how much each update of charge adds (in sixteenths), and the pull downwards
+    RECOVER = 8,                                                          // after letting go: how long she holds the pose
+    ARROW = 46, ARROW_MORE = 47, ARROW_FALL = 3,                        // the arrow: its least speed, how much each update of charge adds (in sixteenths), and the pull downwards
     TAP = 5,                                                              // fire let go within this long is a tap, for the sickle. Any longer and she draws the bow
     STRIKE = 14, SWEPT = 6, REACH = 32, LUNGE = PX(3), GLIDE = 3,   // the sickle: how long a swipe takes, how much of that is the follow-through, its reach, the step into it, and how fast it slows her
     THORN_FAST = PX(1.25),                                                // pushing through brambles
@@ -24,9 +24,9 @@ enum {
 enum { STICK_RIGHT = 1, STICK_LEFT = 2, STICK_UP = 4, STICK_DOWN = 8, STICK_FIRE = 16, STICK_HIT = 32 };           // the last isn't on a joystick: something has hit her
 enum { M_MOVE, M_CROUCH, M_SLIDE, M_CHARGE, M_SHOT, M_STRIKE, M_PARRY, M_LEDGE, M_HIT, M_HELP, M_DOWN };            // the last two: pulling her brother up, see brother.h, and fallen, see rules.h
 enum { UP, RISING, LEVEL, FALLING, DOWN };                               // the order of the aiming poses
-struct Shot { WORD x, y, vx, vy; UWORD life, bend, stuck, power; };              // x, y in pixels; the fractions are kept apart
+struct Shot { WORD x, y, vx, vy; UWORD life, stuck, power; };              // x, y in pixels; the fractions are kept apart
 static struct {
-    LONG x; WORD h, vx, vy; UWORD left, mode, air, timer, charge, hold, flick, low, let_go, aim, kept, loosed, steer; UWORD late, early, was, landed, held, beaten; UWORD step, idle, frame, whirl; LONG edge; WORD top, base; UWORD unwinds, grip, safe, slashed, guard, stopped, braced, tumbles, knees, pushed;
+    LONG x; WORD h, vx, vy; UWORD left, mode, air, timer, charge, hold, flick, low, let_go, aim; UWORD late, early, was, landed, held, beaten; UWORD step, idle, frame, whirl; LONG edge; WORD top, base; UWORD unwinds, grip, safe, slashed, guard, stopped, braced, tumbles, knees, pushed;
 } her;
 static struct Shot shots[2]; static WORD shot_fx[2], shot_fy[2]; static UWORD shot_next, flash;
 static struct Other { LONG x; WORD h; UWORD left, frame, walk, hurt, here, tough, ghost; } foe, bro;   // a moving target, and company. ghost: it isn't really there
@@ -117,7 +117,7 @@ static void shoot(void) {
     static const BYTE way[5][2] = { { 0, 16 }, { 11, 11 }, { 16, 0 }, { 11, -11 }, { 0, -16 } };
     UWORD i = shot_next; shot_next ^= 1; struct Shot *s = &shots[i]; UWORD speed = ARROW + (her.charge * ARROW_MORE >> 4), f = her.frame; WORD x = hero_point[f][0];
     s->x = (her.x >> 4) + (her.left ? -x : x); s->y = (her.h >> 4) - hero_point[f][1]; shot_fx[i] = shot_fy[i] = 0;
-    s->vx = (WORD)(way[her.aim][0] * speed) >> 4; if (her.left) s->vx = -s->vx; s->vy = (WORD)(way[her.aim][1] * speed) >> 4; s->life = 150; s->bend = BEND; s->stuck = 0; s->power = her.charge >= FULL ? FULL_ARROW : ANY_ARROW;
+    s->vx = (WORD)(way[her.aim][0] * speed) >> 4; if (her.left) s->vx = -s->vx; s->vy = (WORD)(way[her.aim][1] * speed) >> 4; s->life = 150; s->stuck = 0; s->power = her.charge >= FULL ? FULL_ARROW : ANY_ARROW;
 }
 static UWORD pressing(void);
 static void strike_beast(UWORD power) { foe.hurt = 1; foe_flash = FIGURE_FLASH; foe_warns = 0; if (pressing()) rules.stung++, power = 1; rules.nerve -= power; rules.hits++; }
@@ -128,16 +128,11 @@ static void blow_hits(UWORD power, UWORD sound, UWORD kind, WORD x, WORD h) {   
 enum { STICKS = 2 };
 static struct Stick { WORD x, y, vx, vy, fy; UWORD life; } sticks[STICKS];
 #include "village.h"
-static void fly(UWORD stick) {                                            // the arrows, and the bend the stick gives them just after the shot
+static void fly(void) {                                                   // the arrows
     for (UWORD i = 0; i < 2; i++) {
         struct Shot *s = &shots[i]; if (!s->life) continue; s->life--; if (s->stuck) continue;
-        if (s->bend) {                                                    // it turns towards the stick, a sixteenth of its speed at a time, and keeps its speed
-            s->bend--; WORD x = s->vx, y = s->vy, side = (stick & STICK_UP ? x : 0) - (stick & STICK_DOWN ? x : 0) - (stick & STICK_RIGHT ? y : 0) + (stick & STICK_LEFT ? y : 0);
-            if (side > 24) { s->vx -= y >> 4; s->vy += x >> 4; } else if (side < -24) { s->vx += y >> 4; s->vy -= x >> 4; }
-        }
         s->vy -= ARROW_FALL; WORD fx = shot_fx[i] + s->vx, fy = shot_fy[i] + s->vy; s->x += fx >> 4; s->y += fy >> 4; shot_fx[i] = fx & 15; shot_fy[i] = fy & 15;
         WORD far = s->x - (WORD)(her.x >> 4); if (far > 260 || far < -260 || s->y > 260) { s->life = 0; continue; }
-        if (lamp_struck(s->x, s->y)) { s->life = 0; bursts(s->vx < 0 ? BITS_LEFT : BITS_RIGHT, s->x, s->y); continue; }
         if (s->y <= HIGHEST) { WORD g = ground_at(s->x); if (s->y <= g) { s->y = g; s->stuck = 1; cue(C_ARROW_WOOD); s->life = 24; continue; } }
         if (foe.here && !foe.ghost) { WORD d = s->x - (WORD)(foe.x >> 4); if (d > -30 && d < 30 && s->y < foe.h + 56 && s->y >= foe.h - 4) { s->life = 0; blow_hits(s->power, C_ARROW_HIT, s->vx < 0 ? BITS_RIGHT : BITS_LEFT, s->x, s->y + 6); continue; } }
         WORD at = s->x; for (const struct Box *b = boxes; b != boxes_end; b++) if (b->kind && at > b->x0 && at < b->x1 && s->y < b->top && s->y > b->bottom) { cue(C_ARROW_WOOD); s->stuck = 1; s->life = 24; break; }
@@ -216,10 +211,9 @@ static void control(UWORD stick) {
     if (pressed & STICK_UP && !busy && !her.hold) her.early = EARLY_JUMP + 1;
     if (her.early) her.early--; if (her.late) her.late--; if (her.landed) her.landed--; if (flash) flash--;
 
-    if (her.mode == M_HELP) { if ((ahead && (ahead < 0) != her.left) || up) { her.mode = M_MOVE; busy = 0; } else { if (pressed & STICK_FIRE) her.mode = M_MOVE; fly(0); her.idle++; return; } }   // moving away from him, or fire: she lets go. That press does nothing else
+    if (her.mode == M_HELP) { if ((ahead && (ahead < 0) != her.left) || up) { her.mode = M_MOVE; busy = 0; } else { if (pressed & STICK_FIRE) her.mode = M_MOVE; fly(); her.idle++; return; } }   // moving away from him, or fire: she lets go. That press does nothing else
     if (her.mode == M_LEDGE) {                                            // nothing else until she is up, or lets go
-        if ((stick & 15) != her.loosed) her.steer = 1;
-        climb(ahead, up, down); fly(her.steer ? stick : 0); her.idle++; her.frame = her.mode != M_LEDGE ? (her.air ? F_DROP : F_IDLE) : her.timer ? F_HAUL + (her.timer - 1) / HAUL_HOLD : F_HANG + hang_frame[her.idle >> 3 & 3]; return;
+        climb(ahead, up, down); fly(); her.idle++; her.frame = her.mode != M_LEDGE ? (her.air ? F_DROP : F_IDLE) : her.timer ? F_HAUL + (her.timer - 1) / HAUL_HOLD : F_HANG + hang_frame[her.idle >> 3 & 3]; return;
     }
     // ---- fire: a tap swings the sickle, a hold draws the bow
     if (pressed & STICK_FIRE && (!busy || (her.mode == M_SHOT && her.timer < 3) || (her.mode == M_STRIKE && her.timer <= SWEPT))) { her.hold = 1; her.flick = 0; }
@@ -227,7 +221,7 @@ static void control(UWORD stick) {
     if (her.hold && (her.mode < M_CHARGE || her.mode == M_SHOT || (her.mode == M_STRIKE && her.timer <= SWEPT))) {
         if (fire && her.hold <= TAP) her.hold++;
         else if (her.mode >= M_SLIDE - 1 && her.mode <= M_SLIDE && !her.air && !room(TALL)) her.hold = 0;   // no room to stand up and use it
-        else if (fire) { cue(C_DRAW); her.mode = M_CHARGE; her.charge = TAP; her.let_go = her.kept = her.hold = 0; her.aim = LEVEL; her.held = her.timer = 0; }
+        else if (fire) { cue(C_DRAW); her.mode = M_CHARGE; her.charge = TAP; her.let_go = her.hold = 0; her.aim = LEVEL; her.held = her.timer = 0; }
         else {
             WORD way = (her.flick & STICK_RIGHT ? 1 : 0) - (her.flick & STICK_LEFT ? 1 : 0); her.hold = her.held = 0; if (way) her.left = way < 0;
             cue(C_SWING); her.mode = M_STRIKE; her.timer = STRIKE + 1; her.beaten = her.slashed = 0;
@@ -239,11 +233,11 @@ static void control(UWORD stick) {
         if (ahead || up || down) her.timer = AIM_HOLD; else if (her.timer) her.timer--;
         if (!her.let_go && fire && (ahead || up || down || !her.timer)) {   // the stick only aims. Letting go of it and the button together keeps the aim
             if (ahead) her.left = ahead < 0;
-            her.aim = up ? (ahead ? RISING : UP) : down ? (ahead ? FALLING : DOWN) : LEVEL; her.loosed = stick & 15;
+            her.aim = up ? (ahead ? RISING : UP) : down ? (ahead ? FALLING : DOWN) : LEVEL;
         }
-        if (!fire && !her.let_go) { her.let_go = 1; her.steer = 0; }
+        if (!fire && !her.let_go) her.let_go = 1;
         if (her.charge < (her.let_go ? DRAWN : FULL) && ++her.charge == FULL) flash = 4;   // letting go early still finishes the shortest draw
-        if (her.let_go && her.charge >= DRAWN && ++her.kept > KEEP) { shoot(); her.mode = M_SHOT; her.timer = RECOVER; }   // the arrow stays a moment, so the stick has time to move from the aim to the aftertouch
+        if (her.let_go && her.charge >= DRAWN) { shoot(); her.mode = M_SHOT; her.timer = RECOVER; }
     } else if (her.mode >= M_SHOT && !--her.timer) { if (her.mode == M_DOWN) { rules.life = UP_WITH; her.safe = SAFE; rules.helped = 0; } her.mode = room(TALL) ? M_MOVE : M_CROUCH; busy = 0; }
     if (her.mode == M_STRIKE && her.timer > SWEPT && her.timer < STRIKE - 2 && !her.beaten && foe.here && !foe.ghost) {
         WORD d = (WORD)(foe.x >> 4) - (WORD)(her.x >> 4); if (her.left) d = -d; if (d > -16 && d < REACH + 30 && her.h < PX(foe.h + 70) && her.h > PX(foe.h - 40)) { her.beaten = 1; blow_hits(SWIPE, C_SICKLE_HIT, her.left ? BITS_RIGHT : BITS_LEFT, (WORD)(foe.x >> 4) + (her.left ? 8 : -8), foe.h + 46); }
@@ -283,10 +277,9 @@ static void control(UWORD stick) {
         tall = her.mode == M_SLIDE ? FLAT : her.mode == M_CROUCH ? LOW : TALL;
     }
     if (her.early && !busy && (!her.air || her.late) && room(TALL)) { cue(C_JUMP); her.vy = JUMP; her.air = 1; her.late = her.early = 0; her.held = up != 0; her.mode = M_MOVE; tall = TALL; }
-    if ((stick & 15) != her.loosed) her.steer = 1;                                // a stick still held where she aimed leaves the arrow alone
     if (ahead && !busy && !her.air) against(ahead, tall);
     move(tall); if (her.air && her.mode == M_MOVE && ahead && !down) catch_ledge(ahead);
-    fly(her.mode == M_CHARGE || !her.steer ? 0 : stick);
+    fly();
 
     if (!her.stopped || her.air || her.mode != M_MOVE) her.braced = 0; else if (++her.braced > BREATH * 3) her.braced = 1;
 
@@ -381,4 +374,4 @@ static void stable_step(void);
 #include "beast.h"
 #include "siege.h"
 #include "brother.h"
-static void others(UWORD t) { thrown_fly(); if (stage == VILLAGE) { lamp_falls(); siege_step(); stable_step(); } beast_moves(t, !cfg.demo || t % DEMO >= DEMO_NEAR); brother_moves(t); }   // in the demo the beast only watches at first
+static void others(UWORD t) { thrown_fly(); if (stage == VILLAGE) { torch_flies(); siege_step(); stable_step(); } beast_moves(t, !cfg.demo || t % DEMO >= DEMO_NEAR); brother_moves(t); }   // in the demo the beast only watches at first

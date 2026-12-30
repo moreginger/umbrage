@@ -12,7 +12,7 @@ static UWORD covered(const struct Layer *l, WORD x, WORD y, WORD tall) {     // 
     for (const struct Rect *r = before, *e = r + before_n; r != e; r++) if (in_box(x, y, tall, r->x, r->y, r->w, r->h)) return 1;
     return 0;
 }
-// Brambles that have been cut look different at once, and so do gates and lamps. Where a figure stands in front, its clean patch is all that has to change, as that is drawn with it every time.
+// Brambles that have been cut look different at once, and so do gates. Where a figure stands in front, its clean patch is all that has to change, as that is drawn with it every time.
 static void mend_part(struct Layer *l, WORD x, WORD y, WORD h, const struct Rect *r) {
     for (const struct Rect *e = l->rect + l->rects; r != e; r++) if (in_box(x, y, h, r->x, r->y, r->w, r->h)) {
         WORD low = r->y + r->h; if (y < r->y) mend_part(l, x, y, r->y - y, r + 1); if (y + h > low) mend_part(l, x, low, y + h - low, r + 1); return;
@@ -39,7 +39,7 @@ static void breeze(struct Layer *l, const struct View *v, UWORD t, UWORD usual) 
     UWORD gust = (UWORD)(t - x * 2) & (GUST - 1), wind = gust < GUST_LENGTH ? gust_pose[gust] : 0; UWORD *leaves = ring + muluw(i, MAP_ROWS);
     if (m != end) tile_setup();
     for (; m != end; m++) {
-        if (m->why != BY_WIND) continue; if (works[(UWORD)x >> 4 & (SLOTS - 1)] & LAMP_DOWN) continue;   // in the village only lamps flicker
+        if (m->why != BY_WIND) continue;   // in the village only lamps flicker
         UWORD pose = m->row < 9 && stage == FOREST ? wind : flicker[t >> 2 & 31]; WORD y = m->row << 4;   // only the candle is that low
         UWORD o = m->tile[pose]; if (leaves[m->row] == o || covered(l, x, y, 16)) continue;
         WORD b = beam(), line = y - v->y + TOP; if (b > line - 5 && b < line + 17) continue;   // the beam is there now
