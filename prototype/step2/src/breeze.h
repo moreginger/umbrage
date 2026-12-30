@@ -32,9 +32,9 @@ static void mend_scenery(struct Layer *l) {                     // one column. O
     }
     if (!again) m->bits &= ~(1 << n); else turn++;
 }
-static void breeze(struct Layer *l, const struct View *v, UWORD t, UWORD usual) {
+static void breeze(struct Layer *l, const struct View *v, UWORD t) {
     if (++breeze_col >= COLS) breeze_col = 0;
-    WORD x = l->x + breeze_col; if (x < 0 || x >= stale_x || (!usual && breeze_col >= COLS - 2)) return;   // not usual: the hidden column on the right is about to be mended
+    WORD x = l->x + breeze_col; if (x < 0 || x >= stale_x) return;
     UWORD q = (section_at((UWORD)x >> 4) << 4) + (x & 15); const struct Move *m = tile_moves + move_first[q], *end = tile_moves + move_first[q + 1]; UWORD i = x & (RING - 1), g = lawn[i]; if (m == end && !g) return;
     UWORD gust = (UWORD)(t - x * 2) & (GUST - 1), wind = gust < GUST_LENGTH ? gust_pose[gust] : 0; UWORD *leaves = ring + muluw(i, MAP_ROWS);
     if (m != end) tile_setup();

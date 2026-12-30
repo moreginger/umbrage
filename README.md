@@ -20,7 +20,7 @@ Work through these roughly in order. Each one narrows the next.
 
 [Costs](docs/costs.md) shows where the time, memory, disk space, sprites and colours are going.
 
-[More colours for the figures](docs/research/more-colours.md) is research that wasn't used, kept for later.
+[More colours for the figures](docs/research/more-colours.md) is research that wasn't used, kept for later. [Drawing the beast and brother faster](docs/research/drawing-the-figures.md) is partly in the game.
 
 [Decisions](docs/decisions.md) records what has been settled, and what is still open.
 

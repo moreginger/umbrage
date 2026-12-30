@@ -10,7 +10,7 @@ Where the time, memory, disk space, sprites and colours go in [prototype step 2]
 | [Time](#time), on average | 100% of an update | 48% in the forest, 57 in the village | None since 2026-12-27 | **52%,** or 43 in the village. Moving leaves fill some of it, and give way to anything else |
 | [Time](#time), in the busiest updates | Shown on time | None late in 29,600 in the forest, none in 17,508 in the village on 2026-12-28 | None | **None** in the village |
 | [Program](#program) | 172 KB | 136 KB | None | **36 KB** |
-| [Chip RAM](#chip-ram) | 512 KB | 465 KB in the forest, 477 in the village | 12 KB: 2 for sound, 10 for loading | **35 KB**, or 23 in the village |
+| [Chip RAM](#chip-ram) | 512 KB | 463 KB in the forest, 470 in the village | 12 KB: 2 for sound, 10 for loading | **37 KB**, or 30 in the village |
 | [Expansion](#expansion) | 512 KB | 503 KB | None | **9 KB** |
 | [Disk](#disk) | 880 KB | 516 KB, with two stages | About 250 KB for the tower and the rest of the village, as an estimate | **About 115 KB**, before her wounded versions |
 | [Sprites](#sprites) | 8 | 8 | None | **None** on the same lines. Two of the heroine's six go to her brother whenever she can spare them |
@@ -118,9 +118,28 @@ What switching one thing off saves, measured before her brother was redrawn:
 - **The averages look smaller than they are,** because the moving leaves, still counted then, used up some of any time that was freed. Without the fog, the copper list and the AI stand-in take 3.6% less, and the leaves took back 2%.
 - **The beast's and brother's sprites, with the sun drawn by the copper,** added 1.6% to the average.
 
+**Drawing the beast and brother with less waste,** on 2026-12-30: her brother is stored as he is drawn, a figure cut off at the left edge is no longer drawn again in every update, and arrows and sticks that aren't there are left out. In the same 8,000 updates of games by the test player:
+
+| | Before | After |
+|---|---|---|
+| Forest, average | 48.3% | 45.4% |
+| Forest, longest 1% | 82.9% | 78.0% |
+| Village, average | 64.4% | 61.4% |
+| Village, longest 1% | 98.4% | 93.7% |
+| Village, updates over 90% | 181 | 80 |
+| Chip RAM | | 2.4 KB less |
+
+**The same evening, three smaller things** took one test game in each stage from 61.4% to 58.9 in the village, and from 44.3 to 41.9 in the forest:
+
+- **Only waiting is timed,** not every job, unless the timing bars are on. This is most of it.
+- **The list of blits is skipped** when nothing at all has changed, and arrows that aren't in the air are left out sooner.
+- **The blitter is set up once** for all the lines of the beast's or the brother's sprite.
+
+The table of jobs above is from before all of this. To make a new one, every job has to be timed, with `cfg.bars` at 2. [The investigation](research/drawing-the-figures.md) has the details, and what else was tried.
+
 ## Program
 
-**145,208 bytes, of 176,128 at most,** on 2026-12-30, with the reworked beast, the fight at the stable and the racing skull. Taking out the falling lamps and the steering of arrows saved 0.8 KB, and the fog under the skull took 2.7. The village's doors, gate fight and new moves took 11.9 KB of it, and its slopes, the glow and the long background about 4. The crossing, in place of that background, is 1.8 KB shorter. It has the code of both stages. Each stage's tables, 17 KB for the forest with its grass and about 17 for the village with its background, are loaded with its art. The title, credits and loading screen take 2.6 KB of it. The title's picture is on the disk, 14.6 KB packed, and is only in memory while it is shown. The boot block loads it in one piece at `0x54000`, below its own stack, so this is the limit on new code. Its tables count too. The lines of the beast's, her brother's and the flame's sprites used to be part of it, and are now loaded from the disk with the stage. It has only been tried in the emulator, with Kickstart 1.2, 1.3, 2 and 3.1. The boot block itself is 458 bytes, of 1,024 at most, with the [check for the wrong kind of Amiga](8-technical.md#the-wrong-kind-of-amiga).
+**145,540 bytes, of 176,128 at most,** on 2026-12-30, with the reworked beast, the fight at the stable and the racing skull. Taking out the falling lamps and the steering of arrows saved 0.8 KB, and the fog under the skull took 2.7. The village's doors, gate fight and new moves took 11.9 KB of it, and its slopes, the glow and the long background about 4. The crossing, in place of that background, is 1.8 KB shorter. It has the code of both stages. Each stage's tables, 17 KB for the forest with its grass and about 17 for the village with its background, are loaded with its art. The title, credits and loading screen take 2.6 KB of it. The title's picture is on the disk, 14.6 KB packed, and is only in memory while it is shown. The boot block loads it in one piece at `0x54000`, below its own stack, so this is the limit on new code. Its tables count too. The lines of the beast's, her brother's and the flame's sprites used to be part of it, and are now loaded from the disk with the stage. It has only been tried in the emulator, with Kickstart 1.2, 1.3, 2 and 3.1. The boot block itself is 458 bytes, of 1,024 at most, with the [check for the wrong kind of Amiga](8-technical.md#the-wrong-kind-of-amiga).
 
 The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB further along the disk too, to make room (`STAGE_SECTOR` in `load.h`, and `tools/disk.py`).
 
@@ -134,7 +153,7 @@ The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB fu
 | Back layer | 45 |
 | Front layer | 33 |
 | Copper lists | 23 |
-| Poses in use, and the scenery behind the figures. The heroine's take 0.7 less since her wide poses fit in four sprites | 18 |
+| Poses in use, and the scenery behind the figures. The heroine's take 0.7 less since her wide poses fit in four sprites, and her brother's 2.4 less since he isn't turned round in the game | 16 |
 | Grass | 20 |
 | Beast, and what it throws: 59 pictures. The 12 that only the village needs, 6.8 KB, and the fog there, 5.0, are not loaded here since 2026-12-30. Two sprites draw a part of it, so there is less of it for the blitter | 63 |
 | Arrow, masks for the shards and the whirl, and the scenery behind small things | 12 |
@@ -143,12 +162,12 @@ The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB fu
 | The torch flame: 24 pictures, each upright and leaning both ways | 7 |
 | Her brother's colours, put together with her sprites, and the two she lends him: one of each for each copper list | 5 |
 | Not listed one by one | 5 |
-| **Used** | **465** |
+| **Used** | **463** |
 | Set aside for music and sounds, up to 160 KB | 2 |
 | Set aside for loading, which needs 13 KB as built now | 10 |
 | **Spare** | **35** |
 
-This is the forest. **The village uses about 477 KB.** That was measured on 2026-12-30, and the new fog under the skull takes about as much as the old one: it has [more tiles](8-technical.md#more-tiles-than-the-map-can-number) (1,054, 99 KB, with the tower packed among them), less of the back layer (9 KB), no grass, no whirl and no sound of brambles, but 15 KB of smoke, 4 for the plumes' own strips, and longer copper lists. The crossing saved 8 KB. Before that it was 501 KB until the picture was made 16 lines shorter, which saved 2 KB, and the flame moved into a gap in memory, which saved 7.
+This is the forest. **The village uses about 470 KB,** measured on 2026-12-30: it has [more tiles](8-technical.md#more-tiles-than-the-map-can-number) (1,054, 99 KB, with the tower packed among them), less of the back layer (9 KB), no grass, no whirl and no sound of brambles, but 15 KB of smoke, 4 for the plumes' own strips, and longer copper lists. The crossing saved 8 KB. Before that it was 501 KB until the picture was made 16 lines shorter, which saved 2 KB, and the flame moved into a gap in memory, which saved 7.
 
 **There is almost no room left for more sound.** A new effect or longer music has to come out of what is spare. The loading screen takes 5 KB more, only while loading, and the game uses all of that memory afterwards. While loading, the beast is unpacked before the scenery, as the stage no longer fitted the other way round. That left about 47 KB free, before the loading screen, at the tightest moment. The 12 KB of tables for unpacking the sound are needed earlier, when far more is free.
 

@@ -106,8 +106,9 @@ Masks are not stored. Colour 0 is transparent, so combining a frame's three bitp
 The machine has no hardware flip, so facing the other way costs either memory or time. **Measured:** flipping all three figures while playing is too slow, but flipping only the beast and brother fits.
 
 - **The heroine** is stored facing both ways, in the expansion. She answers to the player, so her poses can't be known early. The two directions are separate pictures, because the sun lights the same side of the screen whichever way she faces. That takes no extra memory, but about 100 KB more disk space before compression.
-- **The beast and brother** are flipped while playing. They commit to a pose one update early, and each flip is spread over two updates.
-- **Their art is stored half flipped.** A flip takes the blitter four passes. Two are done in advance, so facing left needs only the other two, and facing right undoes the first two. Both directions cost the same, which halves the worst case.
+- **The brother** is stored facing both ways too, and only copied. Until 2026-12-30 he was half flipped and turned round in the game like the beast, for nothing.
+- **The beast** is flipped while playing. It commits to a pose one update early, and each flip is spread over two updates.
+- **Its art is stored half flipped.** A flip takes the blitter four passes. Two are done in advance, so facing left needs only the other two, and facing right undoes the first two. Both directions cost the same, which halves the worst case.
 - **What it saves:** about 84 KB of the expansion (the beast's 65 KB and the brother's 19 KB).
 - **If time runs short,** give the beast and brother a new pose every three updates (10 a second instead of 15). That lowers the average by 4 points, but the worst update hardly at all.
 - **If that isn't enough,** store both directions of everything in the expansion and copy frames across. This costs about 130 KB of the expansion.
@@ -236,7 +237,8 @@ The front layer still has 7 colours on any one line, but each line can change on
 - **A taller layer:** 32 lines more than the picture, so a new row of tiles is always drawn out of sight and nothing waits for it.
 - **Never missing:** the beast is drawn together with the scenery behind it, box over box. Only the parts of its old box that stick out are erased. The brother is drawn the same way, except where the two overlap. Then he is erased and drawn over the beast.
 - **Clean scenery** comes from a small patch of memory behind each of the two, which slides along with them. The arrow, stones and flame keep a copy of what was behind them.
-- **The cost:** about 3 to 4 points more of an update than the safe version, mostly for working out the list. Common cases are handled in assembly, and anything unusual, such as a figure cut off at the edge, goes through the C code.
+- **The cost:** about 3 to 4 points more of an update than the safe version, mostly for working out the list. Common cases are handled in assembly, and anything unusual goes through the C code.
+- **A figure cut off at the left edge** spills into the hidden column on the right. That column is drawn again just before it comes into view. Until 2026-12-30 it was repaired in every update, and both figures were drawn again each time.
 - **The AI must be able to pause.** In the prototype, the stand-in stops itself at the right line. The game would use a copper interrupt, and nothing it interrupts may use the blitter. *(Not built yet)* In a trial, each interrupt cost about 0.27% of an update (640 cycles). An update might need four to eight, so 1 to 2%. The stand-in's own way of stopping costs about 1.5%, so the change should roughly pay for itself.
 - **The risk:** running far too late shows as flicker or tearing, where two screens would only show the old picture for longer.
 - **Safe version:** two screens plus a master copy stays in the program for comparison.
@@ -441,7 +443,7 @@ Built into [prototype step 2](../prototype/step2/README.md) on 2026-12-22, in [`
 | Testing | Emulator for now, with `--warp_mode=1` for test runs: about five times faster, with the same measurements. A real Amiga 500 may be possible later |
 
 - **The extension's profiler works for NTSC,** although its display is laid out for PAL's 313 lines. On Linux its NTSC setting does nothing by itself: the emulator also needs `uae_ntsc = true` ([how](../prototype/step1/README.md#ntsc-in-the-emulator)).
-- **Timing bars:** the program also changes the border colour while each job runs. This shows its cost in any emulator and on a real machine.
+- **Timing bars:** the program also changes the border colour while each job runs. This shows its cost in any emulator and on a real machine. Timing every job took 1.5% of an update by itself, so since 2026-12-30 that only happens while the bars are on, or with `cfg.bars` at 2, which counts without showing them. Otherwise only waiting is told apart from working.
 - The emulator needs a Kickstart 1.3 ROM.
 - **Emulator only is a risk for the single screen,** which depends on exact timing. Check it on a real machine before relying on it for release.
 

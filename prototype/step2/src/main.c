@@ -39,10 +39,12 @@ INLINE UWORD timer(void) {                                   // counts up, wraps
     return ~(h << 8 | l);
 }
 static UWORD *job_acc = acc;                                 // where the time goes for the job that is running
-static void job(UWORD j) {                                   // called about 30 times an update, so it is kept short
+static void job_time(UWORD j) {
     UWORD t = timer(); *job_acc += t - job_last; job_last = t; job_now = j; job_acc = acc + j;
-    if (cfg.bars) hw.color[0] = job_col[j];
+    if (cfg.bars == 1) hw.color[0] = job_col[j];
 }
+// Looking at the timer for every job took 1.5% of an update. So usually only waiting is told apart from working, and what is counted for each job means nothing. With the timing bars on, or with cfg.bars at 2, which shows none, every job is timed
+INLINE void job(UWORD j) { if (j == J_WAIT || job_now == J_WAIT || cfg.bars) job_time(j); else job_now = j; }
 INLINE UWORD beam(void) { return (*(volatile ULONG *)0xdff004 >> 8) & 0x1ff; }
 
 // ---- chip memory: we own all of it, from just above the processor's vectors ----------------------
@@ -143,11 +145,12 @@ static void slide_x(struct Layer *l, WORD dir) {              // move the view o
 static void slide_y(struct Layer *l, WORD dir) {
     LONG s = l->start + dir * 16 * LINE; if (s < 0) s += TOTAL; if (s >= TOTAL) s -= TOTAL; l->start = s; l->y += dir * 16; set_split(l);
 }
+static UWORD spilled;                                         // a figure cut off at the left edge has spilled into the hidden column on the right. It is drawn again before it comes into view, like a new one
 static UWORD pending, pending_row; static WORD pending_x, pending_y;                  // single screen: a column that waits until the old picture is gone
 // ---- figures ---------------------------------------------------------------------------------------
 struct Pose { const UBYTE *planes; UBYTE *mask; WORD x, y; UWORD w, h, who; UBYTE *mask3; };   // x, y: top left, from the feet
 struct Figure {
-    const struct Frame *frames; const UBYTE *art; UWORD in_chip;      // artwork, stored half mirrored
+    const struct Frame *frames; const UBYTE *art; UWORD in_chip;      // in_chip: the beast's, stored half mirrored. Her brother's is in the expansion, for either way he faces, as it is drawn
     UBYTE *buf[2], *mask[2]; UWORD use; struct Pose pose[2];
 };
 enum { SMALL_ONES = 5 };                                       // small things: two arrows, two sticks or a whirl, and a burst
@@ -175,8 +178,8 @@ static void make_mask(UBYTE *m, const UBYTE *p, UWORD w, UWORD h) {
 enum { S_COPY = 1, S_ONE = 2, S_TWO = 4, S_MASK = 8 };
 static void prepare(struct Figure *f, UWORD frame, UWORD left, UWORD st) {
     const struct Frame *a = f->frames + frame; UWORD n = f->use ^ 1, w = a->words, h = a->h, bytes = w * h * 6; struct Pose *p = f->pose + n; UBYTE *b = f->buf[n]; const UBYTE *src = f->art + a->ofs;
-    // the art has had passes 8 and 4 already: undo them to face right, finish with 2 and 1 to face left
-    if (!f->in_chip) { if (st & S_COPY) copy(b + bytes + 128, src, bytes); src = b + bytes + 128; }
+    if (!f->in_chip) { if (st & S_COPY) copy(b, src, bytes); st &= S_MASK; }
+    // the beast's art has had passes 8 and 4 already: undo them to face right, finish with 2 and 1 to face left
     if (st & S_ONE) { if (left) swap_columns(b, src, w, h * 3, 2); else swap_bits_to(b, src, bytes >> 1, 8); }
     if (st & S_TWO) swap_bits(b, bytes >> 1, left ? 1 : 4);
     if (st & S_MASK) make_mask(f->mask[n], b, w, h);
@@ -240,7 +243,7 @@ static void column(UBYTE *d, WORD left, UWORD line, UWORD total, WORD x, WORD y,
 }
 static void scroll_early(struct Layer *l, WORD x, WORD y, UWORD busy) {   // everything written here is out of sight, now and in the picture still being shown
     if (x < l->x) pending = 0; if (y < l->y) pending_row = 0;     // going back the way it came: the undrawn edge drops out again
-    if (pending && (!busy || x > l->x)) { pending = 0; tile_column(l, pending_x); }
+    if (pending && (x > l->x || (!busy && !spilled))) { pending = 0; tile_column(l, pending_x); }
     if (pending_row && (!busy || y > l->y)) { pending_row = 0; tile_row(l, pending_y); }
     while (l->x != x) {
         WORD d = x > l->x ? 1 : -1; wait_blit(); UWORD *edge = (UWORD *)(l->mem + LINE - 2), keep = *edge;
@@ -379,7 +382,6 @@ static void later_erase_big(struct Layer *l, const struct Rect *r, UWORD rects, 
     to_list = 1;
     for (; rects; rects--, r++) {
         gate(r->y + r->h, 0, view_y);
-        if (r->x < drawn_x) scenery(l, drawn_x + COLS - 1, r->y - 1, 1, r->h + 1);   // a figure cut off at the left edge spills into the hidden column on the right
         if (!r->who) continue;
         const struct Rect *n = &big[r->who - 1].now; const struct Patch *p = &behind[r->who - 1]; WORD x = r->x, y = r->y, x2 = x + r->w, y2 = y + r->h;
         if (!n->h || (big_over && r->who == 2) || !overlap(r, n)) { clean(l, x, y, r->w, r->h, p); continue; }
@@ -513,7 +515,7 @@ static UWORD *village_line(struct CopList *l, UWORD *c, UWORD i, UWORD sky) {
     for (UWORD n = line_pairs[i]; n; n--) { UWORD w = *l->extra++; *c++ = w & 1 ? w + (TOP << 8) : w; *c++ = *l->extra++; } return c;
 }
 static SMALL void build_list(struct CopList *l) {
-    UWORD size = stage ? VILLAGE_LIST : FOREST_LIST, *c = l->mem = chip(size), sky = cfg.bars ? 0x1fe : 0x180; l->side = chip(64); l->back_y = l->front_y = -1; l->patched = 0; l->turn = l->glow = 0;
+    UWORD size = stage ? VILLAGE_LIST : FOREST_LIST, *c = l->mem = chip(size), sky = cfg.bars == 1 ? 0x1fe : 0x180; l->side = chip(64); l->back_y = l->front_y = -1; l->patched = 0; l->turn = l->glow = 0;
     l->sw = NO_LINE; l->fog_y = l->fog_e = 0; l->fogged = 0; l->was_y[0] = l->was_y[1] = l->was_e[0] = l->was_e[1] = 0; l->last = l->moved; *c++ = 0x104; *c++ = stage ? 0x23 : 0x1b; l->lits = l->lit; l->steps = l->moves; l->own = 0;   // the embers go behind the front layer and in front of the back one
     *c++ = 0x084; *c++ = (ULONG)l->side >> 16; *c++ = 0x086; *c++ = (ULONG)l->side; { for (UWORD i = 0; i < 12; i++) { *c++ = 0x1a2 + i * 2; *c++ = pal_hero[i]; } }   // the hearts change these, and impact.h
     l->ember = 0; for (UWORD i = 0; i < 7; i++) { *c++ = 0x182 + i * 2; if (stage == VILLAGE && 0x182 + i * 2 == EMBER_REG) l->ember = c; if (stage == VILLAGE && 0x182 + i * 2 == ASH_REG) l->ash = c; *c++ = pal_front[i]; }   // the front colours as they are at the top
@@ -591,7 +593,13 @@ static void lend(struct CopList *l) {
 // If a spare pair of the heroine's shows him in his own colours, he doesn't need the shirt either: see "lend".
 static UWORD *acc_chip[3], *flame_chip, lends; static ULONG acc_key[3]; static UBYTE backwards[256];   // the pose on show, where the blitter can read it: three words a line, high, the register for low, low
 static void acc_lines(struct CopList *l, UWORD who, WORD y, WORD n, const UWORD *s) {
-    while (n > 0) { WORD k = seg_end(y) - y; if (k > n) k = n; blit_copy(slots(l, y) + (who ? 3 : 9), s, 3, k, stride(y) * 2 - 6, 0); s += k * 3; n -= k; y += k; }
+    if (n <= 0) return;
+    volatile struct Custom *chips = wait_blit(); TWO(bltcon0) = 0x09f00000; TWO(bltafwm) = ~0UL; chips->bltamod = 0; chips->bltapt = (APTR)s;   // it carries on from one part to the next by itself
+    UBYTE *base = (UBYTE *)l->lines + (who ? 6 : 18); const UBYTE *to = same_to + y, *words = line_words + y; const UWORD *at = slot_at + y;
+    for (;;) {
+        WORD k = *to - y; if (k > n) k = n; UBYTE *d = base + *at; UWORD m = *words * 2 - 6, size = k << 6 | 3; wait_blit();
+        chips->bltdpt = d; chips->bltdmod = m; chips->bltsize = size; n -= k; if (n <= 0) return; y += k; to += k; words += k; at += k;
+    }
 }
 static const UWORD *acc_pose(UWORD who, const UWORD *from, UWORD lines, ULONG key) {
     if (acc_key[who] == key) return acc_chip[who];
@@ -818,7 +826,7 @@ static SMALL void flame_setup(void) {                          // each picture o
         const UWORD *s = flame_lines + i * 2; UWORD up = 15 - (i & 15), by = up * up / 48; d[1] = 0x174; for (UWORD j = 0; j < 2; j++) d[j * 2] = !k ? s[j] : k == 1 ? s[j] << by : s[j] >> by; }
 }
 static SMALL void setup(void) {
-    hw.dmacon = 0x7fff; chip_next = 0x400; chip_end = stage ? (ULONG)CHIP_SMOKE - 8 : (ULONG)chip_back; hw.intena = 0x7fff; pending = 0; key_down = 0;
+    hw.dmacon = 0x7fff; chip_next = 0x400; chip_end = stage ? (ULONG)CHIP_SMOKE - 8 : (ULONG)chip_back; hw.intena = 0x7fff; pending = spilled = 0; key_down = 0;
     memset((void *)&stats, 0, sizeof stats); stats.fast_data = sizeof brother_mem + sizeof hero_bin + sizeof hero_left_bin + sizeof music_bin + sizeof map_bin + sizeof beast_accents + sizeof guard_bin + sizeof lent_bin + sizeof tables;
     back_n = 0; op_end = op_next = ops; stale_x = stale_y = 32767;   // nothing left over from the last run
     LINES = MAX_LINES; TOTAL = (LONG)LINES * LINE; pending_row = 0;
@@ -841,7 +849,7 @@ static SMALL void setup(void) {
     UWORD bb = BEAST_MAXW * BEAST_MAXH * 6, rb = BROTHER_MAXW * BROTHER_MAXH * 6;
     for (UWORD i = 0; i < 2; i++) {                              // room for the poses in use, with slack around them for the blitter flip
         beast.buf[i] = (UBYTE *)chip(bb + 160) + 16;
-        brother.buf[i] = (UBYTE *)chip(rb * 2 + 256) + 16; beast.mask[i] = chip(bb / 3); brother.mask[i] = chip(rb / 3); hero_buf[i] = (UBYTE *)chip(SPR_BYTES + 8) + 8;
+        brother.buf[i] = chip(rb); beast.mask[i] = chip(bb / 3); brother.mask[i] = chip(rb / 3); hero_buf[i] = (UBYTE *)chip(SPR_BYTES + 8) + 8;
     }
     { patch_setup(&behind[0], BEAST_MAXW + 2, ((BEAST_MAXH + 30) & ~15) + PATCH_MORE); patch_setup(&behind[1], BROTHER_MAXW + 2, (BROTHER_MAXH + 30) & ~15); }   // for him the swing of the torch is so much higher than the rest that they have the extra lines anyway
     shine_chip = chip(SHINE_LINES * 12); shine_at = 999; for (UWORD i = 0; i < SMALL_ONES; i++) small_save[i] = chip(stage == FOREST ? (WHIRL_WORDS + 1) * 6 * WHIRL_ROWS : MOST(3 * 32, 2 * SHINE_LINES) * 6);   // the largest is the whirl, or in the village a burst or the torchlight
@@ -976,15 +984,16 @@ static UWORD run(void) {                                       // returns 1 to s
             for (const struct Rect *q = s->rect, *e = q + s->rects; q != e; q++) {
                 UWORD stays = in_place && !(q->x < wx || (q->x < drawn_x && wx < drawn_x) || q->x + q->w > end_x || q->y < wy || q->y + q->h > end_y);
                 if (!q->who) { if (!stays) still = 0; continue; }
+                if (q->x == wx - 1 && wx == drawn_x) stays = in_place && q->x + q->w <= end_x && q->y >= wy && q->y + q->h <= end_y;   // cut off at the left, and the view is where it was
                 UWORD i = q->who - 1; const struct Big *b = &big[i], *a = &last[i]; const struct Rect *r = &b->now; old[i] = q;
-                keep[i] = stays && q->x >= drawn_x && r->x == q->x && r->y == q->y && r->w == q->w && r->h == q->h && b->p == a->p && b->x == a->x && b->y == a->y && !flashes[i] && !flat[i] && !mended;
+                keep[i] = stays && r->x == q->x && r->y == q->y && r->w == q->w && r->h == q->h && b->p == a->p && b->x == a->x && b->y == a->y && !flashes[i] && !flat[i] && !mended;
             }
             if (keep[0] != keep[1]) { UWORD i = keep[1]; if (big_over || (old[i ^ 1] && overlap(old[i ^ 1], &big[i].now))) keep[i] = 0; }   // the other one is drawn or erased over it
             mended = 0; for (UWORD i = 0; i < 2; i++) { last[i] = big[i]; flat[i] = flashes[i]; } lad_flat = flashes[1];
             job(J_COPPER); patch_list(l, s, &v);
             job(J_ERASE); op_end = op_next = ops; gate_passed = -999; play_from = last_flip; if (t == t0) old_y = v.y;
             static struct Big small[SMALL_ONES]; UWORD n = 2; static struct Rect was[8]; UWORD olds = 0;
-            for (UWORD i = 0; i < 2; i++) { const struct Shot *q = &shots[i]; small[i].p = &arrow[shot_angle(q)]; small[i].y = GROUND + 1 - q->y; small[i].x = q->life && small[i].y - 16 >= v.y ? q->x : -2000; }   // the top 8 lines are for scenery only, and the beam is back there too soon
+            for (UWORD i = 0; i < 2; i++) { const struct Shot *q = &shots[i]; if (!q->life) { small[i].x = -2000; continue; } small[i].p = &arrow[shot_angle(q)]; small[i].y = GROUND + 1 - q->y; small[i].x = small[i].y - 16 >= v.y ? q->x : -2000; }   // the top 8 lines are for scenery only, and the beam is back there too soon
             if (gale.life) { small[n].p = &thrown_pose[STICK_WAYS + (gale.vx < 0 ? 3 - (t >> 1 & 3) : t >> 1 & 3)]; small[n].y = GROUND + 1 - gale.y; small[n++].x = gale.x; }
             else if (stage == VILLAGE) {
                 if (dropped.falls) { small[n].p = &thrown_pose[STICK_WAYS + WHIRL_TURNS + (siege.along < 0 ? t >> 1 & 3 : 3 - (t >> 1 & 3))]; small[n].y = GROUND + 1 - dropped.h; small[n++].x = dropped.x; }
@@ -992,22 +1001,21 @@ static UWORD run(void) {                                       // returns 1 to s
             if (!gale.life) for (const struct Stick *q = sticks; q != sticks + STICKS; q++) if (q->life && n < SMALL_ONES - 1) { small[n].p = &thrown_pose[(q->vx < 0 ? 3 : 0) + (q->vy > STICK_SLANT ? 0 : q->vy < -STICK_SLANT ? 2 : 1)]; small[n].y = GROUND + 1 - q->y; small[n].x = small[n].y - 22 >= v.y ? q->x : -2000; n++; }
             if (burst.left && !gale.life && n < SMALL_ONES) { small[n].p = burst_now(); small[n].y = GROUND + 1 - burst.h; small[n].x = small[n].y - 24 >= v.y ? burst.x : -2000; n++; }
             if (stage == VILLAGE && shines && siege.state != S_BEFORE && gate_still()) for (UWORD i = 0; i < 2; i++) if (!shots[i].life) { small[i].p = torchlight(); small[i].x = GATE_AT + SHINE_X; small[i].y = GROUND - level_at(GATE_AT >> 8); break; }   // it takes the place of an arrow. If both are in the air it is out for a moment
+            { UWORD k = 0; for (UWORD i = 0; i < n; i++) if (small[i].x > -2000) { if (k != i) small[k] = small[i]; k++; } n = k; }   // only those that are there
+            if (!n && !back_n && (big[0].now.h ? keep[0] : !old[0]) && (big[1].now.h ? keep[1] : !old[1])) { before_n = s->rects; copy(before, s->rect, sizeof(struct Rect) * before_n); things.hits = 0; goto listed; }   // nothing at all has changed
             for (UWORD i = 1; i < n; i++) for (UWORD j = i; j && small[j].y < small[j - 1].y; j--) { struct Big q = small[j]; small[j] = small[j - 1]; small[j - 1] = q; }   // highest first: the beam comes back to it soonest
             find_layer(s); later_erase_small(s, old_y, still); back_n = 0;
             static struct Zone zone[12]; before_n = s->rects; copy(before, s->rect, sizeof(struct Rect) * before_n);   // for breeze.h
-            UWORD zones = 0, usual = 1; const struct Zone *now[2];   // where the big ones are, and then where they were
-            for (UWORD i = 0; i < 2; i++) { const struct Rect *q = &big[i].now; now[i] = 0; if (q->h && !keep[i]) { struct Zone *z = zone + zones++; now[i] = z; z->x = q->x; z->y = q->y; z->x2 = q->x + q->w; z->y2 = q->y + q->h; if (q->x < drawn_x) usual = 0; } }
+            UWORD zones = 0; const struct Zone *now[2];   // where the big ones are, and then where they were
+            for (UWORD i = 0; i < 2; i++) { const struct Rect *q = &big[i].now; now[i] = 0; if (q->h && !keep[i]) { struct Zone *z = zone + zones++; now[i] = z; z->x = q->x; z->y = q->y; z->x2 = q->x + q->w; z->y2 = q->y + q->h; } }
             UWORD first_old = zones;
             for (const struct Rect *q = s->rect, *e = q + s->rects; q != e; q++) {
-                if (q->x < drawn_x) usual = 0;                   // it spilled into the hidden column on the right
                 if (q->who && !keep[q->who - 1]) { struct Zone *z = zone + zones++; z->x = q->x; z->y = q->y; z->x2 = q->x + q->w; z->y2 = q->y + q->h; was[olds++] = *q; }
             }
-            if (!usual) { keep[0] = keep[1] = 0; olds = 0; for (UWORD m = 0; m < s->rects; m++) if (s->rect[m].who || s->rect[m].x < drawn_x) was[olds++] = s->rect[m]; }
             UWORD first = !big_over && big[1].now.y < big[0].now.y; s->rects = 0;
             things.hits = 0;
-            for (UWORD pass = 0, todo = 31; ; pass++) {             // small things that touch a big one, now or as it was, go after it: straight after the first if they are clear of the second, as the beam may be close behind
-                if (!todo) {}
-                else if (usual) {
+            for (UWORD pass = 0, todo = (1 << n) - 1; ; pass++) {             // small things that touch a big one, now or as it was, go after it: straight after the first if they are clear of the second, as the beam may be close behind
+                if (todo) {
                     struct Big *b = small; UBYTE **save = small_save; things.zone = zone; things.zones = pass ? 0 : zones; things.view_y = v.y; things.n = n; things.todo = todo;
                     for (UWORD i = 0; things.todo;) {
                         things.op = op_end; things.back = backs + back_n; things.rect = s->rect + s->rects; things.count = 0;
@@ -1017,17 +1025,13 @@ static UWORD run(void) {                                       // returns 1 to s
                         if (hit) things.hits |= 1 << i; else later_small(s, b, *save, v.y);
                         i++; b++; save++;
                     }
-                } else for (UWORD i = 0; i < n; i++) if (todo & 1 << i) {
-                    struct Big *b = &small[i]; if (!pass) big_box(s, b, b->p, b->x, b->y); const struct Rect *q = &b->now; UWORD hit = 0;
-                    if (!pass) { hit = overlap(q, &big[0].now) || overlap(q, &big[1].now); for (UWORD m = 0; m < olds && !hit; m++) hit = was[m].x < drawn_x || overlap(q, &was[m]); }
-                    if (hit) things.hits |= 1 << i; else later_small(s, b, small_save[i], v.y);
                 }
                 if (pass == 2) break;
                 if (pass) things.hits &= ~todo;
-                else if (usual) for (UWORD m = 0; m < olds; m++) {
+                else for (UWORD m = 0; m < olds; m++) {
                     UWORD k = was[m].who - 1; gate(was[m].y + was[m].h, 0, old_y); struct Op *o = fast_old(op_end, &in_patch[k], &zone[first_old + m], big_over && k ? 0 : now[k], gate_now);
                     if (o != op_end && big[k].now.h) op_end = o; else later_erase_big(s, &was[m], 1, old_y);
-                } else later_erase_big(s, was, olds, old_y);
+                }
                 { UWORD k = pass ^ first, on = big_over && pass; struct Op *o = op_end; if (keep[k]) s->rect[s->rects++] = big[k].now; else later_figure(s, &big[k], on ? 0 : &behind[k], on ? &in_layer : &in_patch[k], v.y); if (k ? lad_flash : foe_flash) flat_figure(o, !k && foe_warns); }
                 todo = things.hits; if (pass || !todo) continue;
                 if (big_over) { todo = 0; continue; }
@@ -1037,17 +1041,20 @@ static UWORD run(void) {                                       // returns 1 to s
                     todo &= ~i;
                 }
             }
+            listed: spilled = 0; for (const struct Rect *q = s->rect, *e = q + s->rects; q != e; q++) if (q->x < s->x) spilled = 1;
+            if (spilled) { pending = 1; pending_x = s->x + COLS - 1; }
             impact_step(); rows_at = s->y + s->split; old_y = v.y; drawn_x = s->x; stale_x = pending ? pending_x : 32767; stale_y = pending_row ? pending_y : 32767;
             shown_from = last_flip; spare_lines = 999; UWORD left = cfg.ai, turned = 0, stir = AT_ONCE; job(J_AI);
             for (;;) {                                           // the rest of the update's work, with the drawing cutting in as the beam passes each thing. A game would use a copper interrupt
                 UWORD f = fields - last_flip;
-                if (!turned && (f > 1 || (f && beam() >= HERO_LINE))) { turned = 1; hero_step(l, &v, t, last_flip); hw.cop1lc = (ULONG)l->mem; }
+                if (!turned && (f > 1 || (f && beam() >= HERO_LINE))) { turned = 1; hero_step(l, &v, t, last_flip); hw.cop1lc = (ULONG)l->mem; if (fields - last_flip == 2 && beam() < 16) hw.copjmp1 = 0; }
+                // Just too late for the start of the picture: start this list now. If the last one stayed on, the next update would change it while it is on the screen, and the bottom of the picture would flash
                 UWORD done = play(); if (!left && done && turned) break;
                 if (!left) {                                       // nothing left but waiting for the beam: time for the leaves and grass
                     if (stir) {
                         WORD lines = 999; f = fields - last_flip; if (!turned) lines = HERO_LINE - (WORD)beam() + (f ? 0 : 263);
                         if (!done) { WORD g = op_next->gate + TOP + 1 - (WORD)beam(); if (!f) g += 263; if (f < 2 && g < lines) lines = g; }
-                        if (f < 2 && lines > STIR_LINES) { if (job_now != J_WAIT) job(J_WAIT); breeze(s, &v, t, usual); stir--; continue; }   // it counts as waiting, as it gives way to everything else
+                        if (f < 2 && lines > STIR_LINES) { if (job_now != J_WAIT) job(J_WAIT); breeze(s, &v, t); stir--; continue; }   // it counts as waiting, as it gives way to everything else
                     }
                     if (job_now != J_WAIT) job(J_WAIT); continue;
                 }
@@ -1057,7 +1064,7 @@ static UWORD run(void) {                                       // returns 1 to s
                 if (lines < 100) { lines = lines < 1 ? 1 : lines; lines = lines * 8 + lines; if (lines < part) part = lines; }   // about 9 rounds to a line
                 if (job_now != J_AI) job(J_AI); ai_work(part); left -= part;
             }
-            if (mending && usual && (UWORD)(fields - last_flip) < 3) { job(J_SCENERY); mend_scenery(s); }   // one column, now that everything is drawn. It can run a little into the next update
+            if (mending && (UWORD)(fields - last_flip) < 3) { job(J_SCENERY); mend_scenery(s); }   // one column, now that everything is drawn. It can run a little into the next update
             wait_blit(); job(J_WAIT); check_marks();
         }
         job(J_WAIT);

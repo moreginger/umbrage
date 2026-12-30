@@ -66,7 +66,7 @@ static void load_hints(UWORD pages, UWORD n) {                   // and the titl
 #endif
     unpack(packed + hint_at[n], (UBYTE *)HINT_AT); show_hint();
 }
-static UWORD half_flip(UWORD x) { x = x >> 8 | x << 8; return (x >> 4 & 0x0f0f) | (x << 4 & 0xf0f0); }   // the beast and her brother are kept half flipped: see "Flipping" in Technical
+static UWORD half_flip(UWORD x) { x = x >> 8 | x << 8; return (x >> 4 & 0x0f0f) | (x << 4 & 0xf0f0); }   // the beast is kept half flipped: see "Flipping" in Technical
 static void half_flip_all(UBYTE *d, ULONG bytes) { UWORD *p = (UWORD *)d; for (UWORD n = bytes >> 1; n; n--, p++) *p = half_flip(*p); }
 static void go(UWORD sector, ULONG bytes) { while (disk.busy) {} disk_start(STAGE_SECTOR + sector, bytes, packed); }   // one after another, all to the same place
 static SMALL void load_shared(void) {                           // the sound, the heroine, the beast, her brother and the music
@@ -83,7 +83,7 @@ static SMALL void load_shared(void) {                           // the sound, th
     unpack(packed + AT_LEFT, hero_left_bin);
     go(SECTOR_2, PACKED_2); heroine(hero_left_bin, hero_bin, (ULONG *)after);
     unpack(packed + AT_BEAST, work); figures(work, chip_beast, beast_size, sizeof beast_size / 2); half_flip_all(chip_beast, beast_frames[BF_STICK].ofs);   // but not what it throws: that is drawn as it is
-    unpack(packed + AT_BROTHER, work); figures(work, brother_mem, brother_size, BROTHER_FRAMES); half_flip_all(brother_mem, BROTHER_BYTES);
+    unpack(packed + AT_BROTHER, work); figures(work, brother_mem, brother_size, BROTHER_FRAMES);
     unpack(packed + AT_MUSIC, music_bin);
 }
 static SMALL void load_stage(UWORD first, UWORD asks) {          // first: what the stages share has to be loaded too. asks: waits for fire at the end

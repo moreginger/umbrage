@@ -66,6 +66,7 @@ def figure2(name, arts, OX=S.OX, OY=S.OY, sides=None, only={}):
         if name != 'beast': sp = sp[0]
         ys, xs = np.where(b > 0); x0, x1, y0, y1 = xs.min(), xs.max()+1, ys.min(), ys.max()+1; a = b[y0:y1, x0:x1]; w = (x1-x0+15)//16
         a = np.pad(a, ((0, 0), (0, w*16-(x1-x0)))); recs.append((len(more[whose[k]]) if k in whose else len(blob), w, y1-y0, x0-OX, y0-OY))
+        if sides and sides[k]: a = a[:, ::-1]                                 # it can only face left, so it is stored as it is drawn
         if k in whose: more[whose[k]] += front(a)
         else: blob += front(a)
         if name == 'beast': bones += [bone(q) for q in sp]; continue
