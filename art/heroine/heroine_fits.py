@@ -1,9 +1,7 @@
 """Small changes to her poses, so that two joined pairs of sprites can show all of each: a hand, a foot or her hair a pixel or two nearer. They were found by a random search that counted the pixels left out.
 Each replaces the settings of the same name in the pose. If a pose is redrawn, take its line out, and see if convert.py lists the frame as "still with three"."""
 FIT = {
- ('frame', 12): {'wind': (-8.62, -3.69), 'flare': 0.0, 'length': 0.09, 'solid': {'pelvis': (13.87, 18.7), 'chest': (37.65, 34.0), 'head': (10, 10.2), 'lift': 1.0, 'legs': (((40.28, 1.83), (36.23, 2.71)), ((-52.72, -0.5), (-80.57, 2.05))), 'arms': (((-77.89, 13.49), (-7.05, 10.23)), ((51.81, -7.45), (147.69, -10.8)))}},
  ('frame', 18): {'flare': 0.03, 'solid': {'pelvis': (4.26, 17.63), 'chest': (12.02, 32.06), 'head': (10, 9.62), 'lift': 3.62, 'legs': (((-41.13, 4.69), (-51.23, -1.85)), ((58.49, -3.92), (14.98, 2.89))), 'arms': (((43.32, 12.83), (141.4, 10.78)), ((-57.84, -11.33), (3.78, 0.36)))}, 'wind': (-7.72, -2.48), 'length': 0.06},
- ('frame', 19): {'hem': 4.4, 'flare': 0.0, 'solid': {'pelvis': (3.4, 18.7), 'chest': (9.74, 34.0), 'head': (10, 10.2), 'lift': 1.0, 'legs': (((-52.88, 4.52), (-78.6, -0.35)), ((42.23, -1.69), (34.02, 0.1))), 'arms': (((51.67, 13.23), (151.51, 10.7)), ((-75.42, -10.46), (-5.19, -2.77)))}},
  ('frame', 25): {'hem': 4.43, 'length': 0.06, 'solid': {'pelvis': (13.37, 17.63), 'chest': (36.32, 32.06), 'head': (10, 9.62), 'lift': 3.62, 'legs': (((59.72, 5.3), (13.96, -3.71)), ((-43.19, -8.01), (-55.67, 1.12))), 'arms': (((-58.39, 10.56), (5.21, 4.76)), ((21.25, -17.32), (149.94, -1.35)))}, 'flare': 0.02},
  ('frame', 29): {'thigh': (5.19, -5.05), 'feet': (-13.08, 10.35), 'arms': ((-55.46, 7.31), (104.63, 12.08)), 'whip': (-131.24, -66.45, 12.6), 'wind': (0.11, -0.4), 'hx': 0.25, 'flare': 1.92},
  ('frame', 30): {'flex': (5.33, 8.29), 'feet': (-13.27, 11.86), 'arms': ((-83.75, 15.73), (94.49, 16.56)), 'whip': (-180.21, -118.08, -33.78)},

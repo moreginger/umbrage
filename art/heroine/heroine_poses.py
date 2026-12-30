@@ -17,6 +17,14 @@ MORE[117] = dict(hem=1, hide=True, whip=(200, 180, 212), tight=.7); S[117].updat
 for i in range(H.RUNS):
     t = 8*i/H.RUNS; a, b, n, m = H.through(H.RUN, t), H.through(H.RUN, t+4), H.through(H.ARM, t), H.through(H.ARM, t+4); lean, lift = H.through(((34, 1), (36, 0), (32, 2), (31, 5)), t % 4); w = math.sin(math.radians(n[0]))
     S[12+i] = dict(pelvis=(8-6*w, lean*.55), chest=(22-16*w, lean), head=(10, lean*.3), lift=max(0, lift), legs=(((a[0], 4), (a[0]-max(2, a[1]), 0)), ((b[0], -2), (b[0]-max(2, b[1]), 0))), arms=(((n[0], 12), (n[0]+n[1], 10)), ((m[0]*.95, -10), (m[0]*.95+m[1], -4))))
+# While a foot is on the ground it stays where it is: the game moves her 4 pixels for each of these pictures, so the ankle goes back by 4 in each. The knee is worked out from there.
+STEP, LANDS, HIPS = 4, 10.4, (18.9, 20.0, 20.4, 21.8)                           # how far she moves in a picture; how far ahead of her middle the foot comes down; how high her hips are over it
+PUSH = {4: ((-4.4, 3.0), 36), 5: ((-10.4, 6.2), 46)}                            # the heel comes up while the toes stay on their place, then the foot leaves: its ankle, and how far the toes point down
+for i in range(H.RUNS):
+    for n, k in (i, 0), ((i+H.RUNS//2) % H.RUNS, 1):                          # n: how far this leg is through its stride. The nearer leg is half a stride ahead
+        if n > 5: continue
+        q = S[12+i]; hips = HIPS[n] if n < 4 else (22.6, 23.1)[n-4]; to = (LANDS-STEP*n, 1.7) if n < 4 else PUSH[n][0]
+        q['at'] = (0, hips); q['legs'] = tuple(to if m == k else l for m, l in enumerate(q['legs'])); toes = [None, None]; toes[k] = (-6, 0, 0, 4)[n] if n < 4 else PUSH[n][1]; MORE[12+i] = dict(toes=tuple(toes))
 CROUCH_AT = (5.4, 34, 8, 9.5); CROUCH_ARMS = lambda a, b: (((134+2*b, 10), (242+2*b, 8)), ((118+2*b, -8), (226+2*b, 0)))     # both forearms over her head
 for i in range(4):                                                            # down on one knee, sheltering her head under both forearms
     a, b = math.sin(i*math.pi/2), math.sin(i*math.pi/2-.8)

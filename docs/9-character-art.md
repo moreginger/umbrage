@@ -94,6 +94,7 @@ An arm looks glued on when it has a dark line all round it, one even tone, and a
 ## Movement
 
 - **Strong key poses first.** Add frames before or after them only once the movement works with as few as possible [5].
+- **In the run, a foot on the ground stays where it is.** The game moves her 4 pixels for each picture, so her ankle goes back by exactly 4 in each of the four pictures on the ground, and the knee is worked out from there. Then the heel lifts over the toes. Set by `LANDS`, `HIPS` and `PUSH` in [`heroine_poses.py`](../art/heroine/heroine_poses.py).
 - **Exaggerate a run:** legs and arms fully stretched at the longest point, a turn of the chest [4], and a clear rise and fall.
 - **Elbows open behind and close in front.** A fixed elbow looks stiff.
 - **Standing still is a movement too.** The weight rolls between the legs, one knee gives, and the free arm follows a little late.
