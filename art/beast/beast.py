@@ -16,6 +16,11 @@ L = np.array([.30, -.86, .42]); L /= np.linalg.norm(L)
 P = lambda *a: np.array(a, float)
 def pol(a, r=1.): a = math.radians(a); return P(math.cos(a)*r, math.sin(a)*r)      # 0 ahead, 90 down
 def blur(a, r):
+    """Only works on the part that has something in it, which is much faster."""
+    y, x = np.flatnonzero(a.any(1)), np.flatnonzero(a.any(0)); n = 4*max(1, int(round(r*S)))+2; out = np.zeros(a.shape)
+    if len(y): q = slice(max(0, y[0]-n), y[-1]+n+1), slice(max(0, x[0]-n), x[-1]+n+1); out[q] = _blur(a[q], r)
+    return out
+def _blur(a, r):
     n = max(1, int(round(r*S)));
     for ax in (0, 1):
         for _ in range(2):
@@ -76,6 +81,10 @@ class Pic:
         for p, a, n in roots:
             b = r.uniform(-14, 22); q = p+pol(a, n*.5); e = q+pol(a+b, n*.5); c = curve([p, q, e], 3); h, u, v = s.shape([(c, [base*.8, base, base*.7, .2])]); m = h >= 0
             s.lay(m, tone+r.uniform(-vary, vary)+.30*(1-u/n)-.12-v*.09, ramp, shadow, rim, 1.4)
+    def snap(s): return s.tone.copy(), s.mat.copy(), s.rim.copy()
+    def cut(s, m, was=None):
+        """A hole: what was there at the time of the snap shows again, or nothing at all."""
+        for a, q in zip((s.tone, s.mat, s.rim), was or (0, 0, False)): a[m] = q[m] if was else q
     def dot(s, p, c): s.dots.append((p, c))
     def covers(s, m, p): i, j = int(math.floor(p[0]*s.k+OX))*S, int(math.floor(p[1]*s.k+OY))*S; return m[j:j+S, i:i+S].mean() > .4
     # s.behind: dots that whatever is drawn after them hides, such as the claws of the far hand
@@ -89,13 +98,13 @@ class Pic:
         y, x = np.mgrid[0:H, 0:W]; keep = tex(x/3.1, y/9, 7+seed) < rim; a[top & keep] = getattr(s, 'edge', OWN)                      # the light along its upper edges
         q = np.pad(full, 1); side = full & ~(q[2:, 1:-1] & q[1:-1, 2:] & q[1:-1, :-2]) & np.isin(a, (MID, LIT, DARK)) & ~np.isin(m, [k for k, z in enumerate(s.ramps) if z and OWN in z]); a[side] = INK      # dark at the sides and below, to part it from the rocks
         for p, c in s.behind+s.dots:
-            i, j = int(math.floor(p[0]*K+OX)), int(math.floor(p[1]*K+OY)); a[j, i] = c
+            i, j = int(math.floor(p[0]*K+OX)), int(math.floor(p[1]*K+OY)); a[j, i] = c if c != INK or a[j, i] else 0            # the dark between the teeth only shows on bone
         if getattr(s, 'edge', OWN) == SUN:                                                              # the sun: on whatever faces up, and two pixels deep where that is nearly level. Not on the far limbs, nor the bone, which is bright enough
             g = blur(np.kron(np.pad(full, 0).astype(float), np.ones((S, S))), 1.6)[S//2::S, S//2::S]; gy, gx = np.gradient(g); up = gy/(np.hypot(gx, gy)+1e-6); a[a == SUN] = MID
             dull = [k for k, z in enumerate(s.ramps) if not z or OWN in z or (len(z) < 5 and LEAF not in z)]; lit = full & ~np.isin(m, dull) & (g > .3)
             q = np.pad(full, 1); open_ = ~q[:-2, 1:-1] | ~q[1:-1, :-2] | ~q[1:-1, 2:]; one = lit & open_ & (up > .34); two = np.zeros_like(one); two[1:] = (one & (up > .7))[:-1]; a[two & lit] = MID; a[one] = SUN
             for p, c in s.dots:                                                                          # claws, eyes and teeth stay on top
-                i, j = int(math.floor(p[0]*K+OX)), int(math.floor(p[1]*K+OY)); a[j, i] = c
+                i, j = int(math.floor(p[0]*K+OX)), int(math.floor(p[1]*K+OY)); a[j, i] = c if c != INK or a[j, i] else 0
         return a
 
 def gait(ph, stride, lift, duty=.62):
@@ -120,11 +129,12 @@ def foreleg(s, sh, foot, D, ramp, k, far, ang=0, grab=False, bend=1):
     if D['shag'] and not far: s.locks([(el+(w-el)*t+P(-1.8, -2), 110, 9.5-t*4) for t in (.0, .3, .6)], ramp, .30, 30, base=2.3)
     paw(s, foot+pol(ang-90, 2.2), ramp, k*1.06, ang, far, D['claw'], long=D['nails'])
 
+SEE_THROUGH = ()                                                                  # holes in the skull that show what is behind it, and aren't black: 'nose', 'eye'
 SQUASH = [1.]                                                                      # how long the face looks: less when the head is turned towards us or away
 def place(o, ang, k): c, n, z = math.cos(math.radians(ang)), math.sin(math.radians(ang)), SQUASH[0]; return lambda x, y: o+P((x*z if x > 0 else x)*c-y*n, (x*z if x > 0 else x)*n+y*c)*k
-def horn(s, at, shape, rad, ramp, ridges=2.6, own=0., shadow=.3):
+def horn(s, at, shape, rad, ramp, ridges=2.6, own=0., shadow=.3, deep=.30):
     c = curve([at(*p) for p in shape], 6); h, u, v = s.shape([(c, rad)]); m = h >= 0; z = np.maximum(h, 0); gy, gx = np.gradient(z, 1/S/K); n = np.sqrt(gx*gx+gy*gy+1); t = .32+.55*(-gx*L[0]-gy*L[1]+L[2])/n+own
-    if ridges: t = t-.30*(np.cos((u+v*.35)*2*math.pi/ridges) > .35)
+    if ridges: t = t-deep*(np.cos((u+v*.35)*2*math.pi/ridges) > .35)
     s.lay(m, t, ramp, shadow, False)
 
 def eye(s, at, x, y, wide=3):
@@ -154,18 +164,19 @@ def head_goat(s, o, ang, jaw, D, far=False):
 def head_skull(s, o, ang, jaw, D, far=False):
     """The bare skull of a goat, or something worn over the face."""
     k = D['head']; at = place(o, ang, k); j = place(at(-1, 3.2), ang+jaw, k)
-    horn(s, lambda x, y: at(x+3, y-.2), D['horns'], [2.4, 2.1, 1.5, .4], FARHORN, 2.4, shadow=.1)
+    horn(s, lambda x, y: at(x+3, y-.2), D['horns'], [2.4, 2.1, 1.5, .4], FARHORN, 3.0, shadow=.1)
     if not D.get('bare'): s.body([([at(-8, 1), at(-2, 1)], D.get('nape', [6.6, 5.8]))], D.get('coat', COAT), 1, -.02, fur=.25, seed=6, rim=False)
+    was = s.snap()
     s.body([([j(0, 1), j(5, 3.2), j(14, 1.6)], [2.8, 2.3, 1.4] if D.get('bare') else [2.2, 1.6, 1.1])], [INK, DARK, MID, LIT, LIT], .4, .0, rim=False)
-    if not D.get('bare'): s.lay(s.poly([at(2, 3), at(15.5, 4.2), j(13.4, .6), j(2, .2)]), 0, [INK], 0)                # the open mouth
+    if not D.get('bare'): s.cut(s.poly([at(2, 3), at(15.5, 4.2), j(13.4, .6), j(2, .2)]), was)                      # the open mouth, which shows what is behind it
     for x in (12.4, 9.6): s.dot(j(x, .2), LIT)
     s.body([([at(-2.4, -1.6), at(3.4, -1.8)], [5.4, 5.0]), ([at(3, -1.0), at(9.5, .6), at(16.6, 2.6)], [4.6, 3.5, 2.2])], [DARK, MID, LIT, OWN, OWN, OWN], .6, .02, shadow=.4, rim=False)
-    s.lay(s.poly([at(2.6, -2.8), at(6.6, -2.4), at(7.6, .2), at(5.4, 2.0), at(2.8, 1.0)]), 0, [INK], 0)                # the socket
-    s.lay(s.poly([at(12.4, .4), at(17.4, 1.7), at(16.6, 2.9), at(12.8, 1.9)]), 0, [INK], 0)                             # the nose
+    for name, hole in (('eye', [at(2.6, -2.8), at(6.6, -2.4), at(7.6, .2), at(5.4, 2.0), at(2.8, 1.0)]), ('nose', [at(12.4, .4), at(17.4, 1.7), at(16.6, 2.9), at(12.8, 1.9)])):
+        s.cut(s.poly(hole)) if name in SEE_THROUGH else s.lay(s.poly(hole), 0, [INK], 0)
     for i in range(5): q = at(7.4+i*1.9, 3.9+i*.18); s.dot(q, OWN); s.dot(q+P(0, 1), LIT if i % 2 else INK)
     s.dot(at(4.9, -.6), OWN); s.dot(at(4.9, -.6)+P(1, 0), OWN)
     if not D.get('bare'): s.locks([(at(-3-i*2.5, 1+i*.4), 104+i*9, 11) for i in range(3)], D.get('coat', COAT), .30, 43)
-    horn(s, at, D['horns'], [3.0, 2.8, 2.2, .6], HORN, 2.4)
+    horn(s, at, D['horns'], [3.0, 2.8, 2.2, .6], HORN, 3.0, deep=.436)
 
 def quad(D, walk=None, pose=None):
     """On four legs. walk: how far through a step, 0 to 1. pose: changes to the settings."""

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Lean, upright designs for the beast, drawn with the tools in beast.py. Each has a walk and a ranged attack."""
+import beast
 from beast import *
 from thrown import shards
 BARK = [INK, INK, DARK, WOOD, WOOD, MID]; FARBARK = [INK, INK, DARK, WOOD]; CLOTH = [INK, INK, INK, DARK, DARK, MID]; SKIN = [INK, INK, DARK, DARK, MID, LIT]
@@ -15,10 +16,35 @@ def skull_face(s, o, ang, jaw, D, far=False):
     for q in D['antlers']: horn(s, at, q, [1.6, 1.3, .9, .3], HORN, 0, .1)
 def goat_face(s, o, ang, jaw, D, far=False): head_goat(s, o, ang, jaw, D)
 
-def limb(s, pts, rad, ramp, bias, seed, D, rim=True, shadow=.3): s.body([(curve(pts, 4), rad)], ramp, .7, bias, fur=D['fur'], grain=(5, .8), seed=seed, rim=rim, shadow=shadow)
+# ---- depth ('deep' in the settings): light and shade laid under the grain, so that nothing gets an outline
+def soft(s, pts, r, amount, near, edge=.45): s.tone += amount*near*blur((s.shape([(curve(pts, 4), r)])[0] >= 0)*1., edge); s.tone[near] = np.maximum(s.tone[near], 0)
+def trunk(s, hip, sh, D):
+    """Ribs, a shoulder blade and a hollow waist."""
+    near = s.mat == s.ramps.index(D['ramp']); u = (sh-hip)/np.hypot(*(sh-hip)); n = P(-u[1], u[0]); n = n if n[0] > 0 else -n; mid = (sh+hip)/2+P(*D['curve'])
+    at = lambda q, d: hip*(1-q)**2+2*q*(1-q)*(2*mid-(hip+sh)/2)+sh*q*q+n*d                      # along the spine from 0 to 1, and out towards the belly
+    soft(s, [at(.04, 3.2), at(.34, 3.0), at(.62, 4.8)], [1.6, 2.0, 1.6], -.14, near, 1.1)
+    o = at(.5, 0); s.tone += np.where(near, .119*np.clip(-((beast.XX-o[0])*n[0]+(beast.YY-o[1])*n[1])/6, -1, 1)+.056, 0)          # the trunk is round: light along the back, shade towards the belly
+    for i, w in enumerate((4.0, 5.2, 6.0, 6.2)):
+        q = .46+i*.135; p = [at(q+.05, -w*.75), at(q, 0), at(q-.07, w*.7), at(q-.05, w)]
+        soft(s, [z-u for z in p], [.5, .85, .7, .35], -.385, near); soft(s, [z+u*.55 for z in p], [.45, .8, .65, .3], .252, near)
+    a, b, c = at(1.0, -4.4), at(.98, 1.2), at(.60, -3.6); soft(s, [b, (b+c)/2+n*.8, c], [.9, 1.1, .7], -.252, near, .6); soft(s, [a, (a+c)/2+n*1.3, c+u*1.2], [.8, 1.3, .6], .168, near, .6)
+def swell(s, p, r, D, up, down):
+    """A joint, like a knot in the wood: light above, dark below."""
+    near = s.mat == s.ramps.index(D['ramp']); soft(s, [p+P(-.4, -r*.45), p+P(.5, -r*.45)], [r*.65, r*.65], up, near); soft(s, [p+P(-.6, r*.75), p+P(.6, r*.75)], [r*.5, r*.5], -down, near)
+def sinew(s, hip, kn, a, D):
+    """Strands from the hip that gather at the knee, with dark grooves between them, and a tendon down the back of the shin."""
+    near = s.mat == s.ramps.index(D['ramp']); t = D['thin']; d = kn-hip; u = d/max(1e-6, np.hypot(*d)); n = P(u[1], -u[0]); n = -n if n[0] < 0 else n; at = lambda q, o: hip+d*q+n*o*t
+    for o0, o1, o2, q0, q1 in ((1.7, 1.9, .5, .16, .88), (-1.3, -.9, -.5, .24, .94)): soft(s, [at(q0, o0), at(.55, o1), at(q1, o2)], [.35, .75, .35], -.483, near, .35)
+    for o0, o1, o2, q0, q1 in ((.1, .6, .1, .20, .90), (-2.7, -2.3, -1.2, .30, .84), (3.0, 3.1, 1.3, .18, .80)): soft(s, [at(q0, o0), at(.5, o1), at(q1, o2)], [.4, .8, .4], .276, near, .35)
+    e = a-kn; w = e/max(1e-6, np.hypot(*e)); m = P(w[1], -w[0]); m = m if m[0] > 0 else -m; b = lambda q, o: kn+e*q+m*o*t
+    soft(s, [b(.16, -.2), b(.5, -.4), b(.86, -.2)], [.3, .6, .3], -.46, near, .3); soft(s, [b(.12, -1.6), b(.42, -1.5), b(.9, -.9)], [.4, .6, .3], .23, near, .3)
+
+def limb(s, pts, rad, ramp, bias, seed, D, rim=True, shadow=.3, deep=.85):
+    if D.get('deep') and rim: s.body([(curve(pts, 4), rad)], ramp, .7, bias-.03*deep, gain=1+.35*deep, fur=D['fur'], grain=(5+2*deep, .8+.15*deep), seed=seed, shadow=shadow+.18*deep); return      # rounder, with a soft shadow on what is behind
+    s.body([(curve(pts, 4), rad)], ramp, .7, bias, fur=D['fur'], grain=(5, .8), seed=seed, rim=rim, shadow=shadow)
 def arm(s, sh, hand, D, far, ang):
     ramp = D['far'] if far else D['ramp']; k = .88 if far else 1; g = 0 if far else .05+D.get('lift', 0)*.7; t = D['thin']*D.get('armk', 1)
-    el, hand = ik(sh, hand, D['upper'], D['fore'], D.get('elbow', 1)); limb(s, [sh, el], [3.6*t*k, 2.5*t*k], ramp, g, 4+far, D, not far); limb(s, [el, hand], [2.6*t*k, 2.0*t*k, 1.6*t*k], ramp, g, 5+far, D, not far)
+    was = s.snap(); el, hand = ik(sh, hand, D['upper'], D['fore'], D.get('elbow', 1)); limb(s, [sh, el], [3.6*t*k, 2.5*t*k], ramp, g, 4+far, D, not far, deep=1.1); limb(s, [el, hand], [2.6*t*k, 2.0*t*k, 1.6*t*k], ramp, g, 5+far, D, not far, deep=1.1)
     if D['ragged'] and not far: s.locks([(sh+(el-sh)*q, 100, 8) for q in (.3, .75)]+[(el+(hand-el)*q, 100, 7-q*3) for q in (.1, .45)], ramp, .3, 31, base=1.7)
     s.body([([hand, hand+pol(ang, 1.6)], [1.7*t, 1.4*t])], ramp, .4, .1, shadow=.1, rim=False)                 # a small palm and long, spread fingers. Only the claws take its colour
     grip = D.get('grip'); u, v = pol(ang, 1), pol(ang+90, 1); fill = lambda q, z: (s.behind if far else s.dots).extend((q[0]+(q[1]-q[0])*t/9, z) for t in range(10))
@@ -29,6 +55,8 @@ def arm(s, sh, hand, D, far, ang):
         a = ang-34+i*32; b = hand+pol(a, 2.6); c = b+pol(a+(1-i)*14, D['nails']); e = c+pol(ang+14, 2.4)
         s.body([([hand, b, c], [.75, .7, .5])], [DARK] if far else [DARK, MID], .2, .2, shadow=0, rim=False)
         n = int(max(abs(e-c)))+1; [(s.behind if far else s.dots).append((c+(e-c)*q/n, D['clawc'] if 'clawc' in D else WOOD if far else OWN)) for q in range(n+1)]
+    if D.get('deep') and not far:                                                       # the shoulder flows out of the body
+        q = np.clip((np.hypot(beast.XX-sh[0], beast.YY-sh[1])-1.5)/5.5, 0, 1); q += .4*(1-q); same = (was[1] == s.mat) & (s.mat == s.ramps.index(ramp)); s.tone = np.where(same, s.tone*q+was[0]*(1-q), s.tone); swell(s, el, 2.4*t, D, .176, .264)
     return hand
 def leg(s, hip, foot, D, far, roll=0):
     ramp = D['far'] if far else D['ramp']; k = .88 if far else 1; g = 0 if far else .05+D.get('lift', 0)*.7; t = D['thin']
@@ -36,6 +64,7 @@ def leg(s, hip, foot, D, far, roll=0):
     limb(s, [hip, kn], [5.0*t*k, 4.0*t*k, 2.7*t*k], ramp, g, 2+far, D, not far); limb(s, [kn, a], [2.8*t*k, 1.8*t*k], ramp, g, 3+far, D, not far); limb(s, [a, foot+P(0, -2)], [1.7*t*k, 1.6*t*k], ramp, g, 3, D, False)
     if D['ragged'] and not far: s.locks([(hip+(kn-hip)*q+P(-1.5, 0), 108, 9) for q in (.1, .5, .9)], ramp, .28, 21, base=2.1)
     s.body([([foot+P(-1.4, -1.6), foot+P(3.6, -.9)], [1.9, 1.3])], [INK, WOOD if far else DARK, WOOD if far else OWN] if D['hoof'] else ramp, .4, 0, rim=False)
+    if D.get('deep') and not far: sinew(s, hip, kn, a, D); swell(s, kn, 2.5*t, D, .102, .204)
 
 def tread(ph, stride, base, duty=.60, lift=8.5):
     """Where a foot is, and how far it has rolled onto its toes. It is lifted high and comes down hard."""
@@ -64,7 +93,9 @@ def stand(D, walk=None, pose=None):
             u = (sh-hip)/np.hypot(*(sh-hip)); o = hip+(sh-hip)*.62+P(1.5, 0); n = P(-u[1], u[0]); m = s.shape([([o-u*7, o+u*6], [3.0, 4.6, 3.8])])[0] >= 0; s.lay(m, .95, [OWN], .2)
             for i in range(5): c = o+u*(-7+i*3.3); s.lay(s.shape([(curve([c-n*5.4, c-u*1.2, c+n*5.4], 4), [.75, .75])])[0] >= 0, .1, [INK, DARK], 0)
         else:
-            for i in range(4): c = hip+(sh-hip)*(.45+i*.13); m = (s.shape([(curve([c+P(-1, -1), c+P(2.4, 1.6), c+P(4.2, .4)], 4), [.35, .6, .35])])[0] >= 0) & (s.mat > 0); s.tone[m] -= .3
+            if D.get('deep'): trunk(s, hip, sh, D)
+            else:
+                for i in range(4): c = hip+(sh-hip)*(.45+i*.13); m = (s.shape([(curve([c+P(-1, -1), c+P(2.4, 1.6), c+P(4.2, .4)], 4), [.35, .6, .35])])[0] >= 0) & (s.mat > 0); s.tone[m] -= .3
         leg(s, hip+P(-1, 0), hf, D, False, rn)
         if D['ragged']: s.locks([(hip+P(-3+i*2.6, -2), 98-i*4, 13) for i in range(4)], C, .30, 71, base=2.3)
     s.body([([sh+P(-1, 0), hd-pol(D['ha'], 3)], [D['trunk'][-1]*.8, D['neck']])], C, 1, D.get('lift', 0), fur=D['fur'], seed=5)
@@ -81,7 +112,9 @@ def stand(D, walk=None, pose=None):
     if D['roots']:
         r = np.random.RandomState(8)
         for i in range(7): p = sh*(1-i/6)+hip*(i/6)+P(-4, 0); s.body([([p, p+pol(-150+r.uniform(-25, 25), 3.5), p+pol(-128+r.uniform(-30, 30), r.uniform(5, 8))], [1.0, .7, .25])], FARBARK, .3, .1, shadow=0)
-        s.locks([(sh+P(-4+i*2.4, -3), 100-i*5, 8+i % 2*4) for i in range(4)]+[(hip+P(-2+i*3, -3), 95, 9) for i in range(2)], [INK, DARK, LEAF], .42, 91, base=1.15, rim=False)
+        if D.get('deep'): s.locks([(sh+P(-4+i*2.4, -3), 104-i*6, 5+i % 2*3) for i in range(4)]+[(hip+P(-2+i*3, -3), 95, 6) for i in range(2)], [INK, DARK, WOOD, WOOD], .40, 91, base=1.15, rim=False)      # short, so that the chest shows
+        else:
+            s.locks([(sh+P(-4+i*2.4, -3), 100-i*5, 8+i % 2*4) for i in range(4)]+[(hip+P(-2+i*3, -3), 95, 9) for i in range(2)], [INK, DARK, LEAF], .42, 91, base=1.15, rim=False)
     if D.get('charge'): s.lay(s.shape([([hand+pol(D['na'], 5), hand+pol(D['na'], 5.2)], [D['charge'], D['charge']])])[0] >= 0, .9, [D.get('clawc', OWN)], 0)
     if D.get('sweep'):                                                                   # three torn streaks behind the claws
         c = sh+P(-1.5, 2)
@@ -130,7 +163,7 @@ BARKLIGHT = ((-78, 'b97'), (-56, 'b86'), (-46, 'a75'), (-41, '875'))            
 GREEN = 8                                                                                  # stands for the forest's leaf green: it loses this power after stage 1
 KEPT = [INK, INK, DARK, WOOD, WOOD, MID]                                                   # MID stands for tan in the five fixed colours
 FINAL = dict(WOODEN, stalk=True, stride=21, base=(-6, -5), sh=(4, -49), hd=(14, -53), ha=20, trunk=(4.4, 3.9, 6.6, 6.7), armk=1.18, thin=.98, nape=[5.8, 5], neck=3.4, nh=(11, -26), fh=(14.5, -35), lift=.12, rim=.5, edge=LIT, ramp=KEPT, coat=KEPT, clawc=GREEN, nails=4.4)
-FINAL['size'] = .95; FINAL['headsize'] = 1.; FINAL.update(edge=SUN, rim=1.)                                                                        # so the walk fits in 48 pixels, and the strike in 64
+FINAL['size'] = .95; FINAL['headsize'] = 1.; FINAL.update(edge=SUN, rim=1., deep=True, fur=FINAL['fur']*.66)                                                                        # so the walk fits in 48 pixels, and the strike in 64
 # The walk. It is made of wood, and stiff on its near side: that leg is dragged through low, comes down and holds, and then it lurches onto the other, which it lifts high.
 # So the pictures aren't evenly spaced through a step. PACE says how far each is from the one before, and the ground it covers follows it, so that the feet never slide.
 PACE = (.5, .5, .95, 1.5, 1.6, 1.0, .65, .7, 1.1, 1.4, 1.3, .8); STEPS = len(PACE); FINAL.update(lifts=(5.5, 10.5), stride=30, base=(-1.5, -.5), duty=.56)
