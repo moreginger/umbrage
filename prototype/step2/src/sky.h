@@ -1,9 +1,9 @@
 // The village's sky: smoke that rises and sways from what burns in the street, the picture of the crossing below it, and embers. The picture and all of its colours are from art/village/crossing.py.
 // Down to line SPLIT - 3 both planes of the back layer show the same picture, which is one bitplane of smoke. Below it they show the crossing, which stays where it is on the screen.
 // The copper moves the smoke line by line, and nothing is redrawn. It scrolls the back layer on odd lines, and when that passes 16 pixels, the modulo of the line before moves it by a word.
-// Line SPLIT - 2 moves the second plane to the picture, and line SPLIT puts it in its place. Those three lines are the same dark as the sky. The third plane starts at line THIRD, as there is nothing in it above that.
+// Line SPLIT - 2 moves the second plane to the picture, and line SPLIT puts it in its place. Those three lines are the same dark as the sky. The picture has 4 colours at a time, and the copper changes them before each line and along it.
 // Every line of the water is one of the picture's, from the bottom up, or a streak. The modulo picks it, and the scroll moves it, so the river ripples without drawing anything.
-enum { SMOKE_LINES = SPLIT - 2, PIC_ROW = 42, PIC_LINE = PIC_ROW * 3, PIC_AT = 7 << 4 };   // PIC_AT: the scroll that puts the picture in its place
+enum { SMOKE_LINES = SPLIT - 2, PIC_ROW = 42, PIC_LINE = PIC_ROW * 2, PIC_AT = 7 << 4 };   // PIC_AT: the scroll that puts the picture in its place
 static WORD ground_at(WORD x);
 static UWORD risen, sway_at, sway_words[64 * BENDS];                                 // the line of the smoke's picture that is its top one now, and how far on the wind is
 // Each plume belongs to something that burns. It winds like two waves, one twice as fast, whose speeds keep changing. So does its width, and its two edges are rough.
@@ -93,7 +93,7 @@ static void patch_back(struct CopList *l, const struct View *v) {
     UWORD y = SMOKE_ROWS - first, end = first + SMOKE_LINES;   // the line where the ring starts again
     if (y < SMOKE_LINES) { UWORD *p = step_slot(l, y - 1); m->at = p; m->was = *p; m++; *p -= SMOKE_BYTES; end -= SMOKE_ROWS; }
     const ULONG pic = (ULONG)back_chip; { UWORD *p = step_slot(l, SMOKE_LINES - 1); m->at = p; m->was = *p; m++; *p += (UWORD)(pic - ((ULONG)ring_at(0) + muluw(end, SMOKE_ROW) + bw * 2 - (over ? 2 : 0))); }   // to the picture, which can be in the next 64 KB: the modulo gets both planes there, and then the copper sets the low half of the address for the second one
-    l->steps = m; back_slot(l, SPLIT - 2)[1] = pic + PIC_ROW; put_ptr(l->planes + 20, pic + (THIRD - (SPLIT - 2)) * PIC_LINE + PIC_ROW * 2); back_slot(l, SPLIT)[1] = PIC_AT | front;
+    l->steps = m; back_slot(l, SPLIT - 2)[1] = pic + PIC_ROW; back_slot(l, SPLIT)[1] = PIC_AT | front;
     volatile struct Custom *chips = wait_blit(); TWO(bltcon0) = 0x09fc0000; TWO(bltafwm) = ~0UL; chips->bltbdat = front; chips->bltamod = 0; chips->bltdmod = BLOCK_S * 2 - 2;   // the water: how far each line is moved, together with the scroll of the front layer
     chips->bltapt = (APTR)(water_chip + muluw(cfg.tick >> 3 & 15, WATER_LINES)); chips->bltdpt = line_at(l, WATER_AT) + SLOT_B; chips->bltsize = WATER_LINES << 6 | 1;
 }
@@ -122,7 +122,7 @@ INLINE struct Lit *embers_of(struct Lit *q, UBYTE *lines, UWORD low, UWORD red, 
         UWORD y = e->y - up; if (y < EMBER_TOP) { y += EMBER_RUN; e->x = ember_x(); } e->y = y; if (y >= low || !((y + n) & 28) || y - 1 == red) continue;   // it gutters now and then
         UWORD x = e->x + way[y]; if (x < 128 || x > 443) continue; UWORD bit = k ? 0xc000 : 0x8000; if (x & 1) bit >>= 1;   // the faster ones are nearer, and 2 pixels wide
         ULONG at = place | x >> 1;
-        const UWORD s = BLOCK_S * 2; UBYTE *p = lines + slot_at[y - 1] + k * 12; *(ULONG *)p = at; q->at = p; q->stride = s; q++; p += s + 10; *(UWORD *)p = bit;
+        const UWORD s = slot_at[y] - slot_at[y - 1]; UBYTE *p = lines + slot_at[y - 1] + k * 12; *(ULONG *)p = at; q->at = p; q->stride = s; q++; p += s + 10; *(UWORD *)p = bit;
     }
     return q;
 }

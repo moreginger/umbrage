@@ -26,7 +26,7 @@ enum { THINGS = STICK_WAYS + WHIRL_TURNS + 1 + FIRES + FLIES };
 static struct Pose thrown_pose[THINGS];                                    // what the beast throws, then a falling lamp, its fire and the brother's torch in the air. The pictures were loaded with its own, and each needs a mask
 static __attribute__((noinline, optimize("Os"))) void thrown_setup(void) {
     for (UWORD k = 0; k < THINGS; k++) {
-        if (stage != FOREST && k >= STICK_WAYS && k < STICK_WAYS + WHIRL_TURNS) continue;   // the whirl isn't loaded there
+        if (k >= STICK_WAYS && (stage == FOREST) != (k < STICK_WAYS + WHIRL_TURNS)) continue;   // the whirl is only loaded in the forest, and the lamp, fire and torch only in the village
         const struct Frame *f = beast_frames + BF_STICK + k; UWORD w = f->words, n = w * f->h; UWORD *p = (UWORD *)(chip_beast + f->ofs), *m = chip(n * 6); thrown_pose[k] = (struct Pose){ (UBYTE *)p, 0, f->dx, f->dy + (k < STICK_WAYS ? STICK_MIDDLE : 0), w, f->h, 0, (UBYTE *)m };
         for (UWORD y = f->h; y; y--, p += w * 3, m += w * 3) for (UWORD x = 0; x < w; x++) m[x] = m[x + w] = m[x + w * 2] = p[x] | p[x + w] | p[x + w * 2];
     }

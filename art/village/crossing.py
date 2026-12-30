@@ -1,6 +1,7 @@
 """The crossing behind the village's street: the river, the bridge and the mill at last light. crossing.png has the picture, 312 by 82 pixels in 7 colours and the sky's.
 It stays where it is on the screen, so there is nothing to scroll. Above it the smoke of the fires in the street has the back layer to itself: see sky.h.
-The water isn't stored. Each of its lines is a line of the picture, from the bottom up, or one of a few streaks, and the copper picks it and moves it sideways. Without arguments this checks everything and shows crossing-view.png."""
+The water isn't stored. Each of its lines is a line of the picture, from the bottom up, or one of a few streaks, and the copper picks it and moves it sideways. It has 4 colours at a time, which crossing-4.json chooses for each line and along it: see four.py.
+Without arguments this checks everything and shows crossing-view.png. After changing the picture or its colours, run it with 280 800, which works out crossing-4.json again."""
 import os, sys, math, numpy as np
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); hx = lambda s: np.array([int(c, 16) for c in s])
@@ -37,11 +38,6 @@ for q in STREAKS:
     x = r.randint(0, 30)
     while x < 328: n = r.randint(8, 26); q[x:x+n] = HILL; x += n+r.randint(16, 58)
 LEFT, WIDE = 12, 336                                                           # the lines are stored wider than the screen, so that they can move by up to 15 pixels
-# The sky, the clouds and the smoke of the distant fires only need colours 0 to 3, which are two bitplanes. Leaving out the third down to line THIRD gives the blitter and the processor more time
-THIRD = PIC+int(np.argmax((A > 3).any(1)))-1
-# With six bitplanes the copper sets the sky's colour 4 pixels into the line, and until then it is black. So the picture has another of its colours there, the nearest one
-for y in range(KEEP, 82):
-    c = np.array([1e9]+[((want[PIC+y, k]-SKY[PIC+y])**2).sum() for k in range(1, 8 if PIC+y >= THIRD else 4)]); A[y, :4][A[y, :4] == SKY_C] = c.argmin()
 store = np.concatenate([np.pad(A[KEEP:], ((0, 0), (LEFT, WIDE-312-LEFT)), 'edge'), np.pad(STREAKS, ((0, 0), (4, 4)), 'edge')]); ROWS = len(store); FIRST_STREAK = ROWS-6
 shows = np.zeros(LINES, int); shows[PIC+KEEP:WATER] = range(WATER-PIC-KEEP)      # 0 is all INK
 row, j = 80., 0; moves = [None]*LINES; swell = [0, 1, 3, 4, 5, 4, 3, 1, 0, -1, -3, -4, -5, -4, -3, -1]
@@ -53,35 +49,48 @@ RIPPLE_FROM, RIPPLES = WATER+2, DARK-WATER-3                                   #
 RIPPLE = [(15-moves[RIPPLE_FROM+i](t)) << 4 for t in range(16) for i in range(RIPPLES)]
 assert all(0 <= v < 256 for v in RIPPLE) and not (store[shows[DARK-1:]] == SKY_C).any()
 
-# ---- the copper's words. It has room for two on each line, A and B, besides the sky's: a register and what goes into it
-NONE = (0x1fe, 0); rgb = lambda c: int(c[0]) << 8 | int(c[1]) << 4 | int(c[2]); reg = lambda k: 0x190+k*2
+# ---- the copper's words, and the picture in 4 colours on each line
+# Before each line it has room for two, A and B: a register and what goes into it. Then comes the sky's colour, or another one that takes its place on that line, and along the lines of the picture as many as each stretch of lines has room for. See four.py
+NONE = (0x1fe, 0); rgb = lambda c: int(c[0]) << 8 | int(c[1]) << 4 | int(c[2]); reg = lambda k: 0x190+k*2 if k else 0x180
+seen = [[rgb(SKY[y]) if k == SKY_C else rgb(want[y, k]) for k in store[shows[y], LEFT:LEFT+312]] if y < WATER else [rgb(SKY[y]) if k == SKY_C else rgb(want[y, k]) for k in store[shows[y]]] for y in range(SPLIT-2, LINES)]
+FILE = os.path.join(HERE, os.environ.get('CROSSING', 'crossing-4.json')); slots = [2 if y == SPLIT-1 or SPLIT < y < RIPPLE_FROM else 0 if y >= DARK-1 else 1 for y in range(SPLIT-2, LINES)]
+# The lit windows of the houses on the right are a few red pixels each, too few to be worth a change by themselves. So they count for more. And red in the wrong place is seen more than any other colour
+WINDOWS, GLOW, STRAY, FIRES = (200, 139), 5, 4, 2
+def work_out(price, piece, glow=GLOW, stray=STRAY, fires=FIRES):
+    import json, four; first, out = four.solve(seen, [rgb(SKY[y]) for y in range(SPLIT-2, LINES)], slots, [y >= SPLIT and y < WATER for y in range(SPLIT-2, LINES)], price, piece, DARK-1-(SPLIT-2), [[1 if y >= WATER or c != rgb(want[y, FLAME]) else glow if y >= WINDOWS[1] and x >= WINDOWS[0] else fires for x, c in enumerate(q)] for y, q in enumerate(seen, SPLIT-2)], [rgb(want[y, FLAME]) if y < WATER else -99 for y in range(SPLIT-2, LINES)], stray); open(FILE, 'w').write('{"first": '+json.dumps(first)+', "lines": [\n'+',\n'.join(json.dumps(q) for q in out)+']}\n')
+if __name__ == '__main__' and len(sys.argv) > 2: work_out(*map(float, sys.argv[1:]))
+import json; FOUR = json.load(open(FILE)); four = FOUR['lines']; assert len(four) == LINES-(SPLIT-2)
+held = [0]*4
+for r, c in FOUR['first']: held[r] = c
+for q in four:                                                                 # the colours that are seen: each register as it is at that place on the line
+    for r, c in q['load']: held[r] = c
+    held[0] = q['sky']; q['row'] = [int(k) for k in q['row']]; q['shows'] = []; ends = [m[0] for m in q['moves']]+[len(q['row'])]
+    for x, e, m in zip([0]+ends, ends, q['moves']+[None]):
+        q['shows'] += [held[k] for k in q['row'][x:e]]
+        if m: held[m[2]] = m[3]
+pics = {}; shown = np.zeros(LINES, int)
+for i, q in enumerate(four):
+    r = np.array(q['row']); r = np.pad(r, (LEFT, WIDE-312-LEFT), 'edge') if len(r) == 312 else r; shown[SPLIT-2+i] = pics.setdefault(tuple(r), len(pics))
+store, shows = np.array(list(pics)), shown; ROWS = len(store)
+# How the copper waits for each place: worked out in the emulator, with five bitplanes that are read from 0x30
+WAITS = {}
+for b in range(0, 288, 32): WAITS.update({b+32: 0x4f+b//2, b+36: 0x53+b//2, b+44: 0x55+b//2, b+48: 0x57+b//2, b+52: 0x5b+b//2, b+60: 0x5d+b//2})
 def words():
-    a, b = [None]*LINES, [None]*LINES; held = (0x102, 0)                       # held: places the game itself fills in
+    a, b = [NONE]*LINES, [NONE]*LINES; held = (0x102, 0); along, pairs = [], [0]*LINES      # held: places the game itself fills in
     for y in range(SPLIT-2): a[y], b[y] = (held, (reg(HILL), rgb(SMOKE[y]))) if y % 2 else ((reg(HILL), rgb(SMOKE[y])), NONE)
-    a[SPLIT-2], a[SPLIT], b[THIRD] = (0x0ee, 0), held, (0x100, 0x6600)          # the second plane goes to the picture, the picture is put in its place, and further down the third plane starts
-    for y in range(RIPPLE_FROM, RIPPLE_FROM+RIPPLES): b[y] = held
-    for y in range(DARK-1, LINES): b[y] = NONE
-    uses = [[(store[shows[y]] == k).any() if y >= SPLIT-2 else k == HILL for y in range(LINES)] for k in range(8)]; jobs = []
-    for k in range(1, 8):
-        for y in range(1, LINES):
-            old = want[y-1, k] if y-1 >= SPLIT-2 or k != HILL else np.array([-1]*3)
-            if y < SPLIT-2 or (y > SPLIT-2 or k != HILL) and (want[y, k] == want[y-1, k]).all(): continue
-            if y == SPLIT-2 and k != HILL: continue
-            first = y
-            while first > SPLIT-2 and not uses[k][first-1] and (want[first-1, k] == old).all(): first -= 1
-            last = y
-            while last < LINES-1 and not uses[k][last] and (want[last+1, k] == want[y, k]).all(): last += 1
-            jobs.append((last, first, k, rgb(want[y, k])))
-    late = 0
-    for last, first, k, c in sorted(jobs):                                     # each as early as it can be
-        for y in range(first, LINES):
-            if a[y] is None: a[y] = (reg(k), c); break
-            if b[y] is None: b[y] = (reg(k), c); break
-        late = max(late, y-last)
-        assert y <= last+1, (y, last, k)                                        # a line late is hardly seen. More would be
-    return [q or NONE for q in a], [q or NONE for q in b], late
-WORDS_A, WORDS_B, LATE = words()
-TOP = [rgb(SMOKE[0] if k == HILL else want[PIC, k]) for k in range(1, 8)]       # the colours at the top of the picture
+    for i, q in enumerate(four):
+        y = SPLIT-2+i; load = [(reg(r), c) for r, c in q['load']]; mine = [(0x0ee, 0)] if y == SPLIT-2 else [held] if y == SPLIT else []; ripples = RIPPLE_FROM <= y < RIPPLE_FROM+RIPPLES
+        if ripples: a[y] = (load or [NONE])[0]; b[y] = held; assert len(load) < 2
+        else: a[y], b[y] = (mine+load+[NONE]*2)[:2]; assert len(mine+load) < 3
+        n = 0; pairs[y] = q['pairs']
+        for x, wait, r, c in q['moves']:
+            if wait: along += [('wait', y, WAITS[x])]; n += 1
+            along += [(reg(r), c)]; n += 1
+        assert n <= q['pairs']; along += [NONE]*(q['pairs']-n)
+    return a, b, along, pairs
+WORDS_A, WORDS_B, ALONG, PAIRS = words(); first = {r: c for r, c in FOUR['first']}
+TOP = [first.get(k, 0) if k != HILL else rgb(SMOKE[0]) for k in range(1, 4)]; assert HILL not in first or first[HILL] == rgb(SMOKE[-1]), first    # the colours at the top of the picture
+SKY_WORDS = [rgb(c) for c in SKY[:SPLIT-2]]+[q['sky'] for q in four]
 
 # ---- the smoke
 # What burns in the street, high enough for its smoke to be seen: where, from the start of the street, how high over the road, and how wide the smoke is. Each has 64 pixels of the smoke's picture, which is 384 wide and comes round again. So two that are more than 320 and less than 384 apart
@@ -92,13 +101,11 @@ xs = [q[0] for q in SOURCES]; assert all(x % 16 == 2 for x in xs) and all(b-a >=
 wave = lambda i, n, p: math.sin(2*math.pi*(i*n/64+p)); BENDS = (SPLIT-2)//2+1
 SWAY = [min(15, max(0, round(7+(1-i*2/90)*(5.6*wave(i+t, 1, 0)+2.4*wave(i+t, 3, .3))))) for t in range(64) for i in range(BENDS)]; SINE = [round(127*math.sin(2*math.pi*(i+.5)/64)) for i in range(64)]
 
-def view(t=0):
-    """The picture as the copper makes it, without any smoke."""
-    now = np.array([[0]*3]+[[c >> 8, c >> 4 & 15, c & 15] for c in TOP]); out = np.zeros((LINES, 312, 3), int)
-    for y in range(LINES):
-        for g, v in (WORDS_A[y], WORDS_B[y]):
-            if 0x190 <= g < 0x1a0: now[(g-0x190)//2] = (v >> 8, v >> 4 & 15, v & 15)
-        now[0] = SKY[y]; d = (moves[y](t)+4 if moves[y] else LEFT) if y >= SPLIT-2 else 0; out[y] = now[store[shows[y], d:d+312]] if y >= SPLIT-2 else SKY[y]
-    return out
+def view(t=0, best=False):
+    """The picture as the copper makes it, without any smoke. best: with all of its colours."""
+    out = np.array([[rgb(SKY[y])]*312 for y in range(LINES)])
+    for y in range(SPLIT-2, LINES): q = seen[y-SPLIT+2] if best else four[y-SPLIT+2]['shows']; d = moves[y](t)+4 if moves[y] else LEFT if len(q) > 312 else 0; out[y] = q[d:d+312]
+    return np.stack([out >> 8, out >> 4 & 15, out & 15], -1)
 if __name__ == '__main__':
-    print('third plane from line', THIRD, 'rows', ROWS, 'bytes', ROWS*WIDE//8*3, 'latest colour', LATE); Image.fromarray((view()*17).astype(np.uint8)).resize((936, 784), 0).save(sys.argv[1] if len(sys.argv) > 1 else 'crossing-view.png')
+    import four as F; a, b = F.lab(view()), F.lab(view(best=True)); e = np.sqrt(((a-b)**2).sum(-1)); print('rows', ROWS, 'bytes', ROWS*WIDE//8*2, 'changes along the lines', sum(len(q['moves']) for q in four), 'pairs', sum(PAIRS), 'most', max(PAIRS), '| changed, clearly changed: picture %.1f%% %.1f%%, water %.1f%% %.1f%%' % tuple(100*z.mean() for z in (e[78:160] > 0, e[78:160] > 8, e[160:198] > 0, e[160:198] > 8)))
+    Image.fromarray((view()*17).astype(np.uint8)).resize((936, 784), 0).save(os.environ.get('VIEW', 'crossing-view.png'))

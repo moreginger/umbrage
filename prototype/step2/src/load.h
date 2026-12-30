@@ -19,12 +19,12 @@ static UBYTE hero_bin[HERO_BYTES] EVEN, hero_left_bin[HERO_BYTES] EVEN, brother_
 static ULONG guard_bin[GUARD_BYTES / 4];                                   // what her sprites draw of her brother: see "guard" in main.c
 static ULONG lent_bin[LENT_BYTES / 4];                                     // and what a spare pair shows of him: see "lend" there
 static UBYTE soft_drums[DRUM_BYTES] EVEN;                                  // the drums at half the loudness, for the processor only. Made while loading
-enum { MORE_BYTES = BEAST_MORE_BYTES + BRAMBLES_BYTES };           // what only the forest needs: the whirl, how the beast winds up for it, and the sound of brambles. It goes right below the beast's other pictures
+enum { MORE_BYTES = BEAST_FOREST_BYTES + BRAMBLES_BYTES };         // what only the forest needs: the whirl, how the beast winds up for it, and the sound of brambles. It goes right below the beast's other pictures, as do those that only the village needs
 static UBYTE *const chip_samples = (UBYTE *)(0x80000 - ((SOUND_BYTES + 7) & ~7));
 #define chip_beast (chip_samples - ((BEAST_BYTES + 7) & ~7))
 #define chip_brambles (chip_beast - MORE_BYTES)
 // where the stage's own go: the tiles, the back layer, and in the village the smoke. That is in the same 64 KB as the back layer, so that the copper only changes half of each address
-#define TILES_AT(n) (0x80000 - ((SOUND_BYTES + 7) & ~7) - ((BEAST_BYTES + 7) & ~7) - ((ULONG)(n) == FOREST_TILES ? (MORE_BYTES + 7) & ~7 : 0) - (n) * 96UL)
+#define TILES_AT(n) (0x80000 - ((SOUND_BYTES + 7) & ~7) - ((BEAST_BYTES + 7) & ~7) - ((ULONG)(n) == FOREST_TILES ? (MORE_BYTES + 7) & ~7 : (BEAST_VILLAGE_BYTES + 7) & ~7) - (n) * 96UL)
 _Static_assert((ULONG)FOREST_TILES != VILLAGE_TILES, "TILES_AT() can't tell the stages apart");
 #define BACK_AT(n, h) (TILES_AT(n) - (h) * (BACK_ROW * 2UL) - 8)
 #define CHIP_SMOKE ((UBYTE *)(BACK_AT(VILLAGE_TILES, VILLAGE_BACK_H) - SMOKE_BYTES - SMOKE_GAP))
@@ -89,12 +89,13 @@ static SMALL void load_stage(UWORD first, UWORD asks) {          // first: what 
     tower_in = T_OUT; const struct Place *p = &places[stage]; go(p->sector, p->packed); UWORD n = p->tiles, h = p->back_h; UBYTE *work = packed + ((p->packed + 1023) & ~511);
     chip_tiles = (UBYTE *)TILES_AT(n); chip_back = (UBYTE *)BACK_AT(n, h);   // the tiles, then the back layer: each is unpacked below the ones that are already in place
 #define FITS(n, h, bytes, more) _Static_assert(PACKED_AT + bytes + 1024 + (n) * 96UL <= TILES_AT(n) && PACKED_AT + bytes + 1024 + (h) * (BACK_W / 4) <= BACK_AT(n, h) - (more), "no room to unpack")
-    FITS(FOREST_TILES, FOREST_BACK_H, PACKED_FOREST, 0); _Static_assert(PACKED_AT + PACKED_VILLAGE + 1024 <= BACK_AT(VILLAGE_TILES, VILLAGE_BACK_H) - SMOKE_BYTES - SMOKE_GAP && PACKED_AT + PACKED_VILLAGE + 1024 + VILLAGE_SECTIONS * SECTION_COLS * MAP_ROWS * 2UL <= BACK_AT(VILLAGE_TILES, VILLAGE_BACK_H) - SMOKE_BYTES - SMOKE_GAP, "no room to unpack the village");
+    FITS(FOREST_TILES, FOREST_BACK_H, PACKED_FOREST, 0); _Static_assert(PACKED_AT + PACKED_VILLAGE + 1024 + BEAST_VILLAGE_BYTES <= BACK_AT(VILLAGE_TILES, VILLAGE_BACK_H) - SMOKE_BYTES - SMOKE_GAP && PACKED_AT + PACKED_VILLAGE + 1024 + VILLAGE_SECTIONS * SECTION_COLS * MAP_ROWS * 2UL <= BACK_AT(VILLAGE_TILES, VILLAGE_BACK_H) - SMOKE_BYTES - SMOKE_GAP, "no room to unpack the village");
     const UBYTE *s = work; if (stage == VILLAGE) unpack(packed + p->at_tiles, chip_tiles); else unpack(packed + p->at_tiles, work);   // the village's are packed as they are, as there is no room for a copy of them
     if (stage == FOREST) for (UWORD q = 0; q < 3; q++) for (UWORD x = 0; x < 2; x++) s = down(s, chip_tiles + q * 2 + x, 6, n * 16);
     if (stage == FOREST) { s = work; unpack(packed + p->at_back, work); for (UWORD x = 0; x < BACK_W / 8; x++) for (UWORD q = 0; q < 2; q++, s += h) for (UWORD at = x; at < BACK_ROW; at += BACK_W / 8) down(s, chip_back + 2 + q * BACK_ROW + at, BACK_ROW * 2, h); }   // the village's is in its tables
     if (stage == VILLAGE) memset(CHIP_SMOKE, 0, SMOKE_BYTES + SMOKE_GAP + 2);
-    if (stage == FOREST) { unpack(packed + AT_FOREST_SOUND, chip_brambles); UBYTE *d = chip_beast - BEAST_MORE_BYTES; unpack(packed + AT_FOREST_MORE, work); figures(work, d, more_size, sizeof more_size / 2); half_flip_all(d, beast_frames[BF_WHIRL].ofs - beast_frames[BF_STIR].ofs); }
+    if (stage == FOREST) { unpack(packed + AT_FOREST_SOUND, chip_brambles); UBYTE *d = chip_beast - BEAST_FOREST_BYTES; unpack(packed + AT_FOREST_MORE, work); figures(work, d, forest_more_size, sizeof forest_more_size / 2); half_flip_all(d, beast_frames[BF_WHIRL].ofs - beast_frames[BF_STIR].ofs); }
+    else { UBYTE *d = chip_beast - BEAST_VILLAGE_BYTES; unpack(packed + AT_VILLAGE_MORE, work); figures(work, d, village_more_size, sizeof village_more_size / 2); half_flip_all(d, beast_frames[BF_LAMP].ofs - beast_frames[BF_SKIM].ofs); }
     unpack(packed + p->at_tables, (UBYTE *)&tables);
     unpack(packed + p->at_map, work); n = p->sections * (SECTION_COLS * MAP_ROWS); for (UWORD i = 0; i < n; i++) map_bin[i] = work[i] << 8 | work[i + n];
     while (disk.busy) {}

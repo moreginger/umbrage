@@ -57,16 +57,16 @@ def bone(sp):
             was = lo & ~1; MOVES.append((y-r0, (was-S.OX-(-S.OX & 1))//2))
         bits = sp[y, was:was+16]; BONES.extend((int(sum(0x8000 >> i for i in range(16) if bits[i] & 2)), 0, int(sum(0x8000 >> i for i in range(16) if bits[i] & 1))))
     MOVES.append((255, 0)); assert r1-r0 <= ACCENT_LINES, r1-r0; return at, first, r0-S.OY, r1-r0
-def figure2(name, arts, OX=S.OX, OY=S.OY, sides=None, forest=()):
+def figure2(name, arts, OX=S.OX, OY=S.OY, sides=None, only={}):
     """arts: for each picture, what the blitter draws and what the sprite draws. sides: which ways it can face, if not both.
-    forest: pictures that only the forest needs. They go in a file of their own, and in memory right before the others, so where they are counts back from those."""
-    recs = []; blob = more = b''; spr = []; low = 0x174
+    only: the pictures that one stage needs, for each stage. They go in a file of their own, and in memory right before the others, so where they are counts back from those."""
+    recs = []; blob = b''; more = dict.fromkeys(only, b''); whose = {k: n for n, l in only.items() for k in l}; spr = []; low = 0x174
     bones = []
     for k, (b, *sp) in enumerate(arts):
         if name != 'beast': sp = sp[0]
         ys, xs = np.where(b > 0); x0, x1, y0, y1 = xs.min(), xs.max()+1, ys.min(), ys.max()+1; a = b[y0:y1, x0:x1]; w = (x1-x0+15)//16
-        a = np.pad(a, ((0, 0), (0, w*16-(x1-x0)))); recs.append((len(more)-1000000 if k in forest else len(blob), w, y1-y0, x0-OX, y0-OY))
-        if k in forest: more += front(a)
+        a = np.pad(a, ((0, 0), (0, w*16-(x1-x0)))); recs.append((len(more[whose[k]]) if k in whose else len(blob), w, y1-y0, x0-OX, y0-OY))
+        if k in whose: more[whose[k]] += front(a)
         else: blob += front(a)
         if name == 'beast': bones += [bone(q) for q in sp]; continue
         if not (sp > 0).any(): spr += [None, None]; continue                  # nothing for a sprite to do
@@ -82,8 +82,8 @@ def figure2(name, arts, OX=S.OX, OY=S.OY, sides=None, forest=()):
                 if y == r0 or (o-p)//2 != mv[-1][1]: mv.append((y-r0, (o-p)//2))
             if r1-r0 > ACCENT_LINES or len(mv) > 11: print('accent', len(recs)-1, r1-r0, len(mv))
             assert len(mv) <= 11 and r1-r0 <= ACCENT_LINES; spr.append((r0-OY, r1-r0, o & 1, out, mv))
-    write(name, blob); recs = [(r[0]+1000000-len(more), *r[1:]) if r[0] < 0 else r for r in recs]
-    if forest: write(name+'_more', more); hdr.append(f'enum {{ {name.upper()}_MORE_BYTES={len(more)} }};')
+    write(name, blob); recs = [(r[0]-len(more[whose[k]]), *r[1:]) if k in whose else r for k, r in enumerate(recs)]
+    for n, b in more.items(): write(f'{name}_{n}', b); hdr.append(f'enum {{ {name.upper()}_{n.upper()}_BYTES={len(b)} }};   // only for the {n}: {" ".join(map(str, sorted(only[n])))}')
     hdr.append(f'static const struct Frame {name}_frames[] = {{{",".join("{%d,%d,%d,%d,%d}" % r for r in recs)}}};')
     hdr.append(f'enum {{ {name.upper()}_FRAMES={len(recs)}, {name.upper()}_BYTES={len(blob)}, {name.upper()}_MAXW={max(r[1] for r in recs)}, {name.upper()}_MAXH={max(r[2] for r in recs)} }};')
     if name == 'beast':
@@ -107,7 +107,8 @@ SETS += [(n, [S.held(FI, q) for q in l]) for n, l in (('LEAN', S.LEAN_OVER), ('A
 at = {}; arts = []
 for n, l in SETS: at[n] = len(arts); arts += [M.split(q) for q in l]
 at['STAND'] = at['WALK']+2; at['STICK'] = len(arts); at['WHIRL'] = at['STICK']+T.WAYS; at['LAMP'] = at['WHIRL']+T.TURNS; at['FIRE'] = at['LAMP']+1
-figure2('beast', arts+THROWN, forest=[*range(at['STIR'], at['SKIM']), *range(at['WHIRL'], at['LAMP'])])      # the whirl, and how it winds up for it
+figure2('beast', arts+THROWN, only={'forest': [*range(at['STIR'], at['SKIM']), *range(at['WHIRL'], at['LAMP'])],      # the whirl, and how it winds up for it
+    'village': [*range(at['SKIM'], at['DIVE']), *range(at['OVER'], at['STICK']), *range(at['LAMP'], len(arts)+len(THROWN))]})   # the low throw, the blow from above and the racing skull. Then the lamp, its fire and the brother's torch
 hdr.append(f'enum {{ FIRES={street.FIRES}, FLIES={street.FLIES}, BARRED={street.BARRED}, LIFT_ALL={street.LIFT_ALL}, GATE_X={street.LIFT_X}, GAP_X=145 }};   // the last three are the big gate of the village: how high it goes, where it is in its section, and where the hole in the wall next to it is'); hdr.append(f'enum {{ STICK_WAYS={T.WAYS}, STICK_MIDDLE={T.STICK_H//2}, WHIRL_TURNS={T.TURNS}, WHIRL_WORDS={T.WHIRL_W//16}, WHIRL_ROWS={T.WHIRL_H} }};'); hdr.append(f'enum {{ LURCHES={len(S.LURCH)}, '+', '.join(f'BF_{k}={v}' for k, v in at.items())+' };'); STEP = [S.CYCLE*((S.PHASE[b]-S.PHASE[a]) % 1) for a, b in zip((S.LURCH[-1],)+S.LURCH, S.LURCH)]; table('lurch', [round(16*v) for v in STEP]); table('claw_ends', half(S.CLAW)); table('hurt_ends', half(S.HURT))
 UPS = ['high', 'heave', 'low', 'knee', 'push', 'rise']; NEXT = {'high': 1, 'heave': 3, 'low': 3, 'knee': 4, 'push': 5, 'rise': 6}      # the order of a climb: from high up, from lower down, or only a step
 hdr.append('enum { CLIMB_HIGH=0, CLIMB_LOW=2, CLIMB_STEP=3, CLIMB_END=6 }; static const UBYTE beast_climb[][4] = {'+','.join('{%d,%d,%d,%d}' % (at[k.upper()], round(S.UNDER[k]*FI['size']), max(1, round(S.CLIMB[k][0]/2)), NEXT[k]) for k in UPS)+'};   // the picture, how far the corner is above the bottom of it, how long, and what comes next')
@@ -337,10 +338,10 @@ road.use(); hdr.append(f'enum {{ EMBER_REG={0x180+FRONT[street.EMBER]*2}, ASH_RE
 colder = [int(c, 16) for c in road.cold()]; village['moonlit'] = [v for i, c in enumerate(colder) if village['front_table'][i*2] in (0x180+FRONT[street.EMBER]*2, 0x180+FRONT[street.ASH]*2) and village['front_table'][i*2+1] != c for v in (i, c)]; hdr.append(f"enum {{ MOONLIT={len(village['moonlit'])//2} }};"); village['moon_top'] = [int(street.STOPS[k][0][1], 16) for k in (street.ASH, street.EMBER)]
 forest['front_table'] += [0x1fe, 0]*((len(village['front_table'])-len(forest['front_table']))//2)   # the village has colours for more lines, as its street can be higher
 import crossing as V
-village['crossing'] = list(struct.unpack(f'>{V.ROWS*V.WIDE//16*3}H', planes(V.store, 3))); assert V.LINES == 240-CUT; print('village background', len(village['crossing'])*2, 'bytes')
-hdr.append(f'enum {{ PIC_ROWS={V.ROWS}, VILLAGE_BACK_H={-(-(V.ROWS*V.WIDE//8*3+16)//184)}, SPLIT={V.SPLIT}, THIRD={V.THIRD}, WATER_AT={V.RIPPLE_FROM}, WATER_LINES={V.RIPPLES}, BENDS={V.BENDS}, SOURCES={len(V.SOURCES)} }};')
-village['strip_top'] = V.TOP; village['sky_table'] = [V.rgb(c) for c in V.SKY]; village['back_table'] = [*V.NONE]*CUT+[v for q in V.WORDS_A for v in q]; village['words_b'] = [v for q in V.WORDS_B for v in q]
-village['row_mod'] = [int((V.shows[y+1]-V.shows[y])*V.WIDE//8*3-42) & 0xffff for y in range(V.SPLIT-2, V.DARK)]; village['ripple'] = V.RIPPLE; village['smoke_from'] = [v for q in V.SOURCES for v in q]
+village['crossing'] = list(struct.unpack(f'>{V.ROWS*V.WIDE//16*2}H', planes(V.store, 2))); assert V.LINES == 240-CUT; print('village background', len(village['crossing'])*2, 'bytes')
+hdr.append(f'enum {{ PIC_ROWS={V.ROWS}, VILLAGE_BACK_H={-(-(V.ROWS*V.WIDE//8*2+16)//184)}, SPLIT={V.SPLIT}, EXTRA_PAIRS={sum(V.PAIRS)}, WATER_AT={V.RIPPLE_FROM}, WATER_LINES={V.RIPPLES}, BENDS={V.BENDS}, SOURCES={len(V.SOURCES)} }};')
+village['strip_top'] = V.TOP; village['sky_table'] = V.SKY_WORDS; village['line_pairs'] = V.PAIRS; village['line_extra'] = [v for q in V.ALONG for v in ((q[1] << 8 | q[2], 0xfffe) if q[0] == 'wait' else q)]; village['back_table'] = [*V.NONE]*CUT+[v for q in V.WORDS_A for v in q]; village['words_b'] = [v for q in V.WORDS_B for v in q]
+village['row_mod'] = [int((V.shows[y+1]-V.shows[y])*V.WIDE//8*2-42) & 0xffff for y in range(V.SPLIT-2, V.DARK)]; village['ripple'] = V.RIPPLE; village['smoke_from'] = [v for q in V.SOURCES for v in q]
 village['smoke_sway'], village['smoke_sine'] = V.SWAY, V.SINE; village['ember_swing'] = [round(a*math.sin(2*math.pi*i/64)) for a in (2, 3, 5, 7) for i in range(64)]
 
 hdr.append(f"""enum {{ LEDGE, SOLID, ROOTS, THORNS }}; enum {{ SECTION_COLS=16, MAP_ROWS={(HGT+2*PAD)//16}, GROUND={GROUND+PAD}, MAP_PAD={PAD}, MOST_BOXES={max(most)}, HIGHEST={max(high)} }};   // HIGHEST: how far the ground rises
@@ -353,7 +354,7 @@ EVERY = [('UWORD', 'pal_front', 'colours 1 to 7 at the top of the picture'), ('U
          ('struct Box', 'section_boxes', 'what can be stood on, and what is in the way'), ('UWORD', 'move_first', 'the first tile that moves in each column'), ('struct Move', 'tile_moves', 'its row, and the tile for each pose'), ('UWORD', 'lawns', 'the kind of grass and its top line for each column of each section'),
          ('BYTE', 'rises', 'the ground at the 17 edges of the columns of each section'), ('UBYTE', 'section_first', 'the first box of each section'), ('UBYTE', 'section_group', 'which part of the stage it is for'), ('UBYTE', 'section_lamp', 'where a lamp hangs that can be shot down, or 0')]
 OWN = [[('UWORD', 'back_top', 'the three back colours at the top'), ('UWORD', 'heavens_table', 'two copper writes for each line'), ('UWORD', 'sun_table', ''), ('UWORD', 'stars', 'the line and the 16 pixels of each that can twinkle'), ('struct Kind', 'grass_kinds', ''), ('UWORD', 'grass_art_bin', 'the pictures, without their masks')],
-       [('UWORD', 'moonlit', 'the street is golden from the fires, but not by the tower: the lines whose colour is another one there, and which'), ('UWORD', 'moon_top', 'the same for the ash and the embers at the top of the picture'), ('UWORD', 'strip_top', 'the colours of the back layer at the top'), ('UWORD', 'crossing', 'the picture behind the street, and the streaks of the water: see crossing.py'), ('UWORD', 'words_b', 'the second word the copper has for each line'), ('UWORD', 'row_mod', 'from line SPLIT - 2 on, the modulo that leads to the next line'), ('UWORD', 'ripple', 'the scroll of each line of the water, in 16 steps'), ('struct Source', 'smoke_from', 'what burns, and smokes'), ('BYTE', 'smoke_sway', ''), ('BYTE', 'smoke_sine', ''), ('BYTE', 'ember_swing', '')]]
+       [('UWORD', 'moonlit', 'the street is golden from the fires, but not by the tower: the lines whose colour is another one there, and which'), ('UWORD', 'moon_top', 'the same for the ash and the embers at the top of the picture'), ('UWORD', 'strip_top', 'the colours of the back layer at the top'), ('UWORD', 'crossing', 'the picture behind the street, and the streaks of the water: see crossing.py'), ('UWORD', 'words_b', 'the second word the copper has for each line'), ('UBYTE', 'line_pairs', 'how many more it has for changes along the line'), ('UWORD', 'line_extra', 'and those'), ('UWORD', 'row_mod', 'from line SPLIT - 2 on, the modulo that leads to the next line'), ('UWORD', 'ripple', 'the scroll of each line of the water, in 16 steps'), ('struct Source', 'smoke_from', 'what burns, and smokes'), ('BYTE', 'smoke_sway', ''), ('BYTE', 'smoke_sine', ''), ('BYTE', 'ember_swing', '')]]
 SIZE = {'UWORD': (1, 'H'), 'BYTE': (1, 'b'), 'UBYTE': (1, 'B'), 'struct Box': (5, 'h'), 'struct Move': (1+W.POSES, 'H'), 'struct Kind': (6, 'H'), 'struct Source': (3, 'H')}
 def after(top, first, table, n):
     "The colours at the top of the picture: as they are after the lines that it leaves out"
