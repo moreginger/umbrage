@@ -57,7 +57,7 @@ Her brother limps along at 60 pixels a second, a little slower than the beast wa
 - **Small allowances:** a jump counts up to 4 updates after leaving a ledge, or 4 before landing. The aim holds for 4 updates after the stick is let go, so letting go of the stick and fire together still shoots where she was aiming.
 - **A full charge glints,** and takes two thirds of a second. Letting go sooner still shoots, but slower and not as far. A tap is anything shorter than a sixth of a second (`TAP`).
 - **Every blow is seen and heard.** Splinters fly off the beast, a parry throws a white star, and whoever is hurt flashes. Two sounds can play at once. [How it works](../../docs/8-technical.md#sound-effects).
-- **The music follows the stage,** with one part for each third of it. In the demo it moves on by itself. [How it works](../../docs/8-technical.md#the-music-player).
+- **The music follows the stage.** In the forest there is one part for each third of it. In the village the tune comes with the fight at the stable, and the closing after the second house across the way (`TUNE_AT` and `BELLS_AT` in `src/journey.h`). In the demo it moves on by itself. [How it works](../../docs/8-technical.md#the-music-player).
 - **To change the feel,** edit the settings at the top of `src/control.h`, `src/beast.h` for the beast, or `src/rules.h` for how hard the stage is, and run `make`.
 
 ## Build it

@@ -132,7 +132,7 @@ def toll(names):
 def changes(orders):
     """The bells rung in changes, one every three rows, against the two beats of the bar. From one bar to the next, a bell moves by one place at most."""
     rung = dict(zip('1234', ('A4', 'G4', 'E4', 'D4')))
-    return [(b, 3 * k, rung[c], .46 if k else .56) for b, order in enumerate(orders.split()) for k, c in enumerate(order)]
+    return [(b, 3 * k, rung[c], .85 if k else 1.0) for b, order in enumerate(orders.split()) for k, c in enumerate(order)]
 
 
 # The order of the blocks, and which ones repeat, is the same as the forest's: see music.h in the game

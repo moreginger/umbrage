@@ -20,13 +20,15 @@ static UWORD last_stick(void) {                                 // what she does
 #ifdef BOT
 volatile WORD fall_log[60][8]; static UWORD fall_n;                    // while she lies there, every 4 updates
 #endif
+enum { TUNE_AT = 1050, BELLS_AT = 2120 };                       // the village's music: the tune comes with the fight at the stable, or on main street if there is none, and the bells ring behind the second house across the way
+static UWORD tune_at(WORD x) { return x >= BELLS_AT ? P_CLOSING : x >= TUNE_AT || stable.state ? P_MIDDLE : P_OPENING; }
 static UWORD rules_step(void) {                                 // every update. True when the stage is over
     WORD he = lad.x >> 4, she = her.x >> 4; UWORD now = slot_third((UWORD)she >> 8); rules.time++; if (rules.flare) rules.flare--;
     if (!waits_for_him()) rules.lies = 0; else if (++rules.lies > LIES_MOST) { rules.lies = 0; if (rules.torch) { mind.scared = 1; rules.scares++; torch_strikes(foe.x >> 4); } else { cue(C_STRUCK); rules.state = R_LOST; rules.time = 0; lad.state = R_DOWN; lad.at = 0; } }
 #ifdef BOT
     if (rules.lies && !(rules.lies & 3) && fall_n < 60) { volatile WORD *q = fall_log[fall_n++]; q[0] = rules.lies; q[1] = she; q[2] = he; q[3] = lad.state * 100 + lad.waits * 10 + lad.blocked; q[4] = mind.x >> 4; q[5] = mind.state; q[6] = mind.over; q[7] = bro.frame % BROS; }
 #endif
-    if (now > rules.third) rules.third = now; if (cfg.music && music.want < rules.third) music.want = rules.third;
+    if (now > rules.third) rules.third = now; now = stage ? tune_at((UWORD)she - START * 256) : rules.third; if (cfg.music && music.want < now) music.want = now;
     rules.from = he - LEASH; rules.to = he + LEASH; if (rules.from < START * 256 - 40) rules.from = START * 256 - 40; if (rules.to > (WORD)rules.goal + 50) rules.to = rules.goal + 50;
     if (tower_in && rules.from < BACK_TO) rules.from = BACK_TO;
     if (siege.state >= S_WINDS) { if (rules.from < ARENA) rules.from = ARENA; }
