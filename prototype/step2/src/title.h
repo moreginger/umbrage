@@ -4,6 +4,7 @@ struct Part { UWORD pic; WORD x, y; };
 struct Step { UWORD time; struct Part part[2]; };
 struct Hint { UWORD steps, edge; ULONG empty; char words[]; };
 struct Picture { UWORD sprites, h; UBYTE data[]; };
+enum { SAYS = 0xffff };                                         // in place of a step's time: the words change, for hints that take turns
 enum { HINT_AT = 0x7200, PACKED_AT = (HINT_AT + HINT_BYTES + 511) & ~511, HINT_LIST = 0x2a00 };   // chip memory that setup() will use later. The packed files go from PACKED_AT on: these first, then the stage
 #define hint ((struct Hint *)HINT_AT)
 static UBYTE *const packed = (UBYTE *)PACKED_AT;
@@ -14,9 +15,12 @@ static void wipe(void) { memset(page, 0, 9600); }                // clear_page()
 
 // ---- the hint: she and what flies at her, or from her, are sprites, placed in the vertical blank ----
 static UWORD *put_sprite(UWORD *c, const UBYTE *s) { c[1] = (ULONG)s >> 16; c[3] = (ULONG)s; return c + 4; }
+static SMALL void words(UWORD down, UWORD pitch, const char *s);
+static void hint_words(const char *s) { words(48, 14, s); }
 static SMALL void hint_tick(void) {
     if (--showing.left) return;
     const struct Step *s = showing.at; if (!s->time) s = (const struct Step *)((UBYTE *)hint + hint->steps);
+    if (s->time == SAYS) { UWORD at = page_at; memset(page + 48 * 40, 0, 22 * 40); hint_words((char *)hint + s->part[0].pic); page_at = at; if (!(++s)->time) s = (const struct Step *)((UBYTE *)hint + hint->steps); }   // the program may be writing somewhere else on the page just now
     showing.at = s + 1; showing.left = s->time; UWORD *c = (UWORD *)HINT_LIST + 2;                        // after the first wait
     for (const struct Part *p = s->part; p != s->part + 2; p++) if (p->pic) {
         struct Picture *q = (struct Picture *)((UBYTE *)hint + p->pic); UBYTE *d = q->data; UWORD y = p->y + PAGE_TOP, e = y + q->h, x = p->x + 0x81;
@@ -37,7 +41,7 @@ static SMALL void words(UWORD down, UWORD pitch, const char *s) {             //
 static const char press_fire[] = "Press fire to start";
 static SMALL void show_hint(void) {
     static const UWORD earth[5] = { 0x859, 0x547, 0x436, 0x325, 0x224 };                                     // it fades out downwards
-    hw.dmacon = 0x7fff; wipe(); words(48, 14, hint->words);
+    hw.dmacon = 0x7fff; wipe(); hint_words(hint->words);
     for (UWORD y = SURFACE, w = hint->edge ? hint->edge >> 3 : 40; y < SURFACE + 24; y++) memset(page + y * 40, 0xff, w);
     UWORD *c = (UWORD *)HINT_LIST; *c++ = 0x0c01; *c++ = 0xfffe;                                         // hint_tick() has changed the next ones by then
     for (UWORD i = 0; i < 16; i++) { *c++ = 0x120 + i * 2; *c++ = 0; }

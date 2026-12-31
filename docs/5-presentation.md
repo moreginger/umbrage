@@ -87,7 +87,7 @@ Generated music usually comes as a finished recording, which is far too large. I
 | Title | [A woodcut](../art/title/title-shown.png) of the beast, the heroine and her brother. The words fade into it slowly, in red, while it dims a little. Takes turns with the credits until fire is pressed | Opening, or credits |
 | Credits | Shown in turn with the title, over the same picture. It has to credit theuncertainman, whose war cry is the brother's yell. See [the sounds' credits](../music/effects/CREDITS.md) | Title |
 | Opening | The fire and its aftermath, told in stills without words *(proposed)* | Stage 1 |
-| Loading | One of four hints at random, each with the heroine showing it: tap fire to attack, hold fire to aim, hold down to pull her brother up, and parry. Asks for fire once the stage is ready | Game |
+| Loading | One of four hints at random, each with the heroine showing it: tap fire to attack, hold fire to aim, hold down to pull her brother up, and parry. Before the village it is always the same two in turn: when to press fire to parry, and how to get through the barred door. Asks for fire once the stage is ready | Game |
 | Game | | |
 | Wound choice | After a win: choose the player's wound (may happen in play) | Next stage |
 | Companion wounded | After a loss: short cutscene or still | Next stage, or an ending |

@@ -211,7 +211,7 @@ The village stands on a hill. The street rises twice, 32 pixels into the village
 | Element | How it works |
 |---|---|
 | Roofs | She can go over them while he takes the street. She gets better shots, but is further from him |
-| Houses across the way | A barn and a house block the street, with a barred door. She goes over the roof, crawls or slides back in under the back door, whose upper half is jammed, and pushes the front door open from inside by walking into it, which takes 1.5 seconds. Meanwhile her brother is alone outside. A hint shows it while the stage loads |
+| Houses across the way | A barn and a house block the street, with a barred door. She goes over the roof, crawls or slides back in under the back door, whose upper half is jammed, and pushes the front door open from inside by walking into it, which takes 1.5 seconds. Meanwhile her brother is alone outside. A hint shows it while the stage loads, in turn with one about the parry |
 | A wagon with a bell on it | She can climb over it, or crawl or slide under. It is the bell that was dragged out of the house with the hole in its wall |
 | A grain store on stone feet | They crawl or slide under it. The feet are short and broad, and end under the beams |
 
