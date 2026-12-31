@@ -198,6 +198,7 @@ The outline was agreed on 2026-12-25. The details and all numbers are *(proposed
 - **It starts whatever the beast is doing.** If the beast is inside the barn or past it as her brother comes in, it runs off, and comes back from the left. If she is still outside, he waits for her by the hay.
 - **Staying inside is no answer.** After a while it comes down and throws low, in under the back door. As she comes up to that door it springs back, so that she has the room to crawl out.
 - **It won't be shot from in there.** After about 5 seconds outside the back door, or as soon as an arrow from inside hits it, it jumps onto the roof and stalks back and forth above her, with straw falling under its feet. It stays up there until she comes out, and then drops on her.
+- **Nor can she wait for it on top.** While she stands on the stable, it doesn't climb up to her. From the road it throws two shards up at her, if the edge of the roof leaves a clear way at 45 degrees or less. Then it crouches and leaps over her, lands behind her and swipes at once. Blows glance off until that swipe comes, so she has to parry it or duck. If there is no room behind her, it leaps at her with a swipe instead.
 - **If she falls, he comes out to her,** and hides again once she is up.
 - Afterwards the beast stays away for 11 seconds.
 - **If his torch is already out as he gets there, there is no such fight.** The door stays open, and they go on as always.
