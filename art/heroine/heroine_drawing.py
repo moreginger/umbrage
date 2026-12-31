@@ -21,7 +21,11 @@ DOWN, UP = np.arange(16), np.arange(16)
 for q in CHAINS:
     for a, b in zip(q, q[1:]): DOWN[b] = a; UP[a] = b
 DOWN[C['light']] = C['skin']; DOWN[C['white']] = C['linen1']; UP[C['dark']] = C['tan']; UP[C['ink']] = C['dark']; UP[C['light']] = C['light']; DOWN[15] = UP[15] = -1
-LIGHT = np.array([.42, -.74, .52]); LIGHT /= np.linalg.norm(LIGHT)
+LIGHT = AHEAD = np.array([.42, -.74, .52])/np.linalg.norm([.42, -.74, .52]); SUN_AT = 1
+def light(sun):
+    """Where the light is for the next picture: 1 ahead of her, -1 behind her, just as strong. It is always on the right of the screen, so it is behind her when she faces left."""
+    global LIGHT, SUN_AT
+    SUN_AT = sun; LIGHT = AHEAD*[sun, 1, 1]
 W, H, OX, OY = 96, 84, 46, 70                                               # the canvas, and where her feet are on it
 
 def rad(a): return a*math.pi/180
@@ -333,6 +337,7 @@ def solid(p):
 def stamp(f, hd, turn):
     """Her head as a solid with a jaw, a chin and a nose, turned the way she looks and lit like the rest."""
     import heroine_body as B
+    B.LIGHT = B.AHEAD*[SUN_AT, 1, 1]
     b = B.Body(); Q = B.frame(*turn); c = np.array([hd[0], -hd[1], 0.]); h = lambda *v: c+Q@np.array(v, float)
     b.add('hair', [B.ball(h(-.65, .95, 0), (2.7, 2.65, 2.4), Q), B.cone(h(.9, 2.6, .9), h(2.0, 1.6, 1.3), 1.0, .6), B.cone(h(.9, 2.6, -.6), h(2.3, 1.6, -.6), 1.0, .5), B.cone(h(-.7, .8, 1.8), h(-.7, -1.9, 1.7), .9, .6), B.cone(h(-1.2, .8, -1.7), h(-1.2, -1.8, -1.5), .9, .7)], .6)
     face = b.add('skin', [B.ball(h(-.2, .5, 0), (2.5, 2.6, 2.05), Q), B.cone(h(.9, -.6, 0), h(1.45, -2.3, 0), 1.5, .72), B.cone(h(2.2, .1, 0), h(2.6, -.75, 0), .3, .42)], .5)
@@ -486,14 +491,14 @@ def draw(p, hair):
     if w1 < -.2: f.tube([hip+up*8.6-ah*1.3, sh-up*2.4-ah*1.3], [1.2, 1.4], BLUE, None, .12); f.line(hip+up*5.2+ah*.3, sh-up*2+ah*.3, 'blue1')   # her back, with the line of the spine
     if p.get('under_arm'): f.tube([hip+up*10.6+ah*1.6, hip+up*9.7+ah*3.0, hip+up*6.6+ah*.9], [1.9, 1.9, 1.4], BLUE, None, .05)   # turned half away: her bust shows under the raised arm
     if w1 < -.2: pass
-    elif w1 <= .4: f.tube([hip+up*9.0+ah*2.35, hip+up*10.3+ah*1.8], [2.1, 1.55], BLUE, 'under', .10)
+    elif w1 <= .4: f.tube([hip+up*9.0+ah*2.35, hip+up*10.3+ah*1.8], [2.1, 1.55], BLUE, 'under', -.02 if SUN_AT < 0 else .10)
     else:                                                                     # facing us: light and shadow both run right across
         f.tube([hip+up*9.4-ah*1.5, hip+up*9.4+ah*2.35], [1.85, 1.95], BLUE, None, 0)
-        v = (XX-hip[0])*up[0]+(YY-hip[1])*up[1]; u = (XX-hip[0])*ah[0]+(YY-hip[1])*ah[1]; cloth = np.isin(f.a, BLUE) & (v > 4.4) & (v < 12.6) & (abs(u) < 4.8)
+        v = (XX-hip[0])*up[0]+(YY-hip[1])*up[1]; u = ((XX-hip[0])*ah[0]+(YY-hip[1])*ah[1])*SUN_AT; cloth = np.isin(f.a, BLUE) & (v > 4.4) & (v < 12.6) & (abs(u) < 4.8)
         f.a[cloth] = C['blue2']; f.a[cloth & (u < -1.9)] = C['blue1']
         f.a[cloth & (v > 9.1) & (v < 11.2) & (u > -1.4) & (u < 2.8)] = C['blue3']
         f.a[cloth & (v > 7.1) & (v <= 8.1) & (u > -2.6) & (u < 3.2)] = C['blue1']
-        side = cloth & ~np.roll(cloth, -1, 1) & (v < 11.2)                    # her far side turns away from the light
+        side = cloth & ~np.roll(cloth, -1, 1) & (v < 11.2) & (SUN_AT > 0)     # her far side turns away from the light
         f.a[side] = C['blue1']; f.a[side & (v > 5.4) & (v <= 8.1)] = C['blue0']; f.a[np.roll(side, -1, 1) & cloth & (v > 5.4) & (v <= 7.1)] = C['blue1']
     if w1 > .4: f.tube([sh-ah*1.5*w1-up*.1, sh+ah*1.7*w1-up*.2], [.95, .95], ramp('linen0 linen1'), None, -.1)
     f.tube([sh-up*.8*max(0, w1)+ah*(.3+.3*w1), j['neck']+up*.6+ah*.4], [1.15, 1.0], SKIN, None, -.12)
@@ -506,7 +511,7 @@ def draw(p, hair):
         pts = hair[1][0]; at = P(*hair[1][3]); side = w1 <= .4 and not p['look'].endswith('q'); q = [hd+P(*v)*m for v in ((.4, -1.5), (-1.7, -1.3))]+[hd+at+v for v in pts[1:]] if side else [hd+P(-1.6, -1.8)*m]+[hd+at+v for v in pts]; n = len(q)
         face = np.isin(f.a, SKIN) & (np.hypot(XX-hd[0], YY-hd[1]) < 5); clip = ((XX-hd[0])*m[0] < (1.2 if side else -1.4)) & ~face & (YY < hd[1]+(5 if p['back'] else 99))
         if p.get('around'): clip = ~face & ((YY-hd[1] > 1) | (XX < hd[0]-1) | (XX > hd[0]+4.2) | (p['solid']['face'] == 'away'))       # her hair swings round past her face
-        full = 1; f.strand(q, [(1.9, 2.15*full, 2.1*full)[min(i, 2)]*(1-(i/(n-.5))**(2.6 if p['knees'] else 1.7))+.35 for i in range(n)], HAIR, clip, .34, -.11, .85)
+        full = 1; f.strand(q, [(1.9, 2.15*full, 2.1*full)[min(i, 2)]*(1-(i/(n-.5))**(2.6 if p['knees'] else 1.7))+.35 for i in range(n)], HAIR, clip, .34, -.04 if SUN_AT < 0 else -.11, .85)
         g = max(3, int(n*.6)); shine = [q[0]+P(0, -1.2)]                         # one long glint from the crown along the lock, on whichever side is up
         for i in range(1, g+1): t = q[min(n-1, i+1)]-q[i-1]; t = t/max(1e-6, np.hypot(*t)); o = P(-t[1], t[0]); o = o if o[1] < 0 else -o; shine.append(q[i]+o*(1.0+.5*abs(o[1])))
         was = f.hair.copy(); lit = f.tube(shine, [.72]*len(shine), ramp('flame'), clip=clip); f.hair |= was | lit
@@ -538,7 +543,7 @@ def draw(p, hair):
         v = (XX-hip[0])*up[0]+(YY-hip[1])*up[1]; u = (XX-hip[0])*ah[0]+(YY-hip[1])*ah[1]; on = np.isin(f.a, BLUE) & (v > 4.2) & (v < 13.5) & (abs(u) < 6)
         for y in np.where(on.any(1))[0]:
             xs = np.where(on[y])[0]; n = len(xs); lit = (1 if n < 5 else 2)+(n > 6)
-            for k, x in enumerate(xs[::-1]): f.a[y, x] = C['blue3' if k < lit and v[y, x] < 11 else 'blue2' if k < lit+(2 if n > 6 else 1) else 'blue1']
+            for k, x in enumerate(xs[::-SUN_AT]): f.a[y, x] = C['blue3' if k < lit and v[y, x] < 11 else 'blue2' if k < lit+(2 if n > 6 else 1) else 'blue1']
     if p['knees']: tresses()                                                  # on hands and knees, her hair arcs back from the crown, then falls past the near shoulder, in front of the arm
     f.tidy(); f.edges(); near_hand(); below = np.where(f.a >= 0)[0].max()-OY                          # nothing goes into the ground
     if p['climb']: pass
@@ -569,7 +574,7 @@ def flying(f, p, j):
     k = area([P(-2, 3)]+low+[P(3, 3)]); f.lay(k, np.where((YY-w[1]) > 8.0+.35*(XX-w[0]), C['ink'], C['blue0'])); cov = area(top+hem+front); x, y = XX-w[0], YY-w[1]
     u = back(x, y); c = wave(x, y); c = -c-.3*np.sin(2*(2*math.pi*np.hypot(x-wind[0], y-wind[1])/long-ph)+.6)                                               # steeper on the side that meets the wind
     v = np.clip((u-.12)/.42, 0, 1); v = v*v*(3-2*v); c = c*deep; ang = np.degrees(np.arctan2(x, y+4))
-    lit = .47+.11*np.clip(x/8, -1, 1)*(1-v)+c*(.075+.245*v)*np.clip((y+2)/4, .3, 1)+.20*(1-v)*np.cos(np.radians((ang-24)*8.5))*np.clip((y+.5)/6, .25, 1)-.16*(y < 1.2)*(x > -3); f.lay(cov, np.array(ramp('ink blue0 blue1 blue2 blue3'))[np.clip((lit*4.6+.55).astype(int), 0, 4)], 'deep')
+    lit = .47+.11*SUN_AT*np.clip(x/8, -1, 1)*(1-v)+c*(.075+.245*v)*np.clip((y+2)/4, .3, 1)+.20*(1-v)*np.cos(np.radians((ang-24)*8.5))*np.clip((y+.5)/6, .25, 1)-.16*(y < 1.2)*(x > -3); f.lay(cov, np.array(ramp('ink blue0 blue1 blue2 blue3'))[np.clip((lit*4.6+.55).astype(int), 0, 4)], 'deep')
 def curve_open(pts, n=7):
     q = np.array(pts, float); q = np.vstack([2*q[0]-q[1], q, 2*q[-1]-q[-2]]); out = []
     for i in range(1, len(q)-2):
@@ -580,7 +585,7 @@ def cloth(f, p, j):
     """A skirt that flies: its outline and what shows of the inside are given from the belt. The folds run from the belt to each low or high point of the hem."""
     w = j['waist']; outer, inner, ridges = p['cloth']; area = lambda pts: f.cover(lambda g, at: g.polygon([at(w+P(*q)) for q in curve(pts)], fill=255)) > .47
     for pts in inner: k = area(pts); f.lay(k, np.where((YY-w[1]) > 9.5+.25*(XX-w[0]), C['ink'], C['blue0']))
-    cov = area(outer); x, y = XX-w[0], YY-w[1]; ang = np.degrees(np.arctan2(x, y+5)); lit = .50+.0035*ang
+    cov = area(outer); x, y = XX-w[0], YY-w[1]; ang = np.degrees(np.arctan2(x, y+5)); lit = .50+.0035*SUN_AT*ang
     for a, wide, up in ridges: lit += up*np.exp(-((ang-a)/wide)**2)*np.clip((y-.5)/4, .1, 1)
     lit -= .20*(y < 1.2); f.lay(cov, np.array(ramp('ink blue0 blue1 blue2 blue3'))[np.clip((lit*4.6+.55).astype(int), 0, 4)], 'deep')
 def skirt(f, p, j):
@@ -615,8 +620,10 @@ def skirt(f, p, j):
     s = (np.arange(W)[None]+.5-lo[:, None])/np.maximum(1, hi-lo)[:, None]     # 0 at the back, 1 at the front
     ph = (s*2.5+p['fold']+.22*v) % 1                          # each fold: a lit edge, a long slope, then a deep crease
     fold = np.where(ph < .24, .27, np.where(ph < .72, .03, -.27))*np.clip(v*1.7-.12, 0, 1)
-    lit = .40+.24*np.sin((s-.22)*math.pi*.95)-.12*(s < .2)-.16*v+fold
-    for k, a in [max(j['legs'], key=lambda q: q[0][0])]: lit += .26*np.exp(-((XX-k[0]-1)**2+(YY-k[1]+2)**2)/11)   # the leading thigh pushes the cloth into the light
+    g = 1-s if SUN_AT < 0 else s                                              # 0 on the side away from the sun
+    if SUN_AT < 0: fold = np.where(ph > .76, .27, np.where(ph > .28, .03, -.27))*np.clip(v*1.7-.12, 0, 1)
+    lit = .40+.24*np.sin((g-.22)*math.pi*.95)-.12*(g < .2)-.16*v+fold
+    for k, a in [(min if SUN_AT < 0 else max)(j['legs'], key=lambda q: q[0][0])]: lit += .26*np.exp(-((XX-k[0]-SUN_AT)**2+(YY-k[1]+2)**2)/11)   # the thigh nearest the sun pushes the cloth into the light
     lit -= .22*(v < .10)                                                      # shadow under the belt
     tear = v+.045*np.sin(s*15+p['fold']*6)+.05*np.sin(s*7+2) > 1.03
     cov &= ~(tear & (YY > hip[1]+5)); bil = p.get('billow', 0); inside = np.zeros_like(cov)

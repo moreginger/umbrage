@@ -143,20 +143,21 @@ def listed(runs): moves.extend((a, b, x, i < len(runs)-1) for i, (a, b, x) in en
 for fn, (_, f) in enumerate(H.FRAMES):
     x0, x1, y0, y1 = H.box(f); assert x1-x0 <= 48
     h = (y1-y0+3)//4*4; a = np.full((h, 48), -1); a[h-(y1-y0):, :x1-x0] = f[y0:y1, x0:x1]                 # padded at the top to a multiple of 4 lines
+    behind = np.full_like(a, -1); behind[h-(y1-y0):, :x1-x0] = H.LEFT[fn][1][y0:y1, x0:x1]      # the same pose for when she faces left, with the sun behind her
     w = 2 if x1-x0 <= 32 else 3; recs.append((len(blob), w, h, x0-H.OX, y1-h-H.OY))
     r = lend.two(a) if w == 3 and not 0 <= fn-H.INDEX['fall'][0] < H.INDEX['fall'][1] else None      # as she lies there, her brother needs all three pairs: see "guard" in main.c
     if r:
         w = 2; recs[-1] = (len(blob), 2, h, *recs[-1][3:]); in0 = np.zeros((h, 48), bool)
         for q0, q1, x in r[0]: in0[q0:q1, x:x+16] = 1
         for side in (0, 1):
-            t = HEROINE[HMAP[lit(a, bool(side))]+1]; t = t[:, ::-1] if side else t; out = np.zeros((h, 32), int)          # in the places of the one facing right
+            t = HEROINE[HMAP[lit(behind if side else a, bool(side))]+1]; t = t[:, ::-1] if side else t; out = np.zeros((h, 32), int)          # in the places of the one facing right
             for i, runs in enumerate(r):
                 for q0, q1, x in runs: out[q0:q1, i*16:i*16+16] = np.where(in0[q0:q1, x:x+16] & (i == 1), 0, t[q0:q1, x:x+16])
             ways[2*fn+side] = len(moves)
             if side: listed([(q0, q1, 16-x) for q0, q1, x in r[1]]); listed([(q0, q1, 16-x) for q0, q1, x in r[0]]); left += sprites(out[:, ::-1])
             else: listed(r[0]); listed(r[1]); blob += sprites(out)
         continue
-    blob += sprites(HEROINE[HMAP[lit(a)[:, :w*16]]+1]); left += sprites(HEROINE[HMAP[lit(a, True)[:, 48-w*16:]]+1])      # facing left isn't just the mirror image: the sun stays on the right
+    blob += sprites(HEROINE[HMAP[lit(a)[:, :w*16]]+1]); left += sprites(HEROINE[HMAP[lit(behind, True)[:, 48-w*16:]]+1])      # facing left isn't just the mirror image: the sun stays on the right
 write('hero', blob); write('hero_left', left)
 hdr.append(f'static const struct Frame hero_frames[] = {{{",".join("{%d,%d,%d,%d,%d}" % r for r in recs)}}};')
 assert len(moves) < 256; print('frames that two pairs share out', sum(w > 0 for w in ways[::2]), 'still with three', [i for i, q in enumerate(recs) if q[1] == 3], 'runs', len(moves))
@@ -241,7 +242,7 @@ write('arrows', arrows); hdr.append(f'enum {{ ARROW_BYTES={len(arrows)}, SMALLS=
 # ---- the loading screen's hints, and the credits: see hints.py ---------------
 import hints as Q
 def her_picture(name, i, left=False):                                         # facing left, the light still comes from the right
-    f = H.FRAMES[H.INDEX[name][0]+i][1]; x0, x1, y0, y1 = H.box(f); w = 32 if x1-x0 <= 32 else 48; a = np.full((y1-y0, w), -1); a[:, :x1-x0] = f[y0:y1, x0:x1]; return HEROINE[HMAP[lit(a, left)]+1], x0-H.OX, y0-H.OY
+    f = (H.LEFT if left else H.FRAMES)[H.INDEX[name][0]+i][1]; x0, x1, y0, y1 = H.box(f); w = 32 if x1-x0 <= 32 else 48; a = np.full((y1-y0, w), -1); a[:, :x1-x0] = f[y0:y1, x0:x1]; return HEROINE[HMAP[lit(a, left)]+1], x0-H.OX, y0-H.OY
 far = lambda a, b: sum((3, 6, 1)[k]*((a >> 8-4*k & 15)-(b >> 8-4*k & 15))**2 for k in range(3))   # the eye sees green best
 shade = np.array([0]+[1+min(range(15), key=lambda k: far(renumber(PH, HEROINE)[k], int(W.FIXED.get(i) or W.STOPS[i][0][1], 16))) for i in range(1, 8)])       # her colour nearest to each of the front layer's
 pages = Q.hints(sprites, her_picture, shade, T.stick(4), [(q[0]//2, q[9]) for q in RB.PULL], street.small_door())

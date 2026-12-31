@@ -15,7 +15,7 @@ def frame(yaw=0, lean=0, roll=0, nod=0): return Rz(lean)@Ry(yaw)@Rx(roll)@Rz(nod
 MAT = {'skin': 'dark tan skin skin light', 'hair': 'dark red copper copper flame', 'blue': 'blue0 blue0 blue1 blue2 blue2 blue3', 'skirt': 'ink blue0 blue1 blue1 blue2 blue2 blue3', 'linen': 'linen0 linen1 linen1 white white',
        'boot': 'ink dark dark tan tan', 'cuff': 'dark tan tan skin', 'belt': 'dark dark tan', 'farskin': 'dark dark tan skin skin', 'farlinen': 'tan linen0 linen1 linen1', 'farboot': 'ink ink dark dark tan', 'farcuff': 'ink dark tan', 'bracer': 'dark dark tan tan'}
 NAMES = list(MAT); MI = {n: i for i, n in enumerate(NAMES)}; RAMPS = [H.ramp(MAT[n]) for n in NAMES]
-LIGHT = unit(V(.50, .74, .52))
+LIGHT = AHEAD = unit(V(.50, .74, .52))
 
 class Body:
     def __init__(s): s.groups = []; s.lines = []; s.dots = []; s.paint = None

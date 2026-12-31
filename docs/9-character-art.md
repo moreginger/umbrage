@@ -88,7 +88,7 @@ An arm looks glued on when it has a dark line all round it, one even tone, and a
 
 ## Finish
 
-- **A warm edge from the low sun** *(approved)*. The last pixel on the right of each patch takes a warm, lighter colour (`SUN` in the script). It lifts her off the dark trees, which are lit from the right too. It stays on the right of the screen whichever way she faces. The sun drifts across as the view scrolls, so it is sometimes on her other side.
+- **A warm edge from the low sun** *(approved)*. The last pixel on the right of each patch takes a warm, lighter colour (`SUN` in the script). It lifts her off the dark trees, which are lit from the right too. It stays on the right of the screen whichever way she faces. Since 2026-12-31 so does the light on the rest of her: when she faces left, it falls on her back, hair and trailing skirt, just as strongly, and the front of her skirt is in shade. `heroine.py` draws every pose once for each way (`FRAMES` and `LEFT`). The sun drifts across as the view scrolls, so it is sometimes on her other side.
 - **No stray single pixels.** The script joins each one to the patch beside it (`tidy`), except in hair, thin lines and deliberate dots.
 
 ## Movement

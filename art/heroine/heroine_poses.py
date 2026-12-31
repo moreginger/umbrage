@@ -114,3 +114,6 @@ def picture(j, fit=None):
     if j[0] == 'idle': return idle_frame(j[1], j[2])
     if j[0] == 'fall': return fall_frame(j[1], FALLS)
     qs, i, loop = made(j); more = FIT.get(j, {}) if fit is None else fit; qs[i] = {**qs[i], **more}; return H.draw(qs[i], H.hair_for(qs, loop)[i])[0]
+def lit_picture(q):
+    """The same, for a frame and where the sun is: see light() in heroine_drawing.py. It is here and not in heroine.py, as the workers can't use that before it is loaded."""
+    H.light(q[1]); a = picture(q[0]); H.light(1); return a

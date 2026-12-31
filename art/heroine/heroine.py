@@ -1,22 +1,24 @@
 #!/usr/bin/env python3
 """The heroine's finished frames: every pose of prototype step 2, in 15 colours and at most 48 pixels wide.
 python3 heroine.py     (writes sheet-x3.png, every frame with its number in the colours of the game, and run-x4.gif)
- Other scripts import FRAMES (name, picture), INDEX and PALETTE, and the drawing tools. heroine_drawing.py draws her, and heroine_poses.py has her poses. She always faces right here."""
+ Other scripts import FRAMES (name, picture), LEFT, INDEX and PALETTE, and the drawing tools. heroine_drawing.py draws her, and heroine_poses.py has her poses. She always faces right here.
+ FRAMES are lit from ahead, for when she faces right. LEFT are the same poses lit from behind, for when she is turned to the left: the sun stays on the right of the screen."""
 import multiprocessing
 from heroine_drawing import *
 import heroine_drawing, heroine_poses
 
 def finished():
     jobs = [j for j in heroine_poses.final() if j[:2] not in (('30', 'skid'), ('31', 'skid'))]     # the skid starts with two frames of the turn, which the game takes from there
-    try: pool = multiprocessing.get_context('fork').Pool(); frames = pool.map(heroine_poses.picture, [j[2] for j in jobs]); pool.close()
-    except (AssertionError, ValueError): frames = [heroine_poses.picture(j[2]) for j in jobs]     # already in a pool, or no fork here
-    return jobs, frames
+    todo = [(j[2], sun) for sun in (1, -1) for j in jobs]
+    try: pool = multiprocessing.get_context('fork').Pool(); frames = pool.map(heroine_poses.lit_picture, todo); pool.close()
+    except (AssertionError, ValueError): frames = [heroine_poses.lit_picture(q) for q in todo]     # already in a pool, or no fork here
+    n = len(jobs); assert all(((a >= 0) == (b >= 0)).all() for a, b in zip(frames[:n], frames[n:])); return jobs, frames[:n], frames[n:]      # the light never changes her outline
 def point(j):
     """Where an arrow leaves her bow, from her feet. In frames without the bow it is as if she aimed level, in case an arrow goes just as she changes pose."""
     k = j[2][1] if 'bow' in j[1] else next(k for k, (n, _, _, i) in enumerate(heroine_poses.ALL) if n == 'bow level' and i == 2)
     _, _, ps, i = heroine_poses.ALL[k]; return tuple(int(round(v)) for v in skeleton(ps[i])['arms'][0][1]+pol(ps[i]['aim'], 1)*12)
-JOBS, DRAWN = finished()
-FRAMES = [(j[1], a) for j, a in zip(JOBS, DRAWN)]; POINT = [point(j) for j in JOBS]; INDEX = {}
+JOBS, DRAWN, BEHIND = finished()
+FRAMES, LEFT = ([(j[1], a) for j, a in zip(JOBS, l)] for l in (DRAWN, BEHIND)); POINT = [point(j) for j in JOBS]; INDEX = {}
 for i, (n, _) in enumerate(FRAMES): INDEX[n] = (INDEX.get(n, (i, 0))[0], INDEX.get(n, (i, 0))[1]+1)
 def contact(scale=3, across=10):
     """Every frame with the number the game knows it by, one action after another. An action that doesn't fit on the rest of a row starts a new one."""

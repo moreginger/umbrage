@@ -12,7 +12,7 @@ Where the time, memory, disk space, sprites and colours go in [prototype step 2]
 | [Program](#program) | 172 KB | 136 KB | None | **36 KB** |
 | [Chip RAM](#chip-ram) | 512 KB | 463 KB in the forest, 470 in the village | 12 KB: 2 for sound, 10 for loading | **37 KB**, or 30 in the village |
 | [Expansion](#expansion) | 512 KB | 503 KB | None | **9 KB** |
-| [Disk](#disk) | 880 KB | 516 KB, with two stages | About 250 KB for the tower and the rest of the village, as an estimate | **About 115 KB**, before her wounded versions |
+| [Disk](#disk) | 880 KB | 528 KB, with two stages | About 250 KB for the tower and the rest of the village, as an estimate | **About 103 KB**, before her wounded versions |
 | [Sprites](#sprites) | 8 | 8 | None | **None** on the same lines. Two of the heroine's six go to her brother whenever she can spare them |
 | [Front layer's colours](#colours) | 7 | 7 | 3 of them are for each stage to choose | **None** |
 
@@ -202,7 +202,7 @@ This is the forest. **The village uses about 470 KB,** measured on 2026-12-30: i
 | Boot block and program, with room to grow by 36 KB | 176 | Shared |
 | Hints for the loading screen, with their own copies of her pictures, and the credits | 9.1 | Shared |
 | The title's picture. It was left out here before | 14 | Shared |
-| Heroine, facing both ways | 48 | Shared |
+| Heroine, facing both ways. It was 48 before her left side got its own light on 2026-12-31 | 60 | Shared |
 | What her sprites draw of her brother | 1 | Shared |
 | What the sprites she lends him show | 11 | Shared |
 | Sound effects | 47 | Shared |
@@ -212,12 +212,12 @@ This is the forest. **The village uses about 470 KB,** measured on 2026-12-30: i
 | Beast and brother | 40 | 40, as their wounds change |
 | Lines of their sprites | 13 | 13 |
 | Music score | 3 | 3 |
-| **Used, with two stages** | **516** | |
+| **Used, with two stages** | **528** | |
 | Set aside for the tower, if it is like the forest | 143 | |
 | Set aside for the village's own music, and its versions of the beast and brother | 106 | |
-| **Spare** | **115** | |
+| **Spare** | **103** | |
 
-**Her wounded versions come out of what is spare.** There are three more of her: leg, arm, and both. Complete sets would take about 49 KB each, 147 in all. It should be much less, as most of her pictures stay the same.
+**Her wounded versions come out of what is spare.** There are three more of her: leg, arm, and both. Complete sets would take about 60 KB each, 180 in all. It should be much less, as most of her pictures stay the same.
 
 **With the four stages planned at first, it was 83 KB too much until 2026-12-25,** when the art got [ZX5 and better preparation](8-technical.md#packing-the-art), and the sound [a packer of its own](../prototype/sound/README.md).
 

@@ -338,7 +338,7 @@ Reorder the art so it packs well, pack it with ZX5, and rebuild it after loading
 - **Our ZX5 packer** is [`zx5.c`](../prototype/loader/zx5.c). The official one takes minutes to hours and gigabytes for our bigger files, and came out the same to within 2% on the six we compared. The official unpacker reads our files, as version 1 of the format.
 - **Bytes are stored down each column,** plane by plane, so similar ones sit together.
 - **The colours are renumbered** so that similar shades share bitplanes. That costs nothing while playing. [`order.py`](../prototype/step2/tools/order.py) holds the order. It is good for the art as it is now, so look for a new one after big changes and for each stage: it does that too.
-- **The heroine is drawn facing each way,** so either set can be changed freely, light included. On disk, the left-facing one is stored as its changes from the mirror image of the right-facing one. The two take 46 KB instead of 71. That gets worse if they are drawn very differently.
+- **The heroine is drawn facing each way,** so either set can be changed freely, light included. On disk, the left-facing one is stored as its changes from the mirror image of the right-facing one. The two took 48 KB while only the warm edge differed. Since 2026-12-31 the left-facing one is lit from behind her, as the sun is on the right, and they take 60.
 - **Her brother isn't stored that way,** as he came out bigger.
 
 **Earlier test,** on 2026-12-21 and 22, with 298 KB of placeholder art ([full results](../prototype/packing/README.md)): LZ4-style was 47 KB against ZX0's 42, and about twice as fast. Shrinkler was 39 KB, but would have taken about 14 seconds.

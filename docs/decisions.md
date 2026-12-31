@@ -218,6 +218,7 @@
 | 2026-12-30 | In the fights at the stable and the gate the beast stays when her brother saves her, and gives her about a second and a half once she is up | Tim's request, from his play test |
 | 2026-12-30 | While she is up on the tower, the beast throws twice before it leaps, at 45 degrees at most | It never threw at her there |
 | 2026-12-30 | A cracked bell on its beam instead of the two halves of a clay mould | The low half was too narrow for the two of them, so she was pushed into the high one, and nobody could tell what a mould was |
+| 2026-12-31 | Facing left, the heroine is lit from behind, as strongly as from ahead when she faces right. Tim tried more light and turned it down | The sun is always on the right of the screen, and her shading was only mirrored |
 
 ## Open
 
