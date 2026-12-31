@@ -29,7 +29,8 @@ static UWORD rules_step(void) {                                 // every update.
     if (rules.lies && !(rules.lies & 3) && fall_n < 60) { volatile WORD *q = fall_log[fall_n++]; q[0] = rules.lies; q[1] = she; q[2] = he; q[3] = lad.state * 100 + lad.waits * 10 + lad.blocked; q[4] = mind.x >> 4; q[5] = mind.state; q[6] = mind.over; q[7] = bro.frame % BROS; }
 #endif
     if (now > rules.third) rules.third = now; now = stage ? tune_at((UWORD)she - START * 256) : rules.third; if (cfg.music && music.want < now) music.want = now;
-    rules.from = he - LEASH; rules.to = he + LEASH; if (rules.from < START * 256 - 40) rules.from = START * 256 - 40; if (rules.to > (WORD)rules.goal + 50) rules.to = rules.goal + 50;
+    { WORD d = she - he, far = d < 0 ? -d : d; rules.left = !rules.on || rules.state != R_PLAY || lad.inside || pressing() || (rules.fight != WON && he > HIDES - HIDE_FROM) || far < (rules.left ? REJOINS : LEFT) ? 0 : d > 0 ? 1 : 2; rules.nears = rules.left && rules.gone && (rules.alone || rules.gone <= NOTICE); }
+    if (pressing()) { rules.from = he - LEASH; rules.to = he + LEASH; } else { rules.from = 0; rules.to = rules.goal + 50; } if (rules.from < START * 256 - 40) rules.from = START * 256 - 40; if (rules.to > (WORD)rules.goal + 50) rules.to = rules.goal + 50;
     if (tower_in && rules.from < BACK_TO) rules.from = BACK_TO;
     if (siege.state >= S_WINDS) { if (rules.from < ARENA) rules.from = ARENA; }
     if (rules.fight != WON && rules.to > FIGHT_TO) rules.to = FIGHT_TO;
@@ -54,13 +55,17 @@ static UWORD rules_step(void) {                                 // every update.
 static void page_line(UWORD down, UWORD col, const char *s) { page_at = down; put(col, s); }
 static void ending(void) {
     hw.dmacon = 0x7fff; wait_blit(); clear_page();
-    if (rules.state == R_LOST) { page_line(60, 13, "HE IS LOST"); page_line(84, 5, "His torch was out when it came."); }
+    if (rules.state == R_LOST) { page_line(60, 13, "HE IS LOST"); page_line(84, 5, "His torch was out when it came."); if (rules.alone) page_line(96, 5, "You had left him behind."); }
     else {
         words(48, 0, stage ? "YOU REACHED THE TOWER" : "YOU REACHED THE SHRINE");
-        if (rules.falls) { page_line(84, 4, "You had fallen, and were too slow."); page_line(96, 4, "He took the blow, and is wounded."); }
+        if (rules.falls) { page_line(84, 4, "You had fallen, and were too slow."); page_line(96, 4, "He took the blow, and is wounded."); if (stage == FOREST) page_line(108, 4, "His torch will last 2 blows, not 3."); }
         else { page_line(84, 4, "You never fell. You took the blow"); page_line(96, 4, "meant for him, and are wounded:"); page_line(108, 4, wound_name[stage]); }
     }
     page_line(140, 4, "Seconds"); num(30, rules.updates / 30); page_line(152, 4, "Torch left"); num(30, rules.torch); page_line(164, 4, "Times you drove it off"); num(30, rules.drove);
     words(192, 0, rules.state == R_LOST ? "Press fire to try again" : stage ? "Press fire to start again" : "Press fire to go on to the village"); show_page();
 }
-static void wait_fire(void) { fire_pressed(1); while (!fire_pressed(0)) if (cfg.over == 4) return; }
+static void wait_fire(void) {
+#ifdef BOT
+    if (cfg.bot & 64) return;                                  // straight on to the next stage
+#endif
+    fire_pressed(1); while (!fire_pressed(0)) if (cfg.over == 4) return; }

@@ -221,6 +221,9 @@
 | 2026-12-31 | Facing left, the heroine is lit from behind, as strongly as from ahead when she faces right. Tim tried more light and turned it down | The sun is always on the right of the screen, and her shading was only mirrored |
 | 2026-12-31 | The first music stays in the forest, with a barer opening, and the village gets a lament with bells | Claude and Codex both advised it. The village cast bells to guide the dead home, and it is the first place that should feel like a loss |
 | 2026-12-31 | The hurdy-gurdy keeps its own tone, and gets two quiet strings an octave up that drift in and out of each other, and a steady pitch | Chosen by Tim from three. Copying the tone of a recording was tried twice: it was shrill, then it lost its twang |
+| 2026-12-31 | If he was hurt at the end of a stage, his torch starts the next one with 2 strikes instead of 3 | Tim's request. How a stage was played should matter in the next |
+| 2026-12-31 | Her brother stays away from the beast instead of following her to it, above all out of the picture | Tim's request. When she fought it from the left he walked right up to it from the other side |
+| 2026-12-31 | She can leave her brother behind. He stops, an arrow points back to him, and the beast's next visit costs him a strike of the torch if she isn't back in time. Tim chose this over losing him at once, and over keeping the limit | A tester kept running into the limit, which felt like a wall |
 
 ## Open
 

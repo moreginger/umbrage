@@ -879,6 +879,7 @@ static SMALL void setup(void) {
     }
     { patch_setup(&behind[0], BEAST_MAXW + 2, ((BEAST_MAXH + 30) & ~15) + PATCH_MORE); patch_setup(&behind[1], BROTHER_MAXW + 2, (BROTHER_MAXH + 30) & ~15); }   // for him the swing of the torch is so much higher than the rest that they have the extra lines anyway
     shine_chip = chip(SHINE_LINES * 12); shine_at = 999; for (UWORD i = 0; i < SMALL_ONES; i++) small_save[i] = chip(stage == FOREST ? (WHIRL_WORDS + 1) * 6 * WHIRL_ROWS : MOST(3 * 32, 2 * SHINE_LINES) * 6);   // the largest is the whirl, or in the village a burst or the torchlight
+    point_chip = chip(POINT_HIGH * 24); point_key = 0;
     UBYTE *ar = chip(ARROW_BYTES), *am = chip(SMALLS * 32); copy(ar, arrows_bin, ARROW_BYTES);
     for (UWORD i = 0; i < SMALLS; i++, ar += 96, am += 32) { make_mask(am, ar, 1, 16); arrow[i] = (struct Pose){ ar, am, -8, -8, 1, 16 }; }
     for (UWORD i = 0; i < SMALLS; i++) {         // masks with all three planes in them, so small things take one blit
@@ -938,7 +939,7 @@ static SMALL void results(void) {
 static UWORD blow;                                             // F4 hits her
 static UWORD other_stage;                                      // F7 goes to the other stage
 static UWORD handle_key(UWORD k) {                             // true if the test has to start again
-    if (k == 0x50) cfg.demo = !cfg.demo; else if (k == 0x51) cfg.bars ^= 1; else if (k == 0x52) cfg.company ^= 1; else if (k == 0x53) { blow = STICK_HIT; return 0; } else if (k == 0x54) { music_ask(); return 0; } else if (k == 0x56) { other_stage = 1; return 1; }
+    if (k == 0x50) cfg.demo = !cfg.demo; else if (k == 0x51) cfg.bars ^= 1; else if (k == 0x52) cfg.company ^= 1; else if (k == 0x53) { blow = STICK_HIT; return 0; } else if (k == 0x54) { music_ask(); return 0; } else if (k == 0x56) { other_stage = 1; torches = STRIKES; return 1; }
     else if (k == 0x55) { cfg.music = !cfg.music; music_silence(); music_play(music.block); music_resume(); return 0; } else return k == 0x59;
     return 1;
 }
@@ -1030,6 +1031,7 @@ static UWORD run(void) {                                       // returns 1 to s
             if (burst.left && !gale.life && n < SMALL_ONES) { small[n].p = burst_now(); small[n].y = GROUND + 1 - burst.h; small[n].x = small[n].y - 24 >= v.y ? burst.x : -2000; n++; }
             if (stage == VILLAGE && shines && siege.state != S_BEFORE && gate_still()) for (UWORD i = 0; i < 2; i++) if (!shots[i].life) { small[i].p = torchlight(); small[i].x = GATE_AT + SHINE_X; small[i].y = GROUND - level_at(GATE_AT >> 8); break; }   // it takes the place of an arrow. If both are in the air it is out for a moment
             { UWORD k = 0; for (UWORD i = 0; i < n; i++) if (small[i].x > -2000) { if (k != i) small[k] = small[i]; k++; } n = k; }   // only those that are there
+            if (rules.left && !(rules.nears && rules.time & 8) && n < SMALL_ONES) { small[n].p = pointer(); small[n].x = rules.left == 2 ? v.x + 272 : v.x + 8; small[n++].y = v.y + POINT_AT; }
             if (!n && !back_n && (big[0].now.h ? keep[0] : !old[0]) && (big[1].now.h ? keep[1] : !old[1])) { before_n = s->rects; copy(before, s->rect, sizeof(struct Rect) * before_n); things.hits = 0; goto listed; }   // nothing at all has changed
             for (UWORD i = 1; i < n; i++) for (UWORD j = i; j && small[j].y < small[j - 1].y; j--) { struct Big q = small[j]; small[j] = small[j - 1]; small[j - 1] = q; }   // highest first: the beam comes back to it soonest
             find_layer(s); later_erase_small(s, old_y, still); back_n = 0;
@@ -1125,7 +1127,7 @@ __attribute__((used)) void game(void) {
         if (tower_in) { UWORD n = timer() >> 1; load_hints(0, n); load_stage(0, 0); take_over(); }   // the tower is where the start of the village was
         UWORD how = run(); if (how == 1 && !other_stage) continue;
         hw.intena = 0x7fff; music_silence();
-        if (how == 2) { ending(); cfg.over = 3; wait_fire(); cfg.over = 0; if (rules.state == R_LOST) continue; other_stage = 1; }
+        if (how == 2) { ending(); cfg.over = 3; wait_fire(); cfg.over = 0; if (rules.state == R_LOST) continue; other_stage = 1; torches = rules.falls && stage == FOREST ? STRIKES - 1 : STRIKES; }   // lost: again, with as much of a torch as before
         if (other_stage) { UWORD n = timer() >> 1; other_stage = 0; stage ^= 1; load_hints(0, n); load_stage(0, someone); take_over(); continue; }   // there are only two so far
         cfg.over = 1; results();
         for (;;) { UWORD k = key(), l = beam(); while (beam() == l) {} if (k != 0xff && handle_key(k) && k == 0x59) break; if (!cfg.over) break; }

@@ -421,13 +421,14 @@ static void beast_thinks(WORD me, UWORD hunting) {                        // eve
     case B_LAND: foe.frame = mind.how == DIVES || mind.how == HIGH ? BF_DIVE + 4 : BF_LAND; if (++mind.at > (rules.on && !mind.back ? OPEN_FOR : 2)) { mind.how = 0; if (mind.back) mind.struck = 0; mind.back = mind.turned = mind.held = 0; mind.step = 2; if (mind.rest < 6) mind.rest = 6; go_to(B_GO); } break;
     }
 }
+static void hunts_him(void);                                               // see brother.h
 static void beast_moves(UWORD t, UWORD hunting) {
     foe.ghost = 0; mind.unseen <<= 1; if (rules.helped) { hunting = 0; if (pressing()) mind.rest = mind.spring = mind.throws = GRACE; }        // he is helping her up: it keeps its distance, and for a moment after that
     WORD me = her.x >> 4, x = mind.x >> 4, d = x - me;
     if (rules.on) {
-        if (rules.gone) { if (rules.state == R_PLAY && rules.life && !--rules.gone) beast_returns(0, rules.fight != FIGHTING); else { if (rules.gone == NOTICE && rules.fight != FIGHTING && rules.life && rules.state == R_PLAY) cue(C_GROWL);  foe.x = her.x - PX(1) * 900L; return; } }   // it doesn't come back while she is down
+        if (rules.gone) { if (rules.state == R_PLAY && rules.life && !--rules.gone) { if (rules.left) { hunts_him(); foe.x = her.x - PX(1) * 900L; return; } else { rules.alone = 0; beast_returns(0, rules.fight != FIGHTING); } } else { if (rules.gone == NOTICE && rules.fight != FIGHTING && rules.life && rules.state == R_PLAY) cue(C_GROWL);  foe.x = her.x - PX(1) * 900L; return; } }   // it doesn't come back while she is down
         else if (mind.state == B_FLEE && rules.step != L_COMES && (x < view_x - 40 || x > view_x + 316 + 40)) { beast_goes(); return; }
-        else if (mind.state == B_GO && rules.fight != FIGHTING && (d > 330 || d < -330)) { WORD n = rules.nerve; beast_returns(d > 0, 0); rules.nerve = n; }   // left far behind: it catches up out of sight
+        else if (mind.state == B_GO && rules.fight != FIGHTING && (d > 330 || d < -330)) { WORD n = rules.nerve, b = x - (WORD)(lad.x >> 4); if (rules.left && rules.life && rules.state == R_PLAY && (b < 0 ? -b : b) < (d < 0 ? -d : d)) { hunts_him(); foe.x = her.x - PX(1) * 900L; return; } beast_returns(d > 0, 0); rules.nerve = n; }   // left far behind: it catches up out of sight
         else if (stage == VILLAGE && siege.state < S_OPEN && x > GATE_AT + 300 && !mind.enters) { siege.beyond = 1; beast_goes(); return; }   // on the far side of a shut gate. It comes back from there
         x = mind.x >> 4; d = x - me;
     } else

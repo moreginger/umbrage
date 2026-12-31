@@ -10,7 +10,9 @@ enum {
     FIGHT_HITS = 14, FIGHT_AWAY = 75, FIGHT_REST = 330,                    // how many blows it takes, each worth one. How long the beast stays away if the torch drives it off before that, and how long after the last one
     LIES_LONG = 210, LIES_MOST = 500,                                     // she is down, and he can't get between them: how long until the beast goes for him instead, and until it is over either way
     QUIET = 200,                                                          // how long nothing happens as the village starts
-    LEASH = 220,                                                          // she won't leave him further behind than this
+    LEASH = 220,                                                          // in the fights at the stable and the gate she can't go further from him than this
+    LEFT = 250, REJOINS = 230,                                            // anywhere else she can. Further off than LEFT he stops where he is, as only the scenery near her is known, until she is as near as REJOINS
+    HUNTS = 90,                                                           // the beast's next visit is then to him: how long it takes, after the growl and the 2 seconds that follow it, until it reaches him
     FULL_ARROW = 2, ANY_ARROW = 1, SWIPE = 1                 // how much of the beast's nerve each takes. When it has none left it runs
 };
 static const UWORD nerve_of[3] = { 4, 4, 4 }, away_of[3] = { 330, 290, 240 };   // for each third of the stage: how much nerve it comes back with, and how long it stays away, in updates
@@ -19,10 +21,11 @@ enum { R_PLAY, R_LAST, R_LOST, R_WON };                                    // R_
 enum { BEFORE, FIGHTING, WON };                                           // the long fight
 enum { L_CLEAR, L_QUIET, L_COMES, L_LEAPS, L_AFTER };                      // the steps of that: the beast is driven off, it goes quiet, then it comes from behind
 static const char *const wound_name[STAGES] = { "HER LEG", "HER BOW ARM" };   // for each stage
-static struct { UWORD on, state, time, life, most, falls, torch, flare, third, gone, fight, step; WORD nerve, from, to; LONG goal; ULONG updates; UWORD hits, scares, drove, saves, slashes, rested, fought, leaps, landed, stung, waves, drenched, lies, throws, helped; } rules;   // gone: how long until the beast is back. from, to: how far she can go. rested: the beast has been away after the long fight. fought, leaps, landed: how long the long fight took, how often it leapt, and how often that hit, for the test player. stung: blows the beast has taken in the long fight since it last sprang away. lies: how long she has been down with the beast there. helped: her brother has got to her before the beast did, and she is getting up. The others are only counted
+static struct { UWORD on, state, time, life, most, falls, torch, flare, third, gone, fight, step; WORD nerve, from, to; LONG goal; ULONG updates; UWORD hits, scares, drove, saves, slashes, rested, fought, leaps, landed, stung, waves, drenched, lies, throws, helped, left, alone, nears; } rules;   // left: he has been left behind, 1 to the left of her or 2 to the right. alone: for how long the beast has been after him there. nears: it is, or is about to be. gone: how long until the beast is back. from, to: how far she can go. rested: the beast has been away after the long fight. fought, leaps, landed: how long the long fight took, how often it leapt, and how often that hit, for the test player. stung: blows the beast has taken in the long fight since it last sprang away. lies: how long she has been down with the beast there. helped: her brother has got to her before the beast did, and she is getting up. The others are only counted
 static WORD view_x;                                                        // the left edge of the view
+static UWORD torches = STRIKES;                                            // how many strikes his torch has as the stage starts: one fewer if he was hurt at the end of the last one
 static void rules_start(void) {
-    memset(&rules, 0, sizeof rules); rules.on = !cfg.demo && cfg.company; rules.life = rules.most = LIVES; rules.torch = STRIKES; rules.nerve = nerve_of[0]; rules.goal = stage ? START * 256L + GATE_AT_X + GATE_X + 55 : (START + LENGTH - 1) * 256L + SHRINE;   // in the village: just inside the gate of the tower
+    memset(&rules, 0, sizeof rules); rules.on = !cfg.demo && cfg.company; rules.life = rules.most = LIVES; rules.torch = torches; rules.nerve = nerve_of[0]; rules.goal = stage ? START * 256L + GATE_AT_X + GATE_X + 55 : (START + LENGTH - 1) * 256L + SHRINE;   // in the village: just inside the gate of the tower
     if (stage != FOREST) rules.fight = WON;   // the village has no long fight yet
 }
 static UWORD beaten_off(void);                                             // the torch, or she, has driven the beast off for now

@@ -89,3 +89,25 @@ static void impact_hero(struct CopList *l, const struct View *v) {
     ULONG a = (ULONG)star_chip + f * STAR_BYTES; UWORD *c = l->sprpos + 16;
     for (UWORD i = 4; i < 6; i++, c += 4, a += STAR_BYTES / 2) { put_ptr(l->sprptr + i * 4, a); c[1] = y << 8 | (x >> 1 & 255); c[3] = e << 8 | 0x80 | (y >> 8 & 1) << 2 | (e >> 8 & 1) << 1 | (x & 1); }
 }
+
+// ---- where her brother is, once he has been left behind: an arrow at the edge of the picture on his side, with his torch behind it. It flashes on and off when the beast is after him ----
+enum { POINT_HIGH = 23, POINT_FLAME = 13, POINT_AT = 178 };               // its lines, those above the handle of the torch, and how far down the picture its middle is
+static const ULONG point_art[POINT_HIGH][2] = {                           // pointing left. For each line the low bits, then the high ones: 1 the edge, 2 the arrow, 3 the light on it
+    { 0x0, 0x0 }, { 0x380000, 0x0 }, { 0x780000, 0x100000 }, { 0xf80000, 0x300000 }, { 0x1f80010, 0x700000 }, { 0x3f80028, 0xf00010 },
+    { 0x7f80024, 0x1f00018 }, { 0xffffc44, 0x3f00038 }, { 0x1ffffc4a, 0x7fff83c }, { 0x3ffffc9a, 0xffff87c }, { 0x7ffffcba, 0x1ffff87c }, { 0x400004ba, 0x3ffff87c },
+    { 0x60000474, 0x1ffff838 }, { 0x30000438, 0xffff800 }, { 0x18000428, 0x7fff810 }, { 0xc0ffc28, 0x3f00010 }, { 0x6080028, 0x1f00010 }, { 0x3080028, 0xf00010 },
+    { 0x1880028, 0x700010 }, { 0xc80038, 0x300000 }, { 0x680000, 0x100000 }, { 0x380000, 0x0 }, { 0x0, 0x0 } };
+static UWORD *point_chip, point_key;
+static ULONG mirrored(ULONG v) { ULONG r = 0; for (UWORD i = 0; i < 32; i++) { r = r << 1 | (v & 1); v >>= 1; } return r; }
+static const struct Pose *pointer(void) {                                 // it is only made again when it changes
+    static struct Pose p; const UWORD right = rules.left == 2, key = 1 | right << 1 | (rules.torch != 0) << 2;
+    if (key != point_key) {
+        point_key = key; p = (struct Pose){ (UBYTE *)point_chip, 0, 0, -(POINT_HIGH >> 1), 2, POINT_HIGH, 0, (UBYTE *)(point_chip + POINT_HIGH * 6) };
+        const UWORD two = stage == VILLAGE ? C_LEAF : C_FIRE, three = C_TAN; ULONG *d = (ULONG *)point_chip;
+        for (UWORD y = 0; y < POINT_HIGH; y++) {
+            ULONG a = point_art[y][0], b = point_art[y][1]; if (y < POINT_FLAME && !rules.torch) { a &= ~0xffUL; b &= ~0xffUL; } if (right) { a = mirrored(a); b = mirrored(b); }
+            const ULONG edge = a & ~b, main = b & ~a, light = a & b; for (UWORD k = 0; k < 3; k++, d++) { *d = (C_INK >> k & 1 ? edge : 0) | (two >> k & 1 ? main : 0) | (three >> k & 1 ? light : 0); d[POINT_HIGH * 3] = a | b; }
+        }
+    }
+    return &p;
+}

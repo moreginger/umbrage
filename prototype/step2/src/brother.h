@@ -8,6 +8,7 @@ enum {
     STANDS = 26, WARDS = 125,                                              // when she has fallen: how far from her he stands, on the beast's side, and how near the beast has to be for the torch to drive it off from there
     HIDE_FROM = 170,                                                      // how far from where he hides he sets off for it
     HANGS_BACK = 10, HANGS_LONG = 36, HANGS_MOST = 54,                                     // when she has fallen: how long he hangs back, how long at most if the beast hasn't got to her, and how long if it isn't near enough to be hit
+    KEEPS_OFF = 150, GIVES_WAY = 200,                                     // with the beast about he walks no nearer to it than this. Out of the picture he doesn't walk towards it at all, and if it is nearer than the second he goes on ahead
     MEETS = 62,                                                           // how near the beast has to be for the torch to be seen to hit it
     SWINGS = 6,                                                           // how many pictures the swing of the torch lasts
     HELPS = 75, HELPED = 60,                                              // how far off the beast has to be for him to simply help her up, and how long it leaves them alone then
@@ -55,6 +56,12 @@ static UWORD under_something(WORD x, WORD h) {                            // is 
     return 0;
 }
 #include "stable.h"
+static WORD keeps_off(WORD x, WORD to) {                                  // how far he goes, of the way he wants to, with the beast about. On the road to the tower and in the long fights it is all arranged differently
+    if (!rules.on || rules.state != R_PLAY || !rules.life || rules.gone || mind.scared || mind.state >= B_BURNT || pressing() || besieged()) return to;
+    WORD d = (WORD)(foe.x >> 4) - x, far = d < 0 ? -d : d; UWORD unseen = x < view_x - 12 || x > view_x + 324;
+    if (unseen && d < 0 && to < GIVES_WAY - far && x - (WORD)(her.x >> 4) < LEASH - 30) return GIVES_WAY - far;   // only on ahead, and not so far that it holds her back
+    return (to < 0) == (d < 0) && (unseen || far < KEEPS_OFF) ? 0 : to;
+}
 static void lad_thinks(void) {                                            // every second update
     if (stage == VILLAGE && (lad_stables() || (siege.state != S_BEFORE && lad_within()))) return;
     WORD x = lad.x >> 4, me = her.x >> 4, up = (her.h >> 4) - lad.h;
@@ -79,13 +86,14 @@ static void lad_thinks(void) {                                            // eve
         }
         UWORD hides = !back && rules.on && rules.state == R_PLAY && rules.life && rules.fight != WON && x > HIDES - HIDE_FROM; if (hides) { to = HIDES - x; dir = to < 0 ? -1 : 1; }   // into the cave until the fight is over
         if (hides && rules.fight == FIGHTING && rules.torch && !lad_hidden() && !lad.shaken && !rules.gone && !mind.scared && mind.state < B_BURNT && !mind.back) { WORD d = (WORD)(foe.x >> 4) - x, rise = foe.h - lad.h; if (d * dir > 0 && d < TORCH_REACH && d > -TORCH_REACH && rise < 40 && rise > -40) { mind.scared = 1; rules.scares++; torch_strikes(foe.x >> 4); } }   // on his way back to the cave, he runs into it
+        if (!back && !hides) { WORD went = to; to = keeps_off(x, to); if (to != went && to) dir = 1; }
         UWORD winds = !back && winds_gate(x); if (winds) { to = GAP - x; dir = to < 0 ? -1 : 1; if (to * dir > STOP_AT) lad.going = 1; }
         for (const struct Box *b = boxes; b != boxes_end; b++) if (b->kind == SOLID && b->top > lad.h + 4 && b->bottom < lad.h + HEADROOM) {
             WORD gap = dir > 0 ? b->x0 - x : x - b->x1; if (gap > -6 && gap <= FOOT) { wall = b; break; }
         }
         if (back) { if (wall) { lad.blocked = 1; wall = 0; to = 0; } }     // he can't get to her, so the beast comes for him
         else if (rules.on && dir < 0 && (wall || floor_under(x - 6, lad.h + 6) < lad.h - HARD)) { wall = 0; to = 0; }   // he doesn't climb, or drop, back towards the start
-        if (rules.state == R_LAST) { wall = 0; to = 0; }                    // at the shrine he stays where he is
+        if (rules.state == R_LAST || (rules.left && !back)) { wall = 0; to = 0; }   // at the shrine he stays where he is, and also if he has been left behind
         if (rules.on && rules.state == R_PLAY && !rules.life && !back && (rules.gone || rules.helped || mind.state >= B_BURNT) && me - x < 60 && x - me < 60) { wall = 0; to = 0; }   // he stays with her until she is up
         lad.waits = 0; if (lad.shaken) { lad.shaken = lad.shaken > 2 ? lad.shaken - 2 : 0; to = 0; if (lad.swats && lad.shaken < SHAKEN - SWINGS * 2) lad.shaken = 0; if (!lad.shaken) lad.swats = 0; }
         if (wall && wall->bottom == BARRED) { wall = 0; to = 0; }              // a building across the way is too high to pull him over: he waits at the door for her to open it
@@ -135,7 +143,13 @@ static void helps(void) { if (unbarring()) return;                              
     if (++lad.asked < ASK) return;
     lad.asked = lad.waits = 0; lad.state = R_PULL; lad.low = lad.top - lad.h < 40; lad.n = lad.low ? 2 : 0; lad.at = (UWORD)-5; cue(C_EFFORT); her.mode = M_HELP; her.vx = 0; her.hold = her.early = her.whirl = her.landed = 0;   // the first pose lasts a little longer, while she gets down on her knees
 }
+static void hunts_him(void) {                                             // he has been left behind, and the beast is after him instead of her. Nobody sees it. If she isn't back in time it costs a strike of his torch, or if that is out, his life
+    rules.gone = 1; if (!rules.alone++) { mind.hush = 0; roars(); } if (rules.alone <= HUNTS) return;
+    if (rules.torch) { rules.alone = 0; rules.scares++; torch_strikes((WORD)(lad.x >> 4) - BODY); cue(C_YELP); beast_goes(); return; }
+    cue(C_STRUCK); rules.state = R_LOST; rules.time = 0; lad.state = R_DOWN; lad.at = 0;
+}
 static void brother_moves(UWORD t) {
+    if (rules.left && waits_for_him()) { WORD x = rules.left == 1 ? view_x - 30 : view_x + 342; if (x < START * 256 - 100) x = START * 256 - 100; lad_starts((LONG)x << 4); rules.left = 0; }   // she has fallen: he has caught up out of sight, and comes to her
     WORD me = her.x >> 4, d = (WORD)(lad.x >> 4) - me; if (lad.safe) lad.safe--;
     if ((cfg.demo == 1 && t && t % DEMO == 0) || (!rules.on && (d > 330 || d < -330) && lad.state != R_PULL)) lad_starts((LONG)(d > 0 ? me + 225 : me > 280 ? me - 225 : 50) << 4);   // left far behind, he catches up out of sight
     if (lad.state == R_FALL) { lad.x += lad.along; WORD f = floor_under(lad.x >> 4, lad.h); lad.h += lad.rise >> 4; if (lad.h < f) lad.h = f; lad.rise -= WEIGHT; if (in_its_way(lad.x >> 4, lad.h, lad.along < 0 ? -1 : 1, 5)) lad.along = 0; }

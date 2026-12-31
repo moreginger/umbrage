@@ -17,7 +17,7 @@ static UWORD lad_stables(void) {                                           // wh
         if (x > BACK_DOOR + 20) { stable.state = ST_DONE; return 0; }
         if (!open || !rules.life || lad.state != R_GO || lad.shaken || x < DOOR + 24 || x > BACK_DOOR - 8) return 0;
         if (!rules.torch) { stable.state = ST_DONE; return 0; }
-        if (me < DOOR + 34) { if (x < HAY - 4) return 0; lad.step = lad.going = lad.waits = 0; lad.left = 1; bro.frame = RF_IDLE + (++lad.at >> 4 & 1); return 1; }   // she is still outside: he waits for her by the hay
+        if (me < DOOR + 34 || me > x + LEASH - 20) { if (x < HAY - 4) return 0; lad.step = lad.going = lad.waits = 0; lad.left = 1; bro.frame = RF_IDLE + (++lad.at >> 4 & 1); return 1; }   // she is still outside, or has gone on without him: he waits for her by the hay
         if (!rules.gone && mind.state != B_BURNT && mind.state != B_FLEE && (WORD)(mind.x >> 4) > DOOR - 24) { mind.scared = mind.burned = mind.arrives = 0; cue(C_GROWL); go_to(B_FLEE); }   // it mustn't be shut in with them, or be behind the stable already: it runs off, and comes back from the left
         stable.state = ST_SHUTS; stable.at = 0; lad.going = lad.waits = lad.step = 0; rules.nerve = STABLE_HITS; rules.stung = 0; if (rules.gone > 60) rules.gone = 60; stable.knocked = stable.knocks = stable.lurks = 0;   // fall through
     case ST_SHUTS:

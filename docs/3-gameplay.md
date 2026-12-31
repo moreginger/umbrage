@@ -14,7 +14,7 @@ Items marked *(Proposed)* are suggestions, not yet agreed.
 
 | Who | What they have | When it runs out |
 |---|---|---|
-| Brother | A torch that drives the beast off 3 times. It burns lower each time. He takes a fresh one in each stage | The next attack that reaches him loses the stage |
+| Brother | A torch that drives the beast off 3 times. It burns lower each time. He takes a fresh one in each stage, but if he was hurt at the end of the last one it only lasts 2 times | The next attack that reaches him loses the stage |
 | Heroine | 4 hearts | She is knocked to the ground, out of a tree if she is in one. Her brother comes to her. If he gets there before the beast does, he simply helps her up, and that costs nothing. Otherwise it roars over her and slowly leans down, until he drives it off with a swing of the torch, which uses up one of its 3 times. She can't get up until then, and he stays until she is up. If the torch is out, she doesn't get up: he comes to her all the same, and the beast takes him. She gets up with 2 hearts, and the other 2 stay broken |
 | Beast | Its nerve: 4 points at every visit. A swipe or a quick arrow takes 1, a full arrow 2. A parry takes nothing | It runs away for 8 to 11 seconds, less in each third |
 
@@ -64,10 +64,10 @@ The beast goes for whichever of the two is nearer. If she stands out of its reac
 | During the stage | Who is wounded | Effect on the next stage |
 |---|---|---|
 | She never fell | Her. She steps in front of him | She loses some ability, so it is harder |
-| She fell at least once | Him. She is too slow | She is no weaker, so it is easier |
+| She fell at least once | Him. She is too slow | She is no weaker, but his torch only drives the beast off 2 times instead of 3 |
 | He was caught with the torch out | Nobody. The stage is lost, and starts again | None |
 
-For now, the wound is only named on the page at the end. It has no effect yet.
+His wound costs a strike of the torch, also if the next stage has to be played again. Hers is only named on the page at the end, and has no effect yet.
 
 The beast follows the same fixed progression of wounds each game. *(Proposed: so it is wounded even when the player loses, by the companion stepping in.)*
 
@@ -160,7 +160,12 @@ Throwing stones is left out for now, to keep it simple.
 
 - **Never in the way.** They don't block the player's movement or shots. Protecting him is the point of the stage, but it should never feel like minding him: he always makes for the end, and never climbs back. He only turns round when she has fallen.
 - **The torch explains why they aren't hurt.** The beast recoils from the flame. When the player falls, they step in and the torch no longer protects them, which is how they take the wound.
-- **They stay together.** She can't go more than 220 pixels from him, in either direction. He goes ahead of her when the beast is behind.
+- **They have to stay together, but nothing holds her back.** He goes ahead of her when the beast is behind. If she gets more than 250 pixels away he stops where he is, and an arrow at the edge of the picture points back to him.
+    - **The beast's next visit is then to him.** It growls and the arrow flashes, and she has 5 seconds to get back to him. If she does, the beast comes as usual.
+    - If she doesn't, he drives it off alone, which uses up one of the torch's strikes. With the torch out, the stage is lost.
+    - If she falls while he is that far away, he catches up out of sight and comes to her as always.
+    - In the fights at the stable and the gate she can't go more than 220 pixels from him, and the fight at the cave has its own limits.
+- **He keeps away from the beast.** While it is about, he walks no nearer to it than 150 pixels. Out of the picture he doesn't walk towards it at all, and goes on ahead if it is within 200 pixels behind him. He still comes when she falls.
 - **Easy to tell apart.** The player must never lose track of who is who.
 
 ## Stage 2: the village
