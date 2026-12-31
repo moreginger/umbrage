@@ -484,6 +484,8 @@ def draw(p, hair):
     w1 = p['turn']; wa = abs(w1); f.tube([waist, hip+up*7.5, sh-up*1.2+ah*.2], [1.9+.4*wa, 2.35+.5*wa, 2.1+.6*wa], BLUE, 'soft', -.06)
     # one plain light patch over the bust, and the blouse only as a shaded collar
     if w1 < -.2: f.tube([hip+up*8.6-ah*1.3, sh-up*2.4-ah*1.3], [1.2, 1.4], BLUE, None, .12); f.line(hip+up*5.2+ah*.3, sh-up*2+ah*.3, 'blue1')   # her back, with the line of the spine
+    if p.get('under_arm'): f.tube([hip+up*10.6+ah*1.6, hip+up*9.7+ah*3.0, hip+up*6.6+ah*.9], [1.9, 1.9, 1.4], BLUE, None, .05)   # turned half away: her bust shows under the raised arm
+    if w1 < -.2: pass
     elif w1 <= .4: f.tube([hip+up*9.0+ah*2.35, hip+up*10.3+ah*1.8], [2.1, 1.55], BLUE, 'under', .10)
     else:                                                                     # facing us: light and shadow both run right across
         f.tube([hip+up*9.4-ah*1.5, hip+up*9.4+ah*2.35], [1.85, 1.95], BLUE, None, 0)
@@ -532,6 +534,11 @@ def draw(p, hair):
         f.a[on] = C['blue2']; f.a[on & (v <= 8.4)] = C['blue1']; f.a[on & (v > 8.4) & (v < 11.0) & (u > -.4)] = C['blue3']
         a, z = p.get('string', ((-1.7, 13.4), (1.6, 5.0))); f.line(hip+ah*a[0]+up*a[1], hip+ah*z[0]+up*z[1], 'dark')
         f.a[on & (v > 8.4) & (v < 11.0) & (u > .4)] = C['blue3']
+    if p.get('under_arm'):                                                    # her back is in shade; the light catches the front of the dress, from her bust to the belt
+        v = (XX-hip[0])*up[0]+(YY-hip[1])*up[1]; u = (XX-hip[0])*ah[0]+(YY-hip[1])*ah[1]; on = np.isin(f.a, BLUE) & (v > 4.2) & (v < 13.5) & (abs(u) < 6)
+        for y in np.where(on.any(1))[0]:
+            xs = np.where(on[y])[0]; n = len(xs); lit = (1 if n < 5 else 2)+(n > 6)
+            for k, x in enumerate(xs[::-1]): f.a[y, x] = C['blue3' if k < lit and v[y, x] < 11 else 'blue2' if k < lit+(2 if n > 6 else 1) else 'blue1']
     if p['knees']: tresses()                                                  # on hands and knees, her hair arcs back from the crown, then falls past the near shoulder, in front of the arm
     f.tidy(); f.edges(); near_hand(); below = np.where(f.a >= 0)[0].max()-OY                          # nothing goes into the ground
     if p['climb']: pass
