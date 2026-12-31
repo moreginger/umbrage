@@ -772,8 +772,9 @@ enum { VIEW_GAIN = 20, SLACK_GAIN = 3, SLACK_TOP = 40, SLACK_MOST = PX(48),  // 
     HOP_GAIN = 4, HOP_TOP = PX(1.5), HOP_LEAST = PX(1) };                    // how it goes up and down with her. Its last steps are a pixel in every update, as each costs less if the next follows at once
 static struct Glide { WORD last, speed, slack, makes_up, looks, look, hop, hops, part; UWORD held; } glide;   // look: how far ahead of her the middle of the view is. slack: how far the view is ahead of where it would be if it copied her
 INLINE WORD ease(WORD speed, WORD far, WORD top, WORD gain) { far = (WORD)(far * 3) >> 4; return toward(speed, far > top ? top : far < -top ? -top : far, gain); }   // the next speed of something that is this far from where it should be. It starts and stops gently
+static UWORD stays_on, turned_in;           // the last swap of the copper lists came too late for its picture, so the other list is on the screen until that one ends. And the picture it came in
 static WORD climbed;                      // how far the view has gone up with the road. UNDER: how much more of the wall under the street the village shows than the forest does of its earth, for the cellars
-static SMALL void view_starts(WORD ahead) { memset(&glide, 0, sizeof glide); glide.look = ahead * 16; glide.last = (WORD)her.x; view_x = (WORD)(her.x >> 4) + ahead - 160; }
+static SMALL void view_starts(WORD ahead) { memset(&glide, 0, sizeof glide); glide.look = ahead * 16; glide.last = (WORD)her.x; view_x = (WORD)(her.x >> 4) + ahead - 160; if (stage == VILLAGE) climbed = ground_at(view_x + 160); }
 // The layer has 32 lines more than the picture, so its first can stay as it is while the view moves by up to 32
 static WORD first_row(WORD now, WORD y) { while (y < now) now -= 16; while (y > now + 31) now += 16; return now; }
 static void camera(struct View *v) {
@@ -969,7 +970,7 @@ static UWORD run(void) {                                       // returns 1 to s
     hero_pose(F_IDLE, 0); patch_list(&list[0], &screen, &v); patch_hero(&list[0], 0, -99); memset((void *)&lag, 0, sizeof lag); lag.least = 999; wait_blit();
     hw.cop1lc = (ULONG)list[0].mem; hw.intreq = 0x7fff; hw.intena = INTF_SETCLR | INTF_INTEN | INTF_VERTB | INTF_EXTER;
     while (beam() < 240) {} hw.dmacon = DMAF_SETCLR | DMAF_MASTER | DMAF_RASTER | DMAF_COPPER | DMAF_BLITTER | DMAF_SPRITE | DMAF_BLITHOG;
-    music_resume();
+    music_resume(); stays_on = 0;
     last_flip = fields; while (fields == last_flip) {} last_flip = fields; k = 1;
     for (UWORD j = 0; j < JOBS; j++) acc[j] = 0; job_last = timer(); job_now = J_LOGIC; job_acc = acc + J_LOGIC;
     static struct { UWORD left, frame; } next_b, next_r, shown_r, shown_b; UWORD same_b = 0, same_r = 0;   // same: the next pose is the one on show, so there is nothing to prepare
@@ -1000,6 +1001,7 @@ static UWORD run(void) {                                       // returns 1 to s
             big_box(&after, &big[0], &beast.pose[beast.use], b.x, b.y); big_box(&after, &big[1], &brother.pose[brother.use], r.x, r.y); big_over = overlap(&big[0].now, &big[1].now);
             UWORD busy = 0, still = 1; static WORD rows_at;
             for (UWORD i = 0; i < 2; i++) if (big[i].now.h && patch_follow(&behind[i], &big[i].now)) { busy = 1; find_patch(i); }
+            if (stays_on) while (fields == turned_in) {}         // this list is still on the screen. Changing it now would undo the jump that wraps the picture round, and show other memory under the street
             scroll_early(s, wx, wy, busy); wait_blit();
             // Can the blits that saved what was behind the small things simply be turned round? A place in the scenery keeps its address
             // while it is in the layer, unless the line where memory wraps has moved.
@@ -1073,8 +1075,8 @@ static UWORD run(void) {                                       // returns 1 to s
             shown_from = last_flip; spare_lines = 999; UWORD left = cfg.ai, turned = 0, stir = AT_ONCE; job(J_AI);
             for (;;) {                                           // the rest of the update's work, with the drawing cutting in as the beam passes each thing. A game would use a copper interrupt
                 UWORD f = fields - last_flip;
-                if (!turned && (f > 1 || (f && beam() >= HERO_LINE))) { turned = 1; hero_step(l, &v, t, last_flip); hw.cop1lc = (ULONG)l->mem; if (fields - last_flip == 2 && beam() < 16) hw.copjmp1 = 0; }
-                // Just too late for the start of the picture: start this list now. If the last one stayed on, the next update would change it while it is on the screen, and the bottom of the picture would flash
+                if (!turned && (f > 1 || (f && beam() >= HERO_LINE))) { turned = 1; hero_step(l, &v, t, last_flip); hw.cop1lc = (ULONG)l->mem; turned_in = fields; stays_on = (UWORD)(turned_in - last_flip) > 1; if (stays_on && beam() < 16) { hw.copjmp1 = 0; stays_on = 0; } }
+                // Just too late for the start of the picture: start this list now. If it is later than that, the last one stays on, and the next update waits for the end of the picture before it changes it
                 UWORD done = play(); if (!left && done && turned) break;
                 if (!left) {                                       // nothing left but waiting for the beam: time for the leaves and grass
                     if (stir) {
