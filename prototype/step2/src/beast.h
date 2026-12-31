@@ -16,6 +16,7 @@ enum {
     ROARS = 26, ROARS_OVER = 9, LEANS_FOR = 12, OVER_HER = 24,             // how many pictures it roars for as the stage starts, and when she has fallen. Then it leans down to her: for how many pictures each pose lasts. Her brother dares to come at the third. And how near to her it stands
     WARP = 51, STARES = 13, WARPS = 45,                                   // now and then it is suddenly further on: how far, which is two steps, for how many pictures it then stands and stares at her, and how often, of 256 steps
     LURKS = 80,                                                           // how far from a house it waits for them to come out
+    THREE_REST = 24,                                                      // after three shards in a row: how many pictures before it attacks again in any way. The last one takes about half of that to get to her
     GRACE = 22,                                                           // in the long fights, once her brother has got her up: how many pictures before it attacks again
     UP_THROWS = 2, UP_REST = 30,                                          // while she is up on the tower: how many times it throws before it leaps up to her, and how many pictures from one time to the next
     CLAW_REST = 30, FEET = 15, OVER = 10, MOUTH = 26, GUARDS = 74,
@@ -30,7 +31,7 @@ enum {                                                                    // onl
     ROOF_LOW = 80, ROOF_HIGH = 116, ROOF_COIL = 6, ROOF_WARNS = 11, ROOF_LONG = 45, ROOF_PACE = PX(8)   // the roofs it can jump up to. How long it crouches before that, and before it drops on her, how long it stays up there at most, and how fast it goes along
 };
 enum { B_GO, B_CLAW, B_HURT, B_CLIMB, B_COIL, B_LEAP, B_FALL, B_LAND, B_LUNGE, B_THROW, B_ROAR, B_OVER, B_KICK, B_VANISH, B_SKULL, B_UP, B_ROOF, B_BURNT, B_FLEE };     // B_ROAR: at the sky, as the stage starts and over her when she has fallen. The last two: driven off, by her or by the torch
-static struct { LONG x; WORD h, rise, along, edge, top, base; UWORD state, at, left, step, rest, spring, throws, flings, struck, scared, burned, bolts, hush; WORD past_x[4], past_h[4]; UWORD turn, back, answers, ducked, lunges, waves, run, pull, part, mows, open, how, same, dice, volley, thrown, guards, over, arrives, pair, roofs, held, turned, camps, low, enters, unseen, shove, skulls, ups; WORD aim_x, aim_h, lift; } mind;   // turn: what it does next: sticks, a whirl, a leap or lunge. how: this lunge is high or low, or 0 for a leap. same: how many times in a row. volley: how many sticks are still to come. guards: she is deep in the cave, and it waits outside. over: she has fallen, and it has roared over her (1), and stood there for long enough (2). back: it is springing away, which hurts nobody. open: she has parried it, so it won't answer her next blow. pull: its weight in this leap, in 1/256 of a pixel. rise is in those too, then, and part is what is left over of its height. held: for how many more pictures its foot stays down. turned: its head still is, after a warp. camps: for how long she has stayed down in front of it. low: this stick is a low one. enters: it comes over the wall of the tower. unseen: a bit for each of the last updates, whether there was nothing of it. shove: she ducked that, so a kick comes next. skulls: throws, leaps and lunges at the gate since its skull last came off. lift: how far above the ground a lunge or the skull is
+static struct { LONG x; WORD h, rise, along, edge, top, base; UWORD state, at, left, step, rest, spring, throws, flings, struck, scared, burned, bolts, hush; WORD past_x[4], past_h[4]; UWORD turn, back, answers, ducked, lunges, waves, run, pull, part, mows, open, how, same, dice, volley, thrown, guards, over, arrives, pair, roofs, held, turned, camps, low, enters, unseen, shove, skulls, ups, shots; WORD aim_x, aim_h, lift; } mind;   // turn: what it does next: sticks, a whirl, a leap or lunge. how: this lunge is high or low, or 0 for a leap. same: how many times in a row. volley: how many sticks are still to come. guards: she is deep in the cave, and it waits outside. over: she has fallen, and it has roared over her (1), and stood there for long enough (2). back: it is springing away, which hurts nobody. open: she has parried it, so it won't answer her next blow. pull: its weight in this leap, in 1/256 of a pixel. rise is in those too, then, and part is what is left over of its height. held: for how many more pictures its foot stays down. turned: its head still is, after a warp. camps: for how long she has stayed down in front of it. low: this stick is a low one. enters: it comes over the wall of the tower. unseen: a bit for each of the last updates, whether there was nothing of it. shove: she ducked that, so a kick comes next. skulls: throws, leaps and lunges at the gate since its skull last came off. lift: how far above the ground a lunge or the skull is
 static UWORD plain;                                                        // attacks since it last vanished
 enum { HIGH = 1, DIVES, ROOFWARD };
 static const UBYTE dive_step[] = { 4, 4, 12, 18, 16, 2, 2, 2, 14, 16, 8, 2, 0, 0, 0, 0, 1, 1, 0, 0 }, dive_pose[] = { 0, 0, 1, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4 };   // the dive: how far it goes in each picture, and which one. It hangs in the air for a moment
@@ -188,10 +189,10 @@ static void beast_thinks(WORD me, UWORD hunting) {                        // eve
     WORD x = mind.x >> 4, d = me - x, dir = mind.left ? -1 : 1, far = d < 0 ? -d : d, to_her = prey.h - mind.h; UWORD i;
     if (mind.hush) mind.hush--; if (mind.rest) mind.rest--; if (mind.spring) mind.spring--; if (mind.throws) mind.throws--;
     if (foe.tough) foe.tough--;
-    if (foe.hurt) {                                                       // a blow makes it reel, and then it answers. A parry leaves it open instead, for one more. Off the ground nothing stops it
+    if (foe.hurt) {                                                       // a blow makes it reel, and then it answers. A parry leaves it open instead, for one more. Off the ground nothing stops it, and nothing stops a whirl once it has begun
         UWORD parried = foe.hurt == 2; foe.hurt = 0; mind.answers = !parried && !mind.open; mind.open = parried; foe.tough = parried ? 0 : TOUGH; if (parried) { mind.rest = PARRY_REST; if (mind.spring < PARRY_REST) mind.spring = PARRY_REST; if (mind.throws < PARRY_REST) mind.throws = PARRY_REST; }
-        siege.on_her = SIEGE_ON_HER;
-        if (mind.state != B_UP && mind.state != B_CLIMB && mind.state != B_LEAP && mind.state != B_LUNGE && mind.state != B_FALL && mind.state != B_VANISH && mind.state != B_SKULL && mind.state < B_BURNT) { go_to(B_HURT); mind.lunges = 0; if (!parried) cue(C_PAIN); }
+        siege.on_her = SIEGE_ON_HER; if (!parried && stabled() && housed((WORD)(her.x >> 4), her.h >> 4)) stable.camps = CAMPED + 1;
+        if (mind.state != B_UP && mind.state != B_CLIMB && mind.state != B_LEAP && mind.state != B_LUNGE && mind.state != B_FALL && mind.state != B_VANISH && mind.state != B_SKULL && mind.state < B_BURNT && !(mind.state == B_THROW && mind.flings == 2)) { go_to(B_HURT); mind.lunges = 0; if (!parried) cue(C_PAIN); }
     }
     switch (mind.state) {
     case B_ROAR: {                                                        // mind.edge: for how long
@@ -207,6 +208,8 @@ static void beast_thinks(WORD me, UWORD hunting) {                        // eve
             if (stabled() && hunting && !prey.him && !mind.arrives && rules.life && mind.h > ground_at(x) + 60 && me > BACK_DOOR - 4 && me < BACK_DOOR + 110) { go_to(B_ROOF); mind.run = mind.step = mind.turned = 0; mind.edge = DOOR; mind.base = BACK_DOOR; foe.frame = BF_WALK; break; }   // it comes along the top of the stable, or has been waiting for her there
             if (stabled() && hunting && !prey.him && !mind.spring && !mind.rest && mind.h == ground_at(x) && x > BACK_DOOR && x < BACK_DOOR + 130 && me > BACK_DOOR && me < BACK_DOOR + 130 && far > 24 && !(++mind.roofs & 3)) {   // now and then it goes back up there
                 go_to(B_COIL); mind.how = ROOFWARD; mind.aim_x = BACK_DOOR - 26; mind.left = 1; mind.top = roof_top(); mind.edge = DOOR; mind.base = BACK_DOOR; break; }
+            if (stabled() && !prey.him && !mind.arrives && rules.life && stable.camps > CAMPED && barn_side((WORD)(her.x >> 4)) == 1 && mind.h == ground_at(x) && x > BACK_DOOR + 10 && x < BACK_DOOR + STANDS_OFF + 20) {   // she has been in there for too long, or shot at it from in there: up onto the roof, where it stays until she comes out
+                go_to(B_COIL); mind.how = ROOFWARD; mind.aim_x = BACK_DOOR - 26; mind.left = 1; mind.top = roof_top(); mind.edge = DOOR; mind.base = BACK_DOOR; foe.tough = ROOF_COIL + 3; break; }
             if (siege.stalks && siege.stalks < SIEGE_LOOKS) { mind.left = (WORD)(lad.x >> 4) < x; rests(); foe.frame = BF_LEAN + (siege.stalks > 16); break; }   // it has its eye on her brother
         }
         if (far > 12) mind.left = d < 0;
@@ -291,7 +294,7 @@ static void beast_thinks(WORD me, UWORD hunting) {                        // eve
             if (rules.on && hunting && rules.nerve > 0 && !mind.scared && far < ANSWERS && to_her > -REACH_DOWN && to_her < 50) { mind.left = d < 0; mind.lunges = 1; mind.rest = 0; roars(); go_to(B_CLAW); } else if (foe.tough > 3) foe.tough = 3;
             break;
         }
-        foe.frame = BF_HURT + i; mind.at++; mind.struck = mind.flings = mind.mows = mind.how = mind.pair = mind.shove = 0;
+        foe.frame = BF_HURT + i; mind.at++; mind.struck = mind.flings = mind.shots = mind.mows = mind.how = mind.pair = mind.shove = 0;
         if (i < 2) { WORD to = x - dir * 3; if (!(rules.fight == FIGHTING && (to < FIGHT_FROM || to > FIGHT_TO)) && floor_under(to, mind.h + 6) > mind.h - 6 && !in_its_way(x, mind.h, -dir, 12)) { mind.x = (LONG)to << 4; mind.h = floor_under(to, mind.h + 6); } }
         break;
     case B_CLIMB: {                                                       // beast_climb: which picture, how far the corner is above the bottom of it, and for how long it is on show. Two ways to start, then all the same
@@ -374,7 +377,7 @@ static void beast_thinks(WORD me, UWORD hunting) {                        // eve
         if (far > NEAR_ENOUGH + 30) { mind.rest = 4; go_to(B_GO); rests(); break; }   // she got away
         go_to(B_CLAW); mind.at = claw_ends[0] + 1; mind.pair = mind.struck = mind.lunges = 0; foe.frame = BF_CLAW + 1; foe.tough = 0;
         break; }
-    case B_SKULL: {                                                       // its body goes, and the skull gapes at her while fog rises under it. Then it races along to the edge of the view, with the fog under it. Nothing stops it, and it is too tall to jump: she has to be up on the ledge. Its body comes back where it ends up
+    case B_SKULL: {                                                       // its body goes, and the skull gapes at her while fog rises under it. Then it races along to the end of where she can go, either way, with the fog under it, whatever the view does meanwhile. Nothing stops it, and it is too tall to jump: she has to be up on the ledge. Its body comes back where it ends up
         UWORD n = mind.at++; WORD to, f; foe.frame = n < 4 ? BF_GHOST : BF_SKULL;
         if (n < SURGES && far > 12) mind.left = d < 0; if (n == SKULL_OUT) shrieks(); if (n == SKULL_OUT || n == SURGES) { foe_flash = FIGURE_FLASH + 1; foe_warns = 1; } if (n == SURGES) { mind.run = OPENS + SKULL_ON; cue(C_BEAST_SWING); }
         if (n < SKULL_OUT) { mind.along = 0; break; }
@@ -384,7 +387,7 @@ static void beast_thinks(WORD me, UWORD hunting) {                        // eve
         foe.frame = BF_SKULL + (by > 5); to = x + dir * by; f = ground_at(to);
         { WORD a = (me - (WORD)(foe.x >> 4)) * dir; if (by > 3 && !mind.struck && a > -30 && a < 34 && !her.safe && her.mode != M_DOWN && rules.life && (her.h >> 4) - ground_at(foe.x >> 4) < SKULL_TOP) { mind.struck = 1; rules.landed++; hit(foe.x >> 4); } }
         if (n < SURGES && (to < view_x + 24 || to > view_x + 292 || f != mind.h)) by = 0;   // no room to draw back
-        else if (f > mind.h + 14 || f < mind.h - 14 || in_its_way(x, mind.h, dir, by + 8) || to < view_x + 14 || to > view_x + 302 || to > GATE - 16) { mind.along = 0; mind.run = n + 1; break; }
+        else if (f > mind.h + 14 || f < mind.h - 14 || in_its_way(x, mind.h, dir, by + 8) || (dir < 0 ? to < GATE_BACK + 14 : to > GATE_LAST + 16)) { mind.along = 0; mind.run = n + 1; break; }
         mind.along = dir * PX(by) / 2;   // it moves in every update: see beast_moves()
         break; }
     case B_UP:                                                            // on its way up to a roof
@@ -392,6 +395,9 @@ static void beast_thinks(WORD me, UWORD hunting) {                        // eve
         break;
     case B_ROOF: {                                                        // along the roof until it is over where she is going to be, then a warning, and down it comes
         WORD run = her.vx, to = me + (prey.him ? 0 : (run >> 1)); if (to < mind.edge + 10) to = mind.edge + 10; if (to > mind.base - 10) to = mind.base - 10; mind.run++;
+        if (stabled() && !mind.at && !prey.him && rules.life && housed((WORD)(her.x >> 4), her.h >> 4)) {   // she is right below, inside: it stalks back and forth over her head, and straw comes down under its feet
+            WORD most = mind.left ? x - mind.edge - 20 : mind.base - 14 - x, go = lurches(); if (most <= 0) { mind.left ^= 1; go = 0; } else if (go > most << 4) go = most << 4;
+            mind.x += mind.left ? -go : go; mind.run = 0; foe.frame = walks(); if (go && mind.held) straw(x); if (!mind.hush) { mind.hush = 90; cue(C_GROWL); } break; }
         if (mind.at) {
             foe.frame = BF_LEAP; mind.left = d < 0; if (mind.at == ROOF_WARNS - 4) straw(x + 8); if (mind.at == 2) { straw(x); mind.aim_x = me + (run >> 2); }
             if (++mind.at > ROOF_WARNS) { WORD go = mind.aim_x - x; if (go > 100) go = 100; if (go < -100) go = -100; go_to(B_LEAP); rules.leaps++; cue(C_BEAST_JUMP); mind.struck = 0; mind.top = mind.h; go = short_of(go); if (mind.base == BACK_DOOR && stabled() && x + go < BACK_DOOR + 16) go = BACK_DOOR + 16 - x; leaps(go, ground_at(x + go) - mind.h); foe.frame = BF_LEAP + 1; }
@@ -403,9 +409,10 @@ static void beast_thinks(WORD me, UWORD hunting) {                        // eve
     case B_THROW: {                                                       // one stick after another, or a whirl
         UWORD whirls = mind.flings == 2, ready = whirls ? STIR_FOR : mind.lunges ? AGAIN_FOR : HURL_FOR; if (far > 12 && mind.at < ready) mind.left = d < 0; dir = mind.left ? -1 : 1;
         mind.turned = 0; foe.frame = (whirls ? BF_STIR : mind.low ? BF_SKIM : BF_HURL) + (mind.at >= ready); if (whirls && (mind.at == 1 || mind.at == ready - 3)) { foe_flash = FIGURE_FLASH + 1; foe_warns = 1; }
-        if (mind.at == ready && !whirls && !flat_enough(far, to_her)) { mind.lunges = mind.flings = 0; mind.rest = 4; go_to(B_GO); mind.step = 2; break; }   // she has got too steeply above it meanwhile
+        if (mind.at == ready && !whirls && !flat_enough(far, to_her)) { mind.lunges = mind.flings = mind.shots = 0; mind.rest = 4; go_to(B_GO); mind.step = 2; break; }   // she has got too steeply above it meanwhile
         if (mind.at == ready + 1) { cue(C_THROW); if (whirls) whirl_starts(x + dir * 26, mind.left); else if ((sticks[0].life != 0) + (sticks[1].life != 0) + burning() < STICKS) stick_starts(x + dir * (mind.low ? 32 : 26), mind.h + (mind.low ? 18 : 44), mind.left, mind.low); }
-        if (++mind.at > ready + HURLED) { mind.lunges = 1; mind.at = 0; mind.low = !up_there(to_her) && low_one(); if (whirls || !--mind.volley || !hunting || far < THROW_FROM - 20) { mind.lunges = mind.flings = 0; mind.rest = 4; go_to(B_GO); mind.step = 2; } }
+        if (++mind.at > ready + HURLED) { mind.lunges = 1; mind.at = 0; mind.low = !up_there(to_her) && low_one(); mind.shots++; if (whirls || !--mind.volley || !hunting || far < THROW_FROM - 20) {
+            if (whirls && foe.tough > 3) foe.tough = 3; mind.rest = mind.shots > 2 ? THREE_REST : 4; if (mind.spring < mind.rest) mind.spring = mind.rest; if (mind.throws < mind.rest) mind.throws = mind.rest; mind.shots = mind.lunges = mind.flings = 0; go_to(B_GO); mind.step = 2; } }
         break; }
     case B_BURNT:                                                         // the torch: it reels as from any other blow, and gives ground
         for (i = 0; i < 3 && mind.at >= hurt_ends[i]; i++) {}
@@ -429,7 +436,7 @@ static void beast_moves(UWORD t, UWORD hunting) {
         if (rules.gone) { if (rules.state == R_PLAY && rules.life && !--rules.gone) { if (rules.left) { hunts_him(); foe.x = her.x - PX(1) * 900L; return; } else { rules.alone = 0; beast_returns(0, rules.fight != FIGHTING); } } else { if (rules.gone == NOTICE && rules.fight != FIGHTING && rules.life && rules.state == R_PLAY) cue(C_GROWL);  foe.x = her.x - PX(1) * 900L; return; } }   // it doesn't come back while she is down
         else if (mind.state == B_FLEE && rules.step != L_COMES && (x < view_x - 40 || x > view_x + 316 + 40)) { beast_goes(); return; }
         else if (mind.state == B_GO && rules.fight != FIGHTING && (d > 330 || d < -330)) { WORD n = rules.nerve, b = x - (WORD)(lad.x >> 4); if (rules.left && rules.life && rules.state == R_PLAY && (b < 0 ? -b : b) < (d < 0 ? -d : d)) { hunts_him(); foe.x = her.x - PX(1) * 900L; return; } beast_returns(d > 0, 0); rules.nerve = n; }   // left far behind: it catches up out of sight
-        else if (stage == VILLAGE && siege.state < S_OPEN && x > GATE_AT + 300 && !mind.enters) { siege.beyond = 1; beast_goes(); return; }   // on the far side of a shut gate. It comes back from there
+        else if (stage == VILLAGE && siege.state == S_BEFORE && x > GATE_AT + 300 && !mind.enters) { siege.beyond = 1; beast_goes(); return; }   // behind the tower. It comes back from there. In the fight at the gate it never goes that far: see GATE_LAST
         x = mind.x >> 4; d = x - me;
     } else
     if (cfg.demo == 1 && t % DEMO < DEMO_ALONE) mind_starts((LONG)(me + 390) << 4);                      // out of sight at first, and every round of the demo is alike
@@ -444,6 +451,7 @@ static void beast_moves(UWORD t, UWORD hunting) {
     if (rules.on && !prey.him && mind.state == B_GO && hunting && rules.life && rules.state == R_PLAY && !lad_safe() && housed(me, her.h >> 4) && !housed(bro.x >> 4, bro.h)) prey.him = 1;   // she is in the house, and he is alone outside
    // she is up out of its reach, so it goes for him
     if (besieged() && rules.life && rules.state == R_PLAY && mind.state < B_BURNT) { if (siege.on_her) siege.on_her--; if (mind.state == B_GO) prey.him = siege_prey(); }
+    if (stable.camps && barn_side(me) != 1) stable.camps = 0;
     if (rules.fight == FIGHTING) prey.him = 0;                            // he is safe in the cave
     if (lad.inside == IN_THE_GATE) prey.him = 0;
     if (stabled() && rules.life) prey.him = 0;
@@ -452,11 +460,11 @@ static void beast_moves(UWORD t, UWORD hunting) {
     prey.x = !prey.him ? me : lad.inside && !stabled() ? BARS : (WORD)(bro.x >> 4); prey.h = prey.him ? bro.h : her.h >> 4;
     if (rules.fight == FIGHTING && !prey.him && prey.h < 30 && prey.x > CAVE_LEFT + MOUTH && prey.x < CAVE_LEFT + CAVE_LONG - MOUTH) { hunting = 0; mind.guards = 1; prey.x = x < CAVE_LEFT + CAVE_LONG / 2 ? CAVE_LEFT - GUARDS : CAVE_LEFT + CAVE_LONG + GUARDS; } else mind.guards = 0;   // she is deep in the cave: it waits outside the end that is nearer to it
     const struct Box *in = rules.on && mind.state == B_GO && rules.state == R_PLAY && rules.life && !mind.arrives ? housed(prey.x, prey.h) : 0; if (in) { hunting = 0; prey.x = x < (in->x0 + in->x1) >> 1 ? in->x0 - WATCH - LURKS : in->x1 + WATCH + LURKS; if (stabled()) {
-        WORD at = mind.x >> 4, up = mind.h > ground_at(at) + 60, to = up && stable.lurks < LURKS_FOR ? BACK_DOOR - 16 : me < BACK_DOOR - COMES_OUT ? BACK_DOOR + THROWS_IN : BACK_DOOR + STANDS_OFF; if (up && at >= to - 6) stable.lurks++; else if (!up) stable.lurks = 0;   // on the roof it waits right over the back door. If she doesn't come out, it goes down and throws under it
+        WORD at = mind.x >> 4, up = mind.h > ground_at(at) + 60, to = up && stable.lurks < LURKS_FOR ? BACK_DOOR - 16 : me < BACK_DOOR - COMES_OUT ? BACK_DOOR + THROWS_IN : BACK_DOOR + STANDS_OFF; if (up && at >= to - 6) stable.lurks++; else if (!up) { stable.lurks = 0; if (at > BACK_DOOR) stable.camps++; }   // on the roof it waits right over the back door. If she doesn't come out, it goes down and throws under it
         prey.x = at < DOOR && !stable.knocked ? DOOR + WATCH : at < to - 6 ? to + WATCH : at > to + 6 ? to - WATCH : at; } }   // it can't get at them in the house, so it draws back from the door and waits
     if (!(t & 1)) { beast_thinks(prey.x, hunting); if (in && mind.state == B_GO && mind.step == 2 && !mind.held) mind.left = me < (WORD)(mind.x >> 4); }
     if (mind.state != B_GO && mind.state != B_CLAW) { const struct Box *b = in_thorns(mind.x >> 4, mind.h, 4); if (b) { cue(C_BRAMBLES); cut_bramble(b); } }   // it comes down in them, or runs off through them
-    if (mind.x < PX(1) * 40L) mind.x = PX(1) * 40L;
+    if (mind.x < PX(1) * 40L) mind.x = PX(1) * 40L; if (siege.state == S_WINDS && !mind.enters && mind.state != B_SKULL && mind.x > PX(1) * (LONG)GATE_LAST) mind.x = PX(1) * (LONG)GATE_LAST;   // no lunge or leap takes it out of the picture there
     foe.left = mind.left; mind.past_x[t & 3] = mind.x >> 4; mind.past_h[t & 3] = mind.h;
     if (mind.state == B_VANISH && mind.at > SKULL && mind.at <= NOTHING) mind.unseen |= 1; foe.ghost = mind.state == B_VANISH || mind.state == B_SKULL || mind.unseen & 4 ? 1 + (mind.unseen >> 2 & 1) : 0;   // nothing can hit it then. 2: there is nothing to see
     foe.x = (LONG)mind.past_x[(t + 2) & 3] << 4; foe.h = mind.past_h[(t + 2) & 3]; fog_step(t);
