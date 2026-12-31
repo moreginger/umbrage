@@ -19,6 +19,7 @@ ATTACK = 1024                        # also the "skip the attack" offset: 4 x 25
 TONE = [-7, -5, -8, -10, -12, -15, -20, -20, -23, -23, -24, -27, -30, -33, -36, -39]
 LEAD_VOLUME, ECHO, DELAY = 46, 0.18, 3       # the echo's loudness, and how many rows late
 ACCENT = 2                           # a small accent skips this much of the attack (x 256)
+STRINGS = (0, 1.0, .115), (1, .30, .13), (-2, .20, .10)   # turns more in the loop than the note, loudness, and where the wheel rubs
 RELEASE = 4                          # how fast a note dies away after it ends (per tick)
 
 
@@ -38,7 +39,7 @@ def best_loop(f, low=5600, high=6400):
 def wheel_note(f, loop, turns):
     need = (ATTACK + loop) / RATE * 1.12 + 0.1
     total = np.zeros(ATTACK + loop)
-    for extra, loud, place in ((0, 1.0, .115), (1, .30, .13), (-2, .20, .10)):
+    for extra, loud, place in STRINGS:
         s = ins.tuned_string(f * (turns + extra) / turns, turns + extra, loop, need, position=place, rough=.07)
         total += loud * s[:ATTACK + loop] / np.abs(s[len(s) // 2:]).max()
     edge = np.diff(total, prepend=0)

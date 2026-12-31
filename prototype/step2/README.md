@@ -35,7 +35,7 @@ The stage starts by itself when it has loaded. Press fire on the last page to go
 | Esc | Results page |
 | F10 | Start again |
 
-**The village is one fixed street,** 17 sections of 256 pixels long: farms, the main street, the road to the tower, and [the fight at its gate](../../docs/3-gameplay.md#stage-2-the-village). How it starts, and the claws in the door at the end, are still to come, and it borrows the forest's music. `make EXTRA=-DSTAGE=1` starts in it.
+**The village is one fixed street,** 17 sections of 256 pixels long: farms, the main street, the road to the tower, and [the fight at its gate](../../docs/3-gameplay.md#stage-2-the-village). How it starts, and the claws in the door at the end, are still to come. It has [its own music](../../music/village/village.py). `make EXTRA=-DSTAGE=1` starts in it.
 
 - **A barn and a house across the way** stop her brother. She goes over the roof, crawls back in under the jammed back door, and walks into the front door to push it open (`BAR_FOR` in `src/village.h`).
 - **A grain store and a wagon** can be crawled or slid under.
@@ -94,7 +94,8 @@ As in [step 1](../step1/README.md#build-it). Converting the art takes about a mi
 | `tools/lend.py` | Shows the heroine's wide poses with four sprites, and chooses what the two she lends her brother show |
 | `tools/stage.py` | Packs the art and music |
 | `tools/flat.py`, `tools/disk.py` | Make the disk image |
-| [`music/forest`](../../music/forest/forest.py) | Writes the forest music, and turns it into data for the player |
+| [`music/build.py`](../../music/build.py) | Makes the music of both stages, and turns it into data for the player |
+| [`music/forest`](../../music/forest/forest.py), [`music/village`](../../music/village/village.py) | The two pieces. The instruments are in the forest's |
 | [`music/effects`](../../music/effects/effects.py) | Turns the chosen recordings into sound effects. [Sources and licences](../../music/effects/CREDITS.md) |
 | [`art/heroine/heroine.py`](../../art/heroine/heroine.py) | Draws the heroine |
 | [`art/forest/forest.py`](../../art/forest/forest.py) | Draws the forest, lays out its sections and sets its colours |

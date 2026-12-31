@@ -11,8 +11,8 @@ Where the time, memory, disk space, sprites and colours go in [prototype step 2]
 | [Time](#time), in the busiest updates | Shown on time | None late in 29,600 in the forest, none in 17,508 in the village on 2026-12-28 | None | **None** in the village |
 | [Program](#program) | 172 KB | 136 KB | None | **36 KB** |
 | [Chip RAM](#chip-ram) | 512 KB | 463 KB in the forest, 470 in the village | 12 KB: 2 for sound, 10 for loading | **37 KB**, or 30 in the village |
-| [Expansion](#expansion) | 512 KB | 503 KB | None | **9 KB** |
-| [Disk](#disk) | 880 KB | 528 KB, with two stages | About 250 KB for the tower and the rest of the village, as an estimate | **About 103 KB**, before her wounded versions |
+| [Expansion](#expansion) | 512 KB | 501 KB | None | **11 KB** |
+| [Disk](#disk) | 880 KB | 537 KB, with two stages | About 190 KB for the tower and the rest of the village, as an estimate | **About 154 KB**, before her wounded versions |
 | [Sprites](#sprites) | 8 | 8 | None | **None** on the same lines. Two of the heroine's six go to her brother whenever she can spare them |
 | [Front layer's colours](#colours) | 7 | 7 | 3 of them are for each stage to choose | **None** |
 
@@ -183,11 +183,11 @@ This is the forest. **The village uses about 470 KB,** measured on 2026-12-30: i
 | What the two sprites she lends him show: 42 pictures for each way he faces | 24 |
 | Working data, with 9 for the village's sky | 25 |
 | Brother, 42 pictures for each way he faces, as the sun is always on the right | 40 |
-| Music score and map | 12 |
+| Music score and map. The score has room for the longer of the two, the forest's 4 KB | 10 |
 | The drums at half loudness, to mix with | 21 |
 | Not listed one by one | 5 |
-| **Used** | **503** |
-| **Spare** | **9** |
+| **Used** | **501** |
+| **Spare** | **11** |
 
 **The linker counts 11 KB spare** on 2026-12-30, after the fog under the skull. Its pictures are in chip RAM, as they would have left only 4.
 
@@ -206,16 +206,16 @@ This is the forest. **The village uses about 470 KB,** measured on 2026-12-30: i
 | What her sprites draw of her brother | 1 | Shared |
 | What the sprites she lends him show | 11 | Shared |
 | Sound effects | 47 | Shared |
-| Music samples | 57 | 57 at most, less if it shares some |
+| Music samples that the stages share | 55 | Shared |
 | The forest's own: tiles 27, back layer 9, tables 5, map 1 | 43 | |
 | The village's own: tiles 47, tables with the background 7, map 2 | 56 | |
 | Beast and brother | 40 | 40, as their wounds change |
 | Lines of their sprites | 13 | 13 |
-| Music score | 3 | 3 |
-| **Used, with two stages** | **528** | |
+| Each stage's own music: its score and one sample. The forest's is 6, the village's 8 | 14 | 8 |
+| **Used, with two stages** | **537** | |
 | Set aside for the tower, if it is like the forest | 143 | |
-| Set aside for the village's own music, and its versions of the beast and brother | 106 | |
-| **Spare** | **103** | |
+| Set aside for the village's versions of the beast and brother | 46 | |
+| **Spare** | **154** | |
 
 **Her wounded versions come out of what is spare.** There are three more of her: leg, arm, and both. Complete sets would take about 60 KB each, 180 in all. It should be much less, as most of her pictures stay the same.
 
@@ -224,6 +224,8 @@ This is the forest. **The village uses about 470 KB,** measured on 2026-12-30: i
 **More room can be made.** The program is 36 KB shorter than the space kept for it. Moving the stage up to 12 KB behind it would free about 40 KB. Storing the poses that don't change with a wound only once would free more. Neither is done.
 
 **What is set aside is an estimate,** and the tower may well need more. It also has to have about as much art and sound as the forest, that packs as well. It counts on the shared parts being stored only once, so the effects would have to be packed apart from the forest's music. They are packed together now, and would be slightly smaller apart.
+
+**The village's music cost far less than the 60 KB set aside for it,** as it shares all its samples with the forest's but one. That one, the bell, takes the place in chip RAM of the forest's plucked string, so it costs none.
 
 **Before, the lines of the sprites were left out of a stage's share,** as they were in the program. If only some of their pictures change with a wound, each stage takes less than this.
 

@@ -165,7 +165,7 @@ Throwing stones is left out for now, to keep it simple.
 
 ## Stage 2: the village
 
-The outline was agreed on 2026-12-25. The details and all numbers are *(proposed)*. **All of it is in [prototype step 2](../prototype/step2/README.md)** since 2026-12-26, except how it starts and ends. It was changed on 2026-12-27 after Tim had played it, and is waiting to be played again. The village still borrows the forest's music.
+The outline was agreed on 2026-12-25. The details and all numbers are *(proposed)*. **All of it is in [prototype step 2](../prototype/step2/README.md)** since 2026-12-26, except how it starts and ends. It was changed on 2026-12-27 after Tim had played it, and is waiting to be played again. It has [music of its own](5-presentation.md#sound) since 2026-12-31.
 
 **Between the stages:** at the shrine, whoever takes the blow, her brother's torch burns the beast's throwing arm.
 

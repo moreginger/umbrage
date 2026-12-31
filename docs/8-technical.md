@@ -413,14 +413,15 @@ Built into prototype step 2 on 2026-12-23, in [`voices.h`](../prototype/step2/sr
 
 Built into [prototype step 2](../prototype/step2/README.md) on 2026-12-22, in [`music.h`](../prototype/step2/src/music.h). All the work of turning notes into settings for the sound chip is done on the PC by [`player.py`](../music/forest/player.py). The Amiga only copies what changes, 50 times a second.
 
-| | Forest music |
+| | Forest music, on 2026-12-22 |
 |---|---|
 | Processor time | About 1% of each update on average. The slowest single tick took 1.7%, and an update has one or two ticks |
 | Samples, in chip RAM | 86 KB, of the 100 KB allowed |
 | Score, in the expansion | 6 KB for 103 seconds |
 
 - **Measured in the emulator:** eight runs of 30 seconds, four with music and four without, on the first version. Twelve more on the second version, all with music. Nothing was late in any of them.
-- **Sections:** the music is in blocks of four bars. The game asks for a part, and the player moves on when the block ends, so within 9 seconds. Leaving the opening adds a two-bar lead-in.
+- **Each stage has its own music** since 2026-12-31, made by [`build.py`](../music/build.py). It shares all the samples but one, 7 KB, which is loaded with the stage: the forest's plucked string or the village's bell. The scores are 4 KB for the forest and 3 for the village, and only one is in memory. In the emulator both stages had the right music in memory after changing from one to the other, and none of about 1,000 updates in each was late.
+- **Sections:** the music is in blocks of four bars, the same 12 blocks in each stage. The game asks for a part, and the player moves on when the block ends, so within 9 seconds in the forest and 7 in the village. Leaving the opening adds a two-bar lead-in.
 - **Compared with Light Speed Player** (v1.33, standard mode) on 2026-12-22, both playing the first version of the music in the same prototype. Four runs of 30 seconds each, two in the opening and two in the closing. The whole update took the same time with either, to 0.1 points, and nothing was late.
 
   | | Ours | Light Speed Player |

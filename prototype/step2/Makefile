@@ -27,7 +27,7 @@ $(B)/a.exe: $(B)/a.elf
 	$(TOOLS)/elf2hunk $< $@
 $(B)/a.elf: $(OBJ)
 	$(CC) $(FLAGS) -Wl,--emit-relocs,--gc-sections,-Ttext=0,-Map=$(B)/a.map $^ -o $@
-$(B)/main.o: src/main.c src/control.h src/beast.h src/brother.h src/music.h src/voices.h src/sections.h src/breeze.h src/pips.h src/sky.h src/rules.h src/impact.h src/journey.h src/bot.h src/tower.h src/village.h src/siege.h src/load.h src/title.h $(LOADER)/src/disk.h $(LOADER)/src/art.h $(SOUND)/src/unsound.h $(B)/assets.h $(B)/forest.h $(B)/effects.h $(B)/stage.h
+$(B)/main.o: src/main.c src/control.h src/beast.h src/brother.h src/music.h src/voices.h src/sections.h src/breeze.h src/pips.h src/sky.h src/rules.h src/impact.h src/journey.h src/bot.h src/tower.h src/village.h src/siege.h src/load.h src/title.h $(LOADER)/src/disk.h $(LOADER)/src/art.h $(SOUND)/src/unsound.h $(B)/assets.h $(B)/tunes.h $(B)/effects.h $(B)/stage.h
 	$(CC) $(FLAGS) -c $< -o $@
 $(B)/fast.o: src/fast.s
 	$(CC) $(FLAGS) -c $< -o $@
@@ -41,12 +41,12 @@ $(B)/a_support.o: src/support/gcc8_a_support.s
 	$(CC) $(FLAGS) -Wa,--register-prefix-optional -c $< -o $@
 $(B)/assets.h: $(B)/zx5 tools/convert.py tools/order.py tools/accents.py tools/hints.py $(wildcard ../../art/placeholder/*.py ../../art/beast/*.py ../../art/brother/*.py) $(wildcard ../../art/heroine/*.py) ../../art/forest/forest.py ../../art/title/title.png $(wildcard ../../art/village/*.py) ../../art/village/crossing.png ../../art/village/crossing-4.json
 	python3 tools/convert.py $(B)
-$(B)/forest.h: $(wildcard ../../music/forest/*.py ../../music/placeholder/*.py)
-	python3 ../../music/forest/forest.py $(B)
+$(B)/tunes.h: $(wildcard ../../music/*.py ../../music/forest/*.py ../../music/village/*.py ../../music/placeholder/*.py)
+	python3 ../../music/build.py $(B)
 $(B)/effects.h: ../../music/effects/effects.py $(wildcard ../../music/effects/research/*/*.wav)
 	python3 ../../music/effects/effects.py $(B)
 # packs the art and music. It takes about a minute, but only does what has changed
-$(B)/stage.h: tools/stage.py $(SOUND)/sound.py $(B)/zx5 $(B)/assets.h $(B)/forest.h $(B)/effects.h
+$(B)/stage.h: tools/stage.py $(SOUND)/sound.py $(B)/zx5 $(B)/assets.h $(B)/tunes.h $(B)/effects.h
 	python3 tools/stage.py $(B) $(B)/zx5
 $(B)/zx5: $(LOADER)/zx5.c
 	gcc -O3 -march=native -o $@ $<

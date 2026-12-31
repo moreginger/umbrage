@@ -1,17 +1,18 @@
-"""Turns a piece into data for the player in the game, and plays that data back on a PC.
+"""Turns the pieces into data for the player in the game, and plays that data back on a PC.
 
-write() makes three files:
-  music.bin    what to tell the sound chip on each tick
-  samples.bin  all the samples, for chip memory
-  forest.h     where everything is, for the C compiler
+write() makes these files:
+  forest_music.bin, village_music.bin   what to tell the sound chip on each tick
+  samples.bin                           the samples that the stages share, for chip memory, with a gap for the next
+  forest_voice.bin, village_voice.bin   the one sample that only that stage has
+  tunes.h                               where everything is, for the C compiler
 
-music.bin, for each tick on which something changes:
+The music, for each tick on which something changes:
   one byte     low half: which channels change, one bit each. High half: how many ticks after this one have no change (0 to 14)
                0xf0 ends a block
   per channel  1 bit: start a sample. 1 bit: new period. 6 bits: volume
                then the number of the sample, if one starts, and the number of the period, if it is new
 
-Run:  python3 player.py folder out.wav [block ...]   (plays the blocks given, by number, and fades out over the last)
+Run:  python3 player.py folder stage out.wav [block ...]   (plays the blocks given, by number, and fades out over the last)
 """
 import os
 import re
@@ -56,35 +57,52 @@ def encode(tracks, places, instrument, period, loud=(1, 1, 1, 1)):
     return bytes(out), starts
 
 
-def write(folder, tracks, places, samples, blocks, loud=(1, 1, 1, 1)):
+def write(folder, pieces, samples, loud=(1, 1, 1, 1)):
+    """pieces: stage: (tracks, places, blocks, the sample only this stage has). The stages share the lists of samples and periods."""
     bank, where = bytearray(4), {}                    # starts with silence, for samples that play once
+    own = {piece[3]: stage for stage, piece in pieces.items()}
+    voice_at = voice_bytes = 0
+    os.makedirs(folder, exist_ok=True)
+    save_as = lambda name, data: open(os.path.join(folder, name), 'wb').write(data)
     for name, (x, loop) in samples.items():
         x = x[:len(x) & ~1]
+        if name in own:                               # these all go to the same place
+            if not voice_at:
+                voice_at, voice_bytes = len(bank), max(len(samples[n][0]) & ~1 for n in own)
+                bank += bytes(voice_bytes)
+            where[name] = (voice_at, len(x), loop)
+            save_as(own[name] + '_voice.bin', x.astype(np.int8).tobytes().ljust(voice_bytes, b'\0'))
+            continue
         where[name] = (len(bank), len(x), loop)
         bank += x.astype(np.int8).tobytes()
-    starts, periods = [], []
+    starts, periods, offsets, sizes = [], [], [], []
 
     def number(table, item):
         if item not in table:
             table.append(item)
         assert len(table) <= 256
         return table.index(item)
-    data, offsets = encode(tracks, places, lambda go: number(starts, go), lambda p: number(periods, p), loud)
+    for stage, (tracks, places, blocks, _) in pieces.items():
+        data, at = encode(tracks, places, lambda go: number(starts, go), lambda p: number(periods, p), loud)
+        save_as(stage + '_music.bin', data)
+        offsets.append(at)
+        sizes.append(len(data))
+        print(f'{stage}: {len(data)} bytes of score, {places[-1][1] * TICK:.0f} s')
     rows = []
     for name, skip in starts:
         at, size, loop = where[name]
         rows.append((at + skip, (size - skip) // 2, at + loop if loop is not None else 0, (size - loop) // 2 if loop is not None else 1))
-    os.makedirs(folder, exist_ok=True)
-    open(os.path.join(folder, 'music.bin'), 'wb').write(data)
-    open(os.path.join(folder, 'samples.bin'), 'wb').write(bank)
-    names = ', '.join(f'{i} {b["name"]}' for i, b in enumerate(blocks))
-    open(os.path.join(folder, 'forest.h'), 'w').write(f'''// made by music/forest/forest.py
-enum {{ SAMPLE_BYTES = {len(bank)}, MUSIC_BYTES = {len(data)}, DRUMS_AT = {where['B'][0]}, DRUM_BYTES = {len(bank) - where['B'][0]} }};   // the drums are last
+    save_as('samples.bin', bank)
+    names = [b['name'] for b in next(iter(pieces.values()))[2]]
+    assert all([b['name'] for b in piece[2]] == names for piece in pieces.values()), 'the stages have to be built from the same blocks: see music.h'
+    text = f'''// made by music/build.py
+enum {{ SAMPLE_BYTES = {len(bank)}, MUSIC_BYTES = {max(sizes) + 3 & ~3}, DRUMS_AT = {where['B'][0]}, DRUM_BYTES = {len(bank) - where['B'][0]}, VOICE_AT = {voice_at} }};   // the drums are last. VOICE_AT: the sample that each stage has for itself. MUSIC_BYTES: the longest score
 static const struct Start {{ UWORD at, length, loop, loop_length; }} music_start[] = {{ {", ".join("{ %d, %d, %d, %d }" % r for r in struct_rows(rows))} }};
 static const UWORD music_period[] = {{ {", ".join(map(str, periods))} }};
-static const UWORD music_block[] = {{ {", ".join(map(str, offsets))} }};   // {names}
-''')
-    print(f'music: {len(bank)} bytes of samples, {len(data)} bytes of score, {len(rows)} ways to start a sample, {len(periods)} periods, {places[-1][1] * TICK:.0f} s')
+static const UWORD music_block[][{len(names)}] = {{ {", ".join("{ " + ", ".join(map(str, o)) + " }" for o in offsets)} }};   // {', '.join(pieces)}: {', '.join(f'{i} {n}' for i, n in enumerate(names))}
+'''
+    open(os.path.join(folder, 'tunes.h'), 'w').write(text)
+    print(f'music: {len(bank)} bytes of samples, {len(rows)} ways to start one, {len(periods)} periods')
 
 
 def struct_rows(rows):
@@ -93,17 +111,21 @@ def struct_rows(rows):
 
 
 # ------------------------------------------------------------------ playback
-def read(folder):
-    text = open(os.path.join(folder, 'forest.h')).read()
-    grab = lambda name: [int(v) for v in re.findall(r'\d+', re.search(name + r'\[\] = \{(.*?)\};', text)[1])]
-    s = grab('music_start')
-    return (open(os.path.join(folder, 'music.bin'), 'rb').read(), np.frombuffer(open(os.path.join(folder, 'samples.bin'), 'rb').read(), np.int8),
-            [tuple(s[i:i + 4]) for i in range(0, len(s), 4)], grab('music_period'), grab('music_block'))
+def read(folder, stage='forest'):
+    text = open(os.path.join(folder, 'tunes.h')).read()
+    part = lambda name: open(os.path.join(folder, name + '.bin'), 'rb').read()
+    grab = lambda name: [int(v) for v in re.findall(r'\d+', re.search(name + r'\[\](?:\[\d+\])? = \{(.*?)\};', text)[1])]
+    s, blocks = grab('music_start'), grab('music_block')
+    n = int(re.search(r'music_block\[\]\[(\d+)\]', text)[1])
+    k = re.search(r'\};   // (.*?):', text[text.index('music_block'):])[1].split(', ').index(stage)
+    bank, voice, at = bytearray(part('samples')), part(stage + '_voice'), int(re.search(r'VOICE_AT = (\d+)', text)[1])
+    bank[at:at + len(voice)] = voice
+    return part(stage + '_music'), np.frombuffer(bytes(bank), np.int8), [tuple(s[i:i + 4]) for i in range(0, len(s), 4)], grab('music_period'), blocks[k * n:(k + 1) * n]
 
 
-def sound(folder, order, rate=44100, over=4):
+def sound(folder, order, rate=44100, over=4, stage='forest'):
     """What the sound chip would put out, one row per channel, by following music.bin alone."""
-    data, bank, starts, periods, blocks = read(folder)
+    data, bank, starts, periods, blocks = read(folder, stage)
     fine, step = rate * over, int(rate * over * TICK)
     out = [[] for _ in range(4)]
     state = [dict(vol=0, per=400, at=0, end=2, loop=0, size=2, pos=0.0) for _ in range(4)]
@@ -166,7 +188,8 @@ def save(path, x, rate=44100):
 
 
 if __name__ == '__main__':
-    order = [int(a) for a in sys.argv[3:]] or [0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 2]
-    x, last = mix(sound(sys.argv[1], order)), sound(sys.argv[1], order[-1:]).shape[1]
+    folder, stage, out = sys.argv[1:4]
+    order = [int(a) for a in sys.argv[4:]] or [0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 2]
+    x, last = mix(sound(folder, order, stage=stage)), sound(folder, order[-1:], stage=stage).shape[1]
     x[-last:] *= np.linspace(1, 0, last)[:, None] ** 2
-    save(sys.argv[2], x)
+    save(out, x)

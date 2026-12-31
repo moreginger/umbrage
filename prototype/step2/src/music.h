@@ -1,4 +1,4 @@
-// Plays the music made by music/forest: see player.py there for the data. The work of turning notes into sound chip settings was done on the PC,
+// Plays the stage's music, made by music/build.py: see music/forest/player.py for the data. The work of turning notes into sound chip settings was done on the PC,
 // so a tick only copies what has changed. Two timers of CIA B run it: B ticks 50 times a second, whatever the screen does, and A switches new
 // samples on about 0.7 ms after they were switched off, which is how long the sound chip needs to notice.
 enum { TICK_LENGTH = 715909 / 50, OFF_LENGTH = 500 };
@@ -26,7 +26,7 @@ static void music_tick(void) {
     if (!cfg.music) goto end;
     if (music.wait) { music.wait--; goto end; }
     const UBYTE *p = music.at; UBYTE head = *p++;
-    if (head == 0xf0) { music.block = music_next(); p = music_bin + music_block[music.block]; head = *p++; }
+    if (head == 0xf0) { music.block = music_next(); p = music_bin + music_block[stage][music.block]; head = *p++; }
     music.wait = head >> 4;
     volatile struct AudChannel *a = hw.aud;
     for (UWORD bit = 1; bit < 16; bit <<= 1, a++, head >>= 1) if (head & 1) {
@@ -64,7 +64,7 @@ static void music_silence(void) { CIAB(13) = 0x7f; CIAB(14) = 0; CIAB(15) = 0; h
 static void music_resume(void) {
     (void)CIAB(13); CIAB(13) = 0x83; CIAB(6) = TICK_LENGTH & 255; CIAB(7) = TICK_LENGTH >> 8; CIAB(15) = 0x11;
 }
-static void music_play(UBYTE block) { music.at = music_bin + music_block[block]; music.wait = music.off = music.looping = 0; music.block = block; }
+static void music_play(UBYTE block) { music.at = music_bin + music_block[stage][block]; music.wait = music.off = music.looping = 0; music.block = block; }
 static void music_start_up(const UBYTE *samples, UBYTE block) {
     music_silence(); CIAA(2) |= 2; CIAA(0) |= 2;               // the power light off, and with it the sound chip's second, duller filter
     *(volatile APTR *)0x78 = (APTR)music_interrupt; *(volatile APTR *)0x70 = (APTR)mix_interrupt; music.samples = samples; music.part = music.want = block < part_of[P_MIDDLE].enter ? P_OPENING : block < part_of[P_CLOSING].enter ? P_MIDDLE : P_CLOSING; music.ticks = music.worst = 0; music.cost = 0; music_play(block);

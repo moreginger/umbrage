@@ -9,7 +9,7 @@ struct Frame { ULONG ofs; UBYTE words, h; BYTE dx, dy; };
 #include "assets.h"
 static struct Tables tables __attribute__((aligned(4)));        // of the stage that is loaded: see load.h
 _Static_assert(sizeof tables == TABLE_BYTES, "convert.py lays them out differently");
-#include "forest.h"
+#include "tunes.h"
 #include "effects.h"
 #include "stage.h"
 

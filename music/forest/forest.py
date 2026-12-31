@@ -6,7 +6,8 @@ under the tune, a richer hurdy-gurdy that is fuller still in the closing, a seco
 riff that develops, a plucked string that is in tune, more varied drums, and parts
 that can repeat for as long as the fight stays in them.
 
-Run:  python3 forest.py out-folder   (see player.py for what it writes)
+The instruments and the ways of playing them are here too, and ../village/village.py uses them.
+Run:  python3 ../build.py out-folder   (makes both pieces: see player.py for what it writes)
 """
 import os
 import sys
@@ -20,10 +21,8 @@ import instruments as ins
 import make_test_piece as tp
 import riffs
 import tune3
-import player
 
 TICKS = 7                            # ticks in a row; a tick is 1/50 s. 16 rows to a bar
-BAR = 16 * TICKS
 DRUM, TUNE, BASS, ECHO = range(4)    # sound channels: 0 and 3 are left, 1 and 2 right
 ECHO_ROWS, ECHO_LOUD = 3, .18
 
@@ -41,24 +40,38 @@ def even_turns(f, size):
     return n, 2 * round(f * n / gurdy.RATE / 2), miss(n)
 
 
-def strings(size, low, buzz):
-    """The tune's three samples: a string at the note, and one an octave below at the loudness given."""
-    names, best = gurdy.BASES, gurdy.best_loop
-    gurdy.best_loop = lambda f: even_turns(f, size)
-    high = gurdy.samples()
-    gurdy.BASES = ['C3', 'F3', 'A3']
+# From a real one, at the start of Andrey Vinogradov's "Lullaby": strings an octave apart, where the higher ones are two that are not quite in tune,
+# so they drift slowly in and out of each other. And the pitch is steady: no waver, as a key can't be shaken like a finger on a violin.
+# Matching the recording's tone as well was tried twice, brighter and darker, and lost the twang. So the tone (gurdy.TONE), the buzz and the drone are our own.
+PAIR = (0, 1.0, .115), (1, .92, .13)
 
-    def below(f):
-        n, turns, miss = even_turns(f * 2, size)
-        return n, turns // 2, miss
-    gurdy.best_loop = below
-    deep = gurdy.samples()
-    gurdy.BASES, gurdy.best_loop = names, best
+
+def string(names, size, octaves, pair=None):
+    """The three samples of one string (or a pair of them), so many octaves from the note that the loop is made for."""
+    kept = gurdy.BASES, gurdy.best_loop, gurdy.STRINGS
+
+    def loop(f):
+        n, turns, miss = even_turns(f / 2 ** octaves, size)
+        return n, round(turns * 2 ** octaves), miss
+    gurdy.BASES, gurdy.best_loop, gurdy.STRINGS = [n[0] + str(int(n[1]) + octaves) for n in names], loop, pair or kept[2]
+    out = gurdy.samples()
+    gurdy.BASES, gurdy.best_loop, gurdy.STRINGS = kept
+    return out
+
+
+def strings(size, high, low, buzz):
+    """The tune's three samples: a string at the note, a pair an octave above, and one an octave below, at the loudness given."""
+    layers = [(string(gurdy.BASES, size, 0), 1), (string(gurdy.BASES, size, 1, PAIR), high)] + ([(string(gurdy.BASES, size, -1), low)] if low else [])
     rms = lambda x: np.sqrt(np.mean(x[gurdy.ATTACK:] ** 2))
     out = []
-    for name, (_, a, _, at), (_, b, _, _) in zip(names, high, deep):
-        a, b = a / rms(a), b / rms(b)
-        x = alive(a + low * b * together(a, b, at), at, even_turns(gurdy.freq(name), size)[1] // 2)
+    for k, name in enumerate(gurdy.BASES):
+        at = layers[0][0][k][3]
+        first = layers[0][0][k][1] / rms(layers[0][0][k][1])
+        x = first
+        for layer, loud in layers[1:]:
+            y = layer[k][1] / rms(layer[k][1])
+            x = x + loud * y * together(first, y, at)
+        x = alive(x, at, even_turns(gurdy.freq(name), size)[1] // 2, .22)
         x = x / np.abs(x[at:]).max()
         out.append((rattle(np.tanh(1.1 * x), gurdy.freq(name), buzz), at))
     return out
@@ -158,21 +171,23 @@ DRUMS = {'B': 60 / 64, 'M': 44 / 64, 'K': 44 / 64}   # the loudest hits of each 
 SAMPLES = {}                         # name: (data, loop start or None)
 
 
-# The bass and the drums have chance in them. These bring back the ones that were listened to and liked.
-LIKED = dict(bass=35892066534824165416890094412449810619, drums=181854348420452607211632659619114599445)
+# The bass, the drums and the plucked string have chance in them. These bring back the ones that were listened to and liked.
+LIKED = dict(bass=35892066534824165416890094412449810619, drums=181854348420452607211632659619114599445,
+             pluck=197306847856397294087705624648480902042)
 
 
-def same_dice(name):
-    ins.rng.bit_generator.state = dict(ins.rng.bit_generator.state, state=dict(state=LIKED[name], inc=ins.rng.bit_generator.state['state']['inc']), has_uint32=0)
+def same_dice(name, dice=ins.rng):
+    dice.bit_generator.state = dict(dice.bit_generator.state, state=dict(state=LIKED[name], inc=dice.bit_generator.state['state']['inc']), has_uint32=0)
 
 
 def make_samples():
     gurdy.LEAD_VOLUME = 43
-    for voice, size, low, buzz in (('one', LONG, .25, .42), ('two', SHORT, .65, .42)):
-        for i, sample in enumerate(strings(size, low, buzz)):
+    for voice, size, high, low, buzz in (('one', LONG, .45, .25, .42), ('two', SHORT, .35, .65, .42)):
+        for i, sample in enumerate(strings(size, high, low, buzz)):
             SAMPLES[voice, i] = sample
     same_dice('bass')
     SAMPLES['bass'] = (bass(), STRIKE)
+    same_dice('pluck', rng)
     SAMPLES['pluck'] = (pluck(), None)
     same_dice('drums')
     for name, x in zip('BMK', tune3.kit()):
@@ -207,16 +222,16 @@ A_ROOTS, B_ROOTS, C_ROOTS = tune3.ROOTS, riffs.B_ROOTS, riffs.C_ROOTS
 # One letter per row, capitals are loud. B big drums, M middle drums, K rim.
 # Against the loudest hit, which is 63. While an effect plays, all hits come from a copy at half the loudness, so the soft ones here are about half too.
 HITS = {'B': ('B', 63), 'b': ('B', 31.5), 'M': ('M', 63), 'm': ('M', 26), 'K': ('K', 63), 'k': ('K', 29)}
-OPEN_1 = ['B---------------', 'B---------------', 'B---------b-----', 'B---------b---b-']
-OPEN_2 = ['B-----k---b-----', 'B-----k---b---k-', 'B-----k---b-----', 'B--k--k---b-b-k-']
-OPEN_3 = ['B---------b-----', 'B-----k---b-----', 'B---------b---b-', 'B-----k-b---b-k-']
+OPEN_1 = ['B---------------', '----------------', 'b--b------------', '--------------b-']
+OPEN_2 = ['B---------b-----', '------k-----k---', 'B---------b-----', '------k---b---k-']
+OPEN_3 = ['B--b------------', '------k---b-----', 'B--b----------b-', '------k-b---b-k-']
 WAY_IN = ['B--k--k---b-m-m-', 'B-----B-K--mM-MM']
 BEAT_A = ['B--M--B-K--mb-m-', 'B--M--B-K-mMb-mm', 'B--M--B-K--mb-m-', 'B--M-mB-K-mMbmMM']
 TURN_A = BEAT_A[:3] + ['B--B--B-mmMMMMBB']
 BEAT_B = ['B--m--B-K--Mb-m-', 'B--m--B-K-mMb-MM', 'B--m--B-K--Mb-m-', 'B--m--B-KmmMB-MM']
 TURN_B = BEAT_B[:3] + ['B--B--B-BmMMBMMM']
-BIG_1 = ['B-mM-mB-K-mMB-mm', 'BmmM-mB-KmmMBmMM', 'B-mM-mB-K-mMB-mm', 'BmmM-mB-KMmMBMMM']
-BIG_2 = BIG_1[:3] + ['B--B-MB-mmMMBMBB']
+BIG_1 = ['B-----B-K--mB-m-', 'B--m--B-KmmMBmMM', 'B-----B-K--mB-m-', 'B--m--B-KMmMBMMM']      # room under the long high notes, and busy as they fall
+BIG_2 = ['B-m---B-K-mMB-mm', 'B-mM-mB-KmmMBmMM', 'B-mM-mB-K-mMB-mm', 'B--B-MB-mmMMBMBB']
 BIG_3 = ['B-mM-mB-K-mMB-kk', 'BmmM-mB-KmmMBmMM', 'B-mM-mB-K-mMB-kk', 'BmmM-mB-KMmMBMMM']
 BIG_4 = BIG_3[:3] + ['B--B--B-BMMMBBBB']
 
@@ -234,10 +249,15 @@ HINTS_2 = [(0, 0, 'G4'), (0, 3, 'E4'), (0, 6, 'F4'), (1, 0, 'G4'), (1, 3, 'E4'),
 HINTS_3 = [(0, 0, 'D4'), (0, 2, 'F4'), (0, 4, 'E4'), (0, 6, 'G4'), (0, 8, 'F4'),
            (2, 0, 'F4'), (2, 2, 'A4'), (2, 4, 'G4'), (2, 6, 'Bb4'), (2, 8, 'A4')]
 
+# Far away, on the echo's channel: the hurdy-gurdy, hardly there, as (bar, row, note, rows). It swells and dies away again, and an effect may cut it off.
+FAR_1 = [(1, 8, 'D4', 18), (3, 2, 'C4', 13)]
+FAR_2 = [(0, 10, 'A4', 16), (2, 10, 'F4', 10), (3, 10, 'E4', 6)]
+FAR_3 = [(0, 12, 'A4', 12), (1, 10, 'Bb4', 8), (2, 12, 'A4', 16)]
+
 BLOCKS = [
-    dict(name='opening 1', roots='D2 D2 D2 C2', drums=OPEN_1, hints=HINTS_1, fade=True),
-    dict(name='opening 2', roots='D2 D2 F2 C2', drums=OPEN_2, hints=HINTS_2),
-    dict(name='opening 3', roots='D2 D2 F2 C2', drums=OPEN_3, hints=HINTS_3),
+    dict(name='opening 1', roots='D2 D2 D2 C2', drums=OPEN_1, hints=HINTS_1, fade=True, far=FAR_1),
+    dict(name='opening 2', roots='D2 D2 F2 C2', drums=OPEN_2, hints=HINTS_2, far=FAR_2),
+    dict(name='opening 3', roots='D2 D2 F2 C2', drums=OPEN_3, hints=HINTS_3, far=FAR_3),
     dict(name='way in', roots='Bb1 A1', drums=WAY_IN, swell='D4'),
     dict(name='middle A1', roots=A_ROOTS[:4], drums=BEAT_A, bass=STEADY, tune=A[:4]),
     dict(name='middle A2', roots=A_ROOTS[4:], drums=TURN_A, bass=WALK, tune=A[4:]),
@@ -251,7 +271,7 @@ BLOCKS = [
 # The order inside each part: first block when it is entered from the part before, block to go back to, last block.
 # The opening plays 1, 2, then 3, 2, 3, 2... and always leaves through the way in.
 
-LOUD = dict(tune=1.08, big=1.27, pluck=44, drone=19, middle=.80, closing=1.0, bass=31, bass_big=38)
+LOUD = dict(tune=1.08, big=1.27, pluck=44, drone=22, far=11, middle=.80, closing=1.0, bass=31, bass_big=38)
 
 
 # ------------------------------------------------------------------- playing
@@ -307,13 +327,29 @@ def put_drone(t, at, root, volume, fade, first):
     t.per[at:] = bass_period(root)
 
 
-def put_hints(t, at, hints):
-    rows = {b * 16 + r for b, r, _ in hints}
+def breathe(t, at, end, bar):
+    """The drone swells and sinks, once in every two bars, as slowly as someone asleep."""
+    t.vol[at:end] *= 1 - .3 * np.cos(np.pi * np.arange(end - at) / (2 * bar)) ** 2 * np.clip(np.arange(end - at) / (4 * TICKS), 0, 1)
+
+
+def put_far(t, at, end, notes, bar):
+    t.vol[at:end], t.go[at:end] = 0, [None] * (end - at)
+    for b, r, name, length in notes:
+        i, p = choose(name)
+        a, n = at + (b * bar + r) * TICKS, length * TICKS
+        t.go[a] = (('one', i), gurdy.ATTACK)               # past the bow's scrape: nobody is near enough to hear that
+        assert a + n <= end
+        t.per[a:end] = p
+        t.vol[a:a + n] = LOUD['far'] * np.sin(np.pi * np.arange(1, n + 1) / (n + 1)) ** .8
+
+
+def put_hints(t, at, hints, bar=16):
+    rows = {b * bar + r for b, r, _ in hints}
     for b, r, name in hints:
         for lag, loud in ((0, 1), (3, .48), (6, .24)):       # its own echoes, unless the next note comes first
-            if lag and any(b * 16 + r < q <= b * 16 + r + lag for q in rows):
+            if lag and any(b * bar + r < q <= b * bar + r + lag for q in rows):
                 break
-            a = at + (b * 16 + r + lag) * TICKS
+            a = at + (b * bar + r + lag) * TICKS
             t.go[a] = ('pluck', 0)
             t.per[a:], t.vol[a:] = tp.PERIODS[tp.note(name, tp.TUNED)], LOUD['pluck'] * loud
 
@@ -323,24 +359,21 @@ def choose(name):
     return s - gurdy.FIRST, p
 
 
-def waver(a, end, per):
-    """A slow waver on held notes, starting after four rows. It grows as the note goes on, and quickens a little."""
-    n = end - a
-    if n > 0:
-        k = np.arange(1, n + 1) // 2 * 2               # a new pitch on every second tick is smooth enough
-        per[a:end] = per[a] * (1 + .0075 * np.clip(k / 40, .35, 1) * np.sin(2 * np.pi * (k / 17 + (k / 95) ** 2))) + .5
+# Nobody plays every long note alike. Each in turn takes the next of these, which say how its loudness moves: a swell, a note that is leant on
+# and then let go, or a plain one. The pitch stays put, as it does on a real one.
+WAYS = [.07, -.16, .12, -.08]
 
 
-def press(n):
-    """How hard the wheel is turned through a note of n ticks: a push, a slight ease, then a swell if there is time."""
+def press(n, swell=.07):
+    """How hard the wheel is turned through a note of n ticks: a push, a slight ease, then a swell if there is time, or a slow release."""
     k = np.arange(n)
-    return 1 + .10 * np.exp(-k / 5) - .07 * np.exp(-((k - 16) / 9) ** 2) + .07 * np.clip((k - 24) / 40, 0, 1)
+    return 1 + .10 * np.exp(-k / 5) - .07 * np.exp(-((k - 16) / 9) ** 2) + swell * np.clip((k - 24) / 40, 0, 1)
 
 
 def put_tune(t, notes, delay, loud):
     """notes: (row, name, length, stroke, voice, volume), with rows counted from the start of the piece."""
     echo = loud < 1
-    end, last, used = -1, None, None
+    end, last, used, held = -1, None, None, 0
     for r, name, length, stroke, voice, volume in notes:
         a, stop = (r + delay) * TICKS, (r + delay + length) * TICKS
         if a >= len(t.vol):
@@ -356,12 +389,13 @@ def put_tune(t, notes, delay, loud):
         v = volume * QUIET[s] * loud
         t.per[a:], t.vol[a:stop] = p, v
         stop_here = min(stop, len(t.vol))
+        swell = WAYS[held % len(WAYS)]
+        held += length >= 6
         if not echo:
-            t.vol[a:stop_here] = v * press(stop - a)[:stop_here - a]
+            t.vol[a:stop_here] = v * press(stop - a, swell)[:stop_here - a]
             v = t.vol[stop_here - 1]
-            if t.go[a] and t.go[a][1] == 0:            # a new stroke starts a shade flat, and is in tune three ticks later
-                t.per[a:a + 3] = np.round(p * np.array([1.007, 1.004, 1.002]))[:len(t.per) - a]
-        waver(a + 4 * TICKS, stop_here, t.per)
+        if not echo and t.go[a] and t.go[a][1] == 0:       # a new stroke starts a shade flat, and is in tune three ticks later
+            t.per[a:a + 3] = np.round(p * np.array([1.007, 1.004, 1.002]))[:len(t.per) - a]
         t.per[min(stop, len(t.per)):] = p
         fall = np.arange(1, max(1, len(t.vol) - stop) + 1)
         t.vol[stop:] = np.maximum(0, v - (.4 if echo else 1.7) * fall)[:max(0, len(t.vol) - stop)]
@@ -371,50 +405,56 @@ def put_tune(t, notes, delay, loud):
 QUIET = {}
 
 
-def play():
-    """The whole piece once through, in the order the blocks are listed. Returns the tracks and each block's place."""
+def balance():
+    """Makes the samples, and works out how loud each of the hurdy-gurdy's has to be played."""
     make_samples()
     rms = {k: power(k) for k in SAMPLES if k[0] in ('one', 'two')}
     least = min(rms.values())
     for k, v in rms.items():
         QUIET[k] = 41 * least / v
-    places, at = [], 0
-    for b in BLOCKS:
-        n = len(b['drums']) * BAR
+
+
+def play(blocks, rows=16, put_echo=lambda t, notes, bells: put_tune(t, notes, ECHO_ROWS, ECHO_LOUD)):
+    """The whole piece once through, in the order the blocks are listed. Returns the tracks and each block's place. rows: how many to a bar.
+    put_echo gets the notes of the tune, and the bells as (row, note, loudness), with rows counted from the start of the piece."""
+    bar, places, at = rows * TICKS, [], 0
+    for b in blocks:
+        n = len(b['drums']) * bar
         places.append((at, at + n))
         at += n
     drum, tune, bas, echo = tracks = [Track(at) for _ in range(4)]
-    notes = []
-    for i, (b, (at, end)) in enumerate(zip(BLOCKS, places)):
-        roots = b['roots'].split() if isinstance(b['roots'], str) else b['roots']
-        following = BLOCKS[(i + 1) % len(BLOCKS)]['roots']
-        following = following.split() if isinstance(following, str) else following
+    notes, bells = [], []
+    names = lambda b: b['roots'].split() if isinstance(b['roots'], str) else b['roots']
+    for i, (b, (at, end)) in enumerate(zip(blocks, places)):
+        roots, following = names(b), names(blocks[(i + 1) % len(blocks)])
         big = b.get('big')
         level = LOUD['closing'] if big else LOUD['middle'] if b.get('tune') else 1
         for k, (root, hits) in enumerate(zip(roots, b['drums'])):
-            put_drums(drum, at + k * BAR, hits, level)
+            assert len(hits) == rows, (b['name'], hits)
+            put_drums(drum, at + k * bar, hits, level)
             if 'bass' in b:
-                put_bass(bas, at + k * BAR, root, (roots + following[:1])[k + 1], b['bass'], LOUD['bass_big'] if big else LOUD['bass'])
+                put_bass(bas, at + k * bar, root, (roots + following[:1])[k + 1], b['bass'], LOUD['bass_big'] if big else LOUD['bass'])
             else:
-                put_drone(bas, at + k * BAR, root, LOUD['drone'], b.get('fade') and k == 0, k == 0)
+                put_drone(bas, at + k * bar, root, LOUD['drone'], b.get('fade') and k == 0, k == 0)
+        if 'bass' not in b and 'swell' not in b:
+            breathe(bas, at, end, bar)
         if 'hints' in b:
-            put_hints(tune, at, b['hints'])
+            put_hints(tune, at, b['hints'], rows)
         if 'swell' in b:                         # the hurdy-gurdy grows out of nothing, up to the tune's own loudness
             s, p = choose(b['swell'])
             tune.go[at] = (('one', s), 0)
             n = end - at
             tune.vol[at:end] = np.minimum(1, np.linspace(.04, 1.25, n)) * QUIET['one', s]
             tune.per[at:end] = p
-            waver(at + TICKS, end, tune.per)
         if 'tune' in b:
-            for k, bar in enumerate(hooks.read('\n'.join(b['tune']))):
-                for r, name, length, stroke in bar:
-                    notes.append((at // TICKS + k * 16 + r, name, length, stroke, 'two' if big else 'one', LOUD['big' if big else 'tune']))
+            for k, line in enumerate(hooks.read('\n'.join(b['tune']))):
+                assert all(r + length <= rows for r, _, length, _ in line), b['name']
+                for r, name, length, stroke in line:
+                    notes.append((at // TICKS + k * rows + r, name, length, stroke, 'two' if big else 'one', LOUD['big' if big else 'tune']))
+        bells += [(at // TICKS + k * rows + r, name, loud) for k, r, name, loud in b.get('bells', [])]
     put_tune(tune, notes, 0, 1.0)
-    put_tune(echo, notes, ECHO_ROWS, ECHO_LOUD)
+    put_echo(echo, notes, bells)
+    for b, (at, end) in zip(blocks, places):     # after the tune's echo, which would silence them
+        if 'far' in b:
+            put_far(echo, at, end, b['far'], rows)
     return tracks, places
-
-
-if __name__ == '__main__':
-    tracks, places = play()
-    player.write(sys.argv[1], tracks, places, SAMPLES, BLOCKS, (1, MUSIC, MUSIC, MUSIC))

@@ -5,9 +5,9 @@ enum { FOREST, VILLAGE, STAGES };
 #define STAGE FOREST                                              // where the game starts. To try the other one: F7, or make EXTRA=-DSTAGE=1
 #endif
 static UWORD stage = STAGE;
-static const struct Place { UWORD sector, sections, tiles, back_h; ULONG packed, at_tiles, at_back, at_tables, at_map; } places[STAGES] = {
-    { SECTOR_FOREST, FOREST_SECTIONS, FOREST_TILES, FOREST_BACK_H, PACKED_FOREST, AT_FOREST_TILES, AT_FOREST_BACK, AT_FOREST_TABLES, AT_FOREST_MAP },
-    { SECTOR_VILLAGE, VILLAGE_SECTIONS, VILLAGE_TILES, VILLAGE_BACK_H, PACKED_VILLAGE, AT_VILLAGE_TILES, 0, AT_VILLAGE_TABLES, AT_VILLAGE_MAP }
+static const struct Place { UWORD sector, sections, tiles, back_h; ULONG packed, at_tiles, at_back, at_tables, at_map, at_music, at_voice; } places[STAGES] = {
+    { SECTOR_FOREST, FOREST_SECTIONS, FOREST_TILES, FOREST_BACK_H, PACKED_FOREST, AT_FOREST_TILES, AT_FOREST_BACK, AT_FOREST_TABLES, AT_FOREST_MAP, AT_FOREST_MUSIC, AT_FOREST_VOICE },
+    { SECTOR_VILLAGE, VILLAGE_SECTIONS, VILLAGE_TILES, VILLAGE_BACK_H, PACKED_VILLAGE, AT_VILLAGE_TILES, 0, AT_VILLAGE_TABLES, AT_VILLAGE_MAP, AT_VILLAGE_MUSIC, AT_VILLAGE_VOICE }
 };
 #define MOST(a, b) ((a) > (b) ? (a) : (b))
 enum { MAP_WORDS = MOST(FOREST_SECTIONS, VILLAGE_SECTIONS) * SECTION_COLS * MAP_ROWS, FIRST_SECTOR = 32 * 11, STAGE_SECTOR = FIRST_SECTOR + HINT_SECTORS + TITLE_SECTORS, BACK_ROW = 92, SMOKE_ROW = 100, SMOKE_ROWS = 152, SMOKE_BYTES = SMOKE_ROW * SMOKE_ROWS, SMOKE_GAP = 8 };   // the forest's back layer is widened to 92 bytes a row, so it can wrap
@@ -69,7 +69,7 @@ static void load_hints(UWORD pages, UWORD n) {                   // and the titl
 static UWORD half_flip(UWORD x) { x = x >> 8 | x << 8; return (x >> 4 & 0x0f0f) | (x << 4 & 0xf0f0); }   // the beast is kept half flipped: see "Flipping" in Technical
 static void half_flip_all(UBYTE *d, ULONG bytes) { UWORD *p = (UWORD *)d; for (UWORD n = bytes >> 1; n; n--, p++) *p = half_flip(*p); }
 static void go(UWORD sector, ULONG bytes) { while (disk.busy) {} disk_start(STAGE_SECTOR + sector, bytes, packed); }   // one after another, all to the same place
-static SMALL void load_shared(void) {                           // the sound, the heroine, the beast, her brother and the music
+static SMALL void load_shared(void) {                           // the sound, the heroine, the beast and her brother
     UBYTE *work = packed + ((PACKED_2 + 1023) & ~511);
     enum { FREE_TO = 0x80000 - SOUND_BYTES - BEAST_BYTES - 72, WORK = PACKED_AT + PACKED_2 + 1024 };
     _Static_assert(PACKED_AT + PACKED_1 + 1024 + ALL_LINES * 4UL <= 0x80000 - SOUND_BYTES - 8 && PACKED_AT + PACKED_1 + 1024 + UNSOUND_WORK <= 0x80000 - SOUND_BYTES - 8 && PACKED_2 < PACKED_1 && WORK + BEAST_BYTES <= FREE_TO && WORK + BROTHER_BYTES <= FREE_TO, "no room to unpack");
@@ -84,7 +84,6 @@ static SMALL void load_shared(void) {                           // the sound, th
     go(SECTOR_2, PACKED_2); heroine(hero_left_bin, hero_bin, (ULONG *)after);
     unpack(packed + AT_BEAST, work); figures(work, chip_beast, beast_size, sizeof beast_size / 2); half_flip_all(chip_beast, beast_frames[BF_STICK].ofs);   // but not what it throws: that is drawn as it is
     unpack(packed + AT_BROTHER, work); figures(work, brother_mem, brother_size, BROTHER_FRAMES);
-    unpack(packed + AT_MUSIC, music_bin);
 }
 static SMALL void load_stage(UWORD first, UWORD asks) {          // first: what the stages share has to be loaded too. asks: waits for fire at the end
     UWORD start = fields; if (!spinning) disk_on(); spinning = 1; if (first) load_shared();
@@ -100,6 +99,7 @@ static SMALL void load_stage(UWORD first, UWORD asks) {          // first: what 
     else { UBYTE *d = chip_beast - BEAST_VILLAGE_BYTES; unpack(packed + AT_VILLAGE_MORE, work); figures(work, d, village_more_size, sizeof village_more_size / 2); half_flip_all(d, beast_frames[BF_FLY].ofs - beast_frames[BF_SKIM].ofs);
         unpack(packed + AT_VILLAGE_FOG, work); d = (UBYTE *)fog_bin; for (UWORD i = 0; i < FOG_BYTES / 4; i++) for (UWORD k = 0; k < 4; k++) *d++ = work[k * (FOG_BYTES / 4) + i]; }
     unpack(packed + p->at_tables, (UBYTE *)&tables);
+    unpack(packed + p->at_music, music_bin); unpack(packed + p->at_voice, chip_samples + VOICE_AT);   // its own music, and the one sample that only it has
     unpack(packed + p->at_map, work); n = p->sections * (SECTION_COLS * MAP_ROWS); for (UWORD i = 0; i < n; i++) map_bin[i] = work[i] << 8 | work[i + n];
     while (disk.busy) {}
     disk_off(); spinning = 0; loading.ms = (ULONG)(UWORD)(fields - start) * 1000 / 60; loading.errors = disk.errors;
