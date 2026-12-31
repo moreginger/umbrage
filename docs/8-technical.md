@@ -133,7 +133,7 @@ The machine has no hardware flip, so facing the other way costs either memory or
 - **Back layer:** a repeating picture that scrolls more slowly and needs almost no drawing. In the forest it is 384 pixels wide, so its trees are slow to repeat, and it scrolls at a quarter of the ground's speed. The colour behind it is the sky's. *(Proposed)* It can change between the opening, middle and closing sections, to bring the destination into view.
 - **The sky stays fixed to the screen.**
 - **The village must fit in one screen height,** rooftops included, and the tower is one screen wide.
-- *(Proposed)* The camera drifts gently instead of copying every jump, so aiming stays comfortable.
+- **The camera doesn't copy her every jerk.** It follows her running exactly. When something else moves her, such as catching a ledge, climbing, pulling her brother up, a hit or a wall, it glides after her. It also starts and stops gently when it leans, and when it rises with her. Before 2026-12-31 a caught ledge could move the whole picture 12 pixels in one update.
 - **The view leans towards the beast and towards her aim.** The settings are above `camera` in [`main.c`](../prototype/step2/src/main.c).
 
 ### The copper list

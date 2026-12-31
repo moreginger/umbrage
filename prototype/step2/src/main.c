@@ -766,28 +766,53 @@ static void actor(struct Actor *a, UWORD who) {               // 1 beast, 2 brot
 }
 // The view keeps her and the beast in the picture, with room to shoot at it. "look" is how far ahead of her its middle is.
 enum { AHEAD = 24, SHARE = 45, SIGHT = 88, SEEN = 235, LOST = 275 };        // with no beast about, she sees a little more ahead. SHARE: the most the view gives up to the beast while she moves, and SIGHT while she aims or stands to face it. Beyond LOST it is let go, and nearer than SEEN picked up again
-static WORD look, climbed;                // climbed: how far the view has gone up with the road. UNDER: how much more of the wall under the street the village shows than the forest does of its earth, for the cellars
+// The view doesn't copy her every jerk. Below, in sixteenths of a pixel for each update:
+enum { VIEW_GAIN = 20, SLACK_GAIN = 3, SLACK_TOP = 40, SLACK_MOST = PX(48),  // how fast it takes up a change of her speed. When she is moved by something else, such as a climb or a pull, it lets her go ahead, by SLACK_MOST at most, and then makes that up
+    LOOK_GAIN = 8, LOOK_TOP = PX(2), AIM_TOP = PX(5), FIGHT_TOP = PX(5),     // how fast it starts to look elsewhere, and how fast it then goes, also while she aims and in the long fights
+    HOP_GAIN = 4, HOP_TOP = PX(1.5), HOP_LEAST = PX(1) };                    // how it goes up and down with her. Its last steps are a pixel in every update, as each costs less if the next follows at once
+static struct Glide { WORD last, speed, slack, makes_up, looks, look, hop, hops, part; UWORD held; } glide;   // look: how far ahead of her the middle of the view is. slack: how far the view is ahead of where it would be if it copied her
+INLINE WORD ease(WORD speed, WORD far, WORD top, WORD gain) { far = (WORD)(far * 3) >> 4; return toward(speed, far > top ? top : far < -top ? -top : far, gain); }   // the next speed of something that is this far from where it should be. It starts and stops gently
+static WORD climbed;                      // how far the view has gone up with the road. UNDER: how much more of the wall under the street the village shows than the forest does of its earth, for the cellars
+static SMALL void view_starts(WORD ahead) { memset(&glide, 0, sizeof glide); glide.look = ahead * 16; glide.last = (WORD)her.x; view_x = (WORD)(her.x >> 4) + ahead - 160; }
 // The layer has 32 lines more than the picture, so its first can stay as it is while the view moves by up to 32
 static WORD first_row(WORD now, WORD y) { while (y < now) now -= 16; while (y > now + 31) now += 16; return now; }
 static void camera(struct View *v) {
-    static UWORD held; WORD d = (WORD)(foe.x >> 4) - (WORD)(her.x >> 4), far = d < 0 ? -d : d, want = her.left ? -AHEAD : AHEAD, speed = 2;
-    if (!foe.here || far > LOST) held = 0; else if (far < SEEN) held = 1;
+    register struct Glide *g = &glide; __asm__("" : "+a"(g));               // through a register the settings are quicker to reach, and GCC would undo that if it knew
+    const LONG x = her.x; const WORD me = x >> 4, vx = her.vx; WORD d = (WORD)(foe.x >> 4) - me, far = d < 0 ? -d : d, want = her.left ? -AHEAD : AHEAD, top = LOOK_TOP; UWORD mode = her.mode;
+    if (!foe.here || far > LOST) g->held = 0; else if (far < SEEN) g->held = 1;
     if (rules.state == R_LAST) want = -AHEAD;
-    else if (her.mode == M_CHARGE || her.mode == M_SHOT) { want = her.left ? -SIGHT : SIGHT; speed = 4; }   // an angled shot goes about 230 pixels
-    else if (held) {
-        UWORD still = her.vx < 16 && her.vx > -16 && her.left == (d < 0); WORD most = still ? SIGHT : SHARE;   // her back is to it: she needs to see what she is running into
+    else if (mode == M_CHARGE || mode == M_SHOT) { want = her.left ? -SIGHT : SIGHT; top = AIM_TOP; }   // an angled shot goes about 230 pixels
+    else if (g->held) {
+        UWORD still = vx < 16 && vx > -16 && her.left == (d < 0); WORD most = still ? SIGHT : SHARE;   // her back is to it: she needs to see what she is running into
         want = d >> 1; if (want > most) want = most; else if (want < -most) want = -most;
     }
-    if (her.mode != M_STRIKE && her.mode != M_HIT) look = toward(look, want, speed);
+    const WORD moved = (WORD)x - g->last; g->last = x; WORD speed = g->speed, slack = g->slack, back = g->makes_up;
     UWORD at_gate = siege.state == S_WINDS; if (rules.fight == FIGHTING || at_gate) {
-        const WORD last = at_gate ? GATE_VIEW : FIGHT_VIEW, first = at_gate ? GATE_BACK : FIGHT_BACK; WORD me = her.x >> 4, to = foe.here ? me + (d >> 1) - 160 : me - 160; if (to > me - 40) to = me - 40; if (to < me - 280) to = me - 280; if (to > last) to = last; if (to < first) to = first;
-        view_x = toward(view_x, to, 4); look = view_x + 160 - me;
-    } else view_x = (WORD)(her.x >> 4) + look - 160;   // the view stays near the cave in the long fight, and moves on from there afterwards
-    if (stage == VILLAGE && view_x > GATE_VIEW) view_x = GATE_VIEW;
-    v->x = view_x; WORD h = ((her.h >> 4) - ground_at((WORD)(her.x >> 4))) >> 2; if (h < 0) h = 0;
-    if (stage == FOREST && h > 8) h = 8; v->hop = 16 - h; v->y = v->hop + ABOVE + MAP_PAD; if (stage == VILLAGE) { WORD to = ground_at(v->x + 160), far = to - climbed; climbed = far > 24 || far < -24 ? to : toward(climbed, to, 2); // It rises with her up to the roofs, by RISES at most. The map's top is nearer on the hill, so there and at the tower it rises by 8
+        const WORD last = at_gate ? GATE_VIEW : FIGHT_VIEW, first = at_gate ? GATE_BACK : FIGHT_BACK; WORD to = foe.here ? me + (d >> 1) - 160 : me - 160; if (to > me - 40) to = me - 40; if (to < me - 280) to = me - 280; if (to > last) to = last; if (to < first) to = first;
+        WORD goes = ease(speed + g->looks + back, (to - view_x) << 4, FIGHT_TOP, LOOK_GAIN), part = g->part + goes; view_x += part >> 4; part &= 15; g->part = part;
+        g->speed = speed = toward(speed, vx, VIEW_GAIN); g->look = (WORD)(((LONG)(view_x + 160) << 4) + part - x); g->slack = g->makes_up = 0; g->looks = goes - speed;
+    } else {   // the view stays near the cave in the long fight, and moves on from there afterwards
+        if (slack | back || moved != vx || (UWORD)(vx - speed + VIEW_GAIN) > VIEW_GAIN * 2) {   // otherwise it simply goes along with her, as it mostly does
+            speed = toward(speed, vx, VIEW_GAIN); slack += speed - moved; WORD to = -slack >> 4; back = toward(back, to > SLACK_TOP ? SLACK_TOP : to < -SLACK_TOP ? -SLACK_TOP : to, SLACK_GAIN); slack += back;
+            if (slack > SLACK_MOST) slack = SLACK_MOST; else if (slack < -SLACK_MOST) slack = -SLACK_MOST;
+            else if (slack < 16 && slack > -16 && back < 4 && back > -4 && speed == vx) slack = toward(slack, back = 0, 1);
+            g->slack = slack; g->makes_up = back; g->speed = speed;
+        } else g->speed = vx;
+        WORD look = g->look, looks = g->looks; if (mode == M_STRIKE || mode == M_HIT) want = look >> 4;
+        want = (want << 4) - look; if (looks || (UWORD)want > 5) { g->looks = looks = ease(looks, want, top, LOOK_GAIN); g->look = look += looks; }
+        WORD to = (WORD)((x + (look + slack + 8)) >> 4) - 160;
+        if (stage == VILLAGE) { WORD was = view_x, most = was + ((GATE_VIEW - was + 3) >> 2); if (to > most) { g->look = look - ((to - most) << 4); to = most; } }   // it slows down before the last place it can go
+        view_x = to;
+    }
+    v->x = view_x; WORD h = ((her.h >> 4) - ground_at(me)) >> 2, high = stage == FOREST ? 8 : RISES, hop = g->hop; if (h < 0) h = 0; if (h > high) h = high;
+    WORD rise = (h << 4) - hop; if (rise) {
+        WORD hops = g->hops; if (rise <= HOP_LEAST && rise >= -HOP_LEAST) { hop += rise; hops = 0; }
+        else { WORD to = (WORD)(rise * 3) >> 4; if (rise > 0) { if (to < HOP_LEAST) to = HOP_LEAST; else if (to > HOP_TOP) to = HOP_TOP; } else if (to > -HOP_LEAST) to = -HOP_LEAST; else if (to < -HOP_TOP) to = -HOP_TOP; hops = toward(hops, to, HOP_GAIN); hop += hops; }
+        g->hops = hops; g->hop = hop; h = (hop + 8) >> 4; if (h < 0) h = 0; if (h > high) h = high;
+    }
+    v->hop = 16 - h; v->y = v->hop + ABOVE + MAP_PAD; WORD road = 0; if (stage == VILLAGE) { WORD to = road = ground_at(v->x + 160), far = to - climbed; climbed = far > 24 || far < -24 ? to : toward(climbed, to, 2); // It rises with her up to the roofs, by RISES at most. The map's top is nearer on the hill, so there and at the tower it rises by 8
         WORD most = 16 + ABOVE + UNDER + MAP_PAD - climbed - 4; if (most > RISES) most = RISES; if (h > most) h = most; v->hop = 16 - h; v->y = v->hop + ABOVE + UNDER + MAP_PAD - climbed; }   // the edge of the street stays where it is on the screen
-    v->back_x = v->x >> 2; if (stage == FOREST) v->back_x %= BACK_W; v->back_y = ABOVE + (v->hop >> 1); v->front_y = v->y - MAP_PAD; if (stage == VILLAGE) v->front_y += ground_at(v->x + 160);
+    v->back_x = v->x >> 2; if (stage == FOREST) { static WORD from; WORD at = v->back_x - from; while (at >= BACK_W) { at -= BACK_W; from += BACK_W; } while (at < 0) { at += BACK_W; from -= BACK_W; } v->back_x = at; }   // what is left over after dividing by BACK_W, without the slow division v->back_y = ABOVE + (v->hop >> 1); v->front_y = v->y - MAP_PAD; v->front_y += road;
 }
 
 // ---- input --------------------------------------------------------------------------------------------
@@ -873,7 +898,7 @@ static SMALL void setup(void) {
     for (UWORD i = 0; i < 32; i++) hw.color[i] = 0;
     for (UWORD i = 0; i < 7; i++) hw.color[i + 1] = pal_front[i];
     for (UWORD i = 0; i < 15; i++) hw.color[i + 17] = pal_hero[i];
-    memset(&her, 0, sizeof her); memset(shots, 0, sizeof shots); memset(sticks, 0, sizeof sticks); gale.life = 0; memset(&foe, 0, sizeof foe); memset(&bro, 0, sizeof bro); flash = 0; look = AHEAD;
+    memset(&her, 0, sizeof her); memset(shots, 0, sizeof shots); memset(sticks, 0, sizeof sticks); gale.life = 0; memset(&foe, 0, sizeof foe); memset(&bro, 0, sizeof bro); flash = 0;
     if (stage == VILLAGE) { embers_start(); }
     rules_start(); her.x = PX(1) * (START * 256L + (stage == VILLAGE && !cfg.spare ? -86 : 80));   // in the village, before the grain store
 #ifdef BOT
@@ -889,8 +914,9 @@ static SMALL void setup(void) {
     if (rules.on) {                                              // in the forest the beast is already there, behind them, roaring
         her.x += PX(1) * 56L; her.h = floor_under(her.x >> 4, 127) << 4; mind_starts(her.x - PX(1) * 110L); lad_starts(her.x + PX(1) * 48L);
         if (stage == VILLAGE) { rules.gone = QUIET; foe.x = her.x - PX(1) * 900L; }   // nowhere to be seen for a while
-        else { mind.edge = ROARS; go_to(B_ROAR); foe.left = mind.left = 0; foe.frame = BF_ROAR; look = -SHARE; }
+        else { mind.edge = ROARS; go_to(B_ROAR); foe.left = mind.left = 0; foe.frame = BF_ROAR; }
     }
+    view_starts(rules.on && stage == FOREST ? -SHARE : AHEAD);
 }
 
 // ---- results page ---------------------------------------------------------------------------------------

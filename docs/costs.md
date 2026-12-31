@@ -52,6 +52,8 @@ One update is 1/30 of a second, or about 239,000 cycles. This is the demo of eac
 | Logic and controls, with what the beast and her brother do | 6.0% | 13.0% | 6.6% | 12.3% |
 | **Total** | **47.2%** | **86.7%** | **58.1%** | **100.2%** |
 
+**The gliding camera costs nothing on balance,** measured on 2026-12-31 in the demo of each stage. The gliding took 0.9% of an update at first, and about 0.4 once it skipped its sums whenever nothing needs smoothing. Time saved elsewhere in the camera makes up for the rest: the forest went from 30.07% to 29.98, and the village from 40.67 to 40.66.
+
 **Lending two of her sprites to her brother takes 1.2 to 1.5% of an update,** and 3% in the longest one. Showing her with four sprites instead of six takes 0.2%. In three long runs by the test player in the village, 14 of 21,100 updates were late, against 10 of 21,600 without the lending. The forest's figures are from 2026-12-27, and the village's from 2026-12-28.
 
 **What the crossing costs,** measured on 2026-12-28 against the long background that it replaced: the village's demo went from 51.6% of an update to 58.1, and games by the test player from about 61 to 66. Most of it is because the screen has six bitplanes from line 111 down instead of only near the houses, which slows down everything that runs meanwhile. The rest is the copper list, with the smoke, and the river. In three long runs by the test player, none of 17,508 updates was late, and 2 were drawn too late. With earlier versions of the same day it was none or one.
