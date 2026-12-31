@@ -21,6 +21,7 @@ BEAST = [(24, 1050), (24, 600), (66, 575), (72, 520), (96, 460), (128, 402), (15
 SHOULDER = [(186, 628), (385, 640), (400, 660), (350, 745), (418, 760), (418, 850), (380, 930), (150, 930), (186, 740), (150, 690)]
 
 BANDAGE = [((933, 889), (962, 894)), ((928, 904), (952, 914))]                    # on his leg: the lines are too thin to survive, so these are thicker
+GRASS = [((370, 934), (375, 940)), ((383, 927), (378, 939)), ((391, 930), (384, 940)), ((415, 946), (421, 953)), ((430, 939), (425, 952)), ((439, 942), (430, 953))]      # by the beast's foot: the same
 
 def blur(a, r):
     n = int(r*3+1); k = np.exp(-np.arange(-n, n+1)**2/(2*r*r)); k /= k.sum(); a = np.asarray(a, np.float32)
@@ -54,9 +55,10 @@ def full(a, fill): out = np.full((H, W), fill, np.float32); out[FY:FY+FH, FX:FX+
 
 def source():
     g = np.asarray(Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'flight-at-dusk.jpg')).convert('L')).astype(np.float32)
-    m = blur(g, 1.3) > 112; dust = spots(m, 110); dust[800:855, 675:765] = 0; m &= ~dust;      # but not the thin clouds over the sun
+    m = blur(g, 1.3) > 112; dust = spots(m, 110); dust[800:855, 675:765] = 0; m &= ~dust      # but not the thin clouds over the sun
     m |= spots(~m, 40); im = Image.fromarray((m*255).astype(np.uint8)); d = ImageDraw.Draw(im)
     for q in BANDAGE: d.line(q, 0, 4)
+    for q in GRASS: d.line(q, 255, 3)
     return np.asarray(im) > 127
 def grow(m, r): return np.asarray(Image.fromarray((m*255).astype(np.uint8)).filter(ImageFilter.MaxFilter(2*r+1))) > 0
 
