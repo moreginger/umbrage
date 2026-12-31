@@ -24,7 +24,7 @@ enum { TUNE_AT = 1050, BELLS_AT = 2120 };                       // the village's
 static UWORD tune_at(WORD x) { return x >= BELLS_AT ? P_CLOSING : x >= TUNE_AT || stable.state ? P_MIDDLE : P_OPENING; }
 static UWORD rules_step(void) {                                 // every update. True when the stage is over
     WORD he = lad.x >> 4, she = her.x >> 4; UWORD now = slot_third((UWORD)she >> 8); rules.time++; if (rules.flare) rules.flare--;
-    if (!waits_for_him()) rules.lies = 0; else if (++rules.lies > LIES_MOST) { rules.lies = 0; if (rules.torch) { mind.scared = 1; rules.scares++; torch_strikes(foe.x >> 4); } else { cue(C_STRUCK); rules.state = R_LOST; rules.time = 0; lad.state = R_DOWN; lad.at = 0; } }
+    if (!waits_for_him()) rules.lies = 0; else if (++rules.lies > LIES_MOST) { rules.lies = 0; if (rules.torch) { mind.scared = 1; rules.scares++; torch_strikes(foe.x >> 4); } else { cue(C_STRUCK); rules.state = R_LOST; rules.time = 0; lad_drops(1); } }
 #ifdef BOT
     if (rules.lies && !(rules.lies & 3) && fall_n < 60) { volatile WORD *q = fall_log[fall_n++]; q[0] = rules.lies; q[1] = she; q[2] = he; q[3] = lad.state * 100 + lad.waits * 10 + lad.blocked; q[4] = mind.x >> 4; q[5] = mind.state; q[6] = mind.over; q[7] = bro.frame % BROS; }
 #endif

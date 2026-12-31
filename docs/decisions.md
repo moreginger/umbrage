@@ -224,6 +224,8 @@
 | 2026-12-31 | If he was hurt at the end of a stage, his torch starts the next one with 2 strikes instead of 3 | Tim's request. How a stage was played should matter in the next |
 | 2026-12-31 | Her brother stays away from the beast instead of following her to it, above all out of the picture | Tim's request. When she fought it from the left he walked right up to it from the other side |
 | 2026-12-31 | She can leave her brother behind. He stops, an arrow points back to him, and the beast's next visit costs him a strike of the torch if she isn't back in time. Tim chose this over losing him at once, and over keeping the limit | A tester kept running into the limit, which felt like a wall |
+| 2026-12-31 | Her brother is redrawn at 39 pixels, as a village lad: cream shirt with rolled sleeves, brown jerkin, plum trousers and scarf, a bandage and brown boots. The sunlit edge on his legs is bright. All of him is always blitted, with two joined sprites on top when his sister can spare them | He had her dress colours on his legs, and a round head from an older sort of game. The plum is also the colour of dark walls and trunks, and his legs vanished there without the edge |
+| 2026-12-31 | He falls on his back, away from the beast, then sits up. He walks low through tunnels and waits on one knee. Drawn by hand, not from a generated body | Tim's choice. He should face the beast as it hits him. The generated body was not clearly better at this size |
 
 ## Open
 

@@ -16,7 +16,7 @@
 |---|---|---|
 | Heroine's run | Done, **without** the generator | Her standing foot slid, see step 1. Her own skeleton could fix that |
 | Heroine's body | Tried and dropped | She already has a skeleton in depth, and Tim is happy with her. Only one turned pose gained |
-| Brother | Still open | He is being redrawn at 39 pixels anyway, with a new crouch and a fall |
+| Brother | Tried 2026-12-31, dropped | The body was not clearly better than drawing at 39 pixels. He is drawn by hand, in `art/brother/brother.py` |
 | Beast | No | The generator only makes humans |
 
 ## What helped in Tide Sentinel, and what didn't

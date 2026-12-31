@@ -54,7 +54,7 @@ One update is 1/30 of a second, or about 239,000 cycles. This is the demo of eac
 
 **The gliding camera costs nothing on balance,** measured on 2026-12-31 in the demo of each stage. The gliding took 0.9% of an update at first, and about 0.4 once it skipped its sums whenever nothing needs smoothing. Time saved elsewhere in the camera makes up for the rest: the forest went from 30.07% to 29.98, and the village from 40.67 to 40.66.
 
-**Lending two of her sprites to her brother takes 1.2 to 1.5% of an update,** and 3% in the longest one. Showing her with four sprites instead of six takes 0.2%. In three long runs by the test player in the village, 14 of 21,100 updates were late, against 10 of 21,600 without the lending. The forest's figures are from 2026-12-27, and the village's from 2026-12-28.
+**Lending two of her sprites to her brother takes 1.2 to 1.5% of an update,** and 3% in the longest one. Showing her with four sprites instead of six takes 0.2%. In three long runs by the test player in the village, 14 of 21,100 updates were late, against 10 of 21,600 without the lending. The forest's figures are from 2026-12-27, and the village's from 2026-12-28. The new brother of 2026-12-31 changed nothing: the demo takes 42.0% of an update in the forest and 52.3% in the village, within 0.1 of before.
 
 **What the crossing costs,** measured on 2026-12-28 against the long background that it replaced: the village's demo went from 51.6% of an update to 58.1, and games by the test player from about 61 to 66. Most of it is because the screen has six bitplanes from line 111 down instead of only near the houses, which slows down everything that runs meanwhile. The rest is the copper list, with the smoke, and the river. In three long runs by the test player, none of 17,508 updates was late, and 2 were drawn too late. With earlier versions of the same day it was none or one.
 
@@ -141,7 +141,7 @@ The table of jobs above is from before all of this. To make a new one, every job
 
 ## Program
 
-**145,540 bytes, of 176,128 at most,** on 2026-12-30, with the reworked beast, the fight at the stable and the racing skull. Taking out the falling lamps and the steering of arrows saved 0.8 KB, and the fog under the skull took 2.7. The village's doors, gate fight and new moves took 11.9 KB of it, and its slopes, the glow and the long background about 4. The crossing, in place of that background, is 1.8 KB shorter. It has the code of both stages. Each stage's tables, 17 KB for the forest with its grass and about 17 for the village with its background, are loaded with its art. The title, credits and loading screen take 2.6 KB of it. The title's picture is on the disk, 14.6 KB packed, and is only in memory while it is shown. The boot block loads it in one piece at `0x54000`, below its own stack, so this is the limit on new code. Its tables count too. The lines of the beast's, her brother's and the flame's sprites used to be part of it, and are now loaded from the disk with the stage. It has only been tried in the emulator, with Kickstart 1.2, 1.3, 2 and 3.1. The boot block itself is 458 bytes, of 1,024 at most, with the [check for the wrong kind of Amiga](8-technical.md#the-wrong-kind-of-amiga).
+**152,660 bytes, of 176,128 at most,** on 2026-12-31, of which the new brother added about 1 KB. It was 145,540 on 2026-12-30, with the reworked beast, the fight at the stable and the racing skull. Taking out the falling lamps and the steering of arrows saved 0.8 KB, and the fog under the skull took 2.7. The village's doors, gate fight and new moves took 11.9 KB of it, and its slopes, the glow and the long background about 4. The crossing, in place of that background, is 1.8 KB shorter. It has the code of both stages. Each stage's tables, 17 KB for the forest with its grass and about 17 for the village with its background, are loaded with its art. The title, credits and loading screen take 2.6 KB of it. The title's picture is on the disk, 14.6 KB packed, and is only in memory while it is shown. The boot block loads it in one piece at `0x54000`, below its own stack, so this is the limit on new code. Its tables count too. The lines of the beast's, her brother's and the flame's sprites used to be part of it, and are now loaded from the disk with the stage. It has only been tried in the emulator, with Kickstart 1.2, 1.3, 2 and 3.1. The boot block itself is 458 bytes, of 1,024 at most, with the [check for the wrong kind of Amiga](8-technical.md#the-wrong-kind-of-amiga).
 
 The limit was 159,744 until it was loaded 16 KB lower. The stage begins 11 KB further along the disk too, to make room (`STAGE_SECTOR` in `load.h`, and `tools/disk.py`).
 
@@ -182,9 +182,9 @@ This is the forest. **The village uses about 470 KB,** measured on 2026-12-30: i
 | The stage's tables. The village's have its background in them, 9 KB | 20 |
 | Lines of the beast's sprite, her brother's and the flame's | 40 |
 | What her sprites draw of her brother: 5 pictures for each way he faces | 4 |
-| What the two sprites she lends him show: 42 pictures for each way he faces | 24 |
+| What the two sprites she lends him show: 45 pictures for each way he faces | 24 |
 | Working data, with 9 for the village's sky | 25 |
-| Brother, 42 pictures for each way he faces, as the sun is always on the right | 40 |
+| Brother, 45 pictures for each way he faces, as the sun is always on the right. He was redrawn at 39 pixels on 2026-12-31, with 3 pictures more in the same room | 40 |
 | Music score and map. The score has room for the longer of the two, the forest's 4 KB | 10 |
 | The drums at half loudness, to mix with | 21 |
 | Not listed one by one | 5 |

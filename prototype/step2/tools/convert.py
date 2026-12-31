@@ -119,11 +119,12 @@ for a in FOG:
     for x, n in ((32, TALL), (48, TALL), (0, LOW), (16, LOW)): z += np.packbits(np.stack([a[-n:, x:x+16] & 1, a[-n:, x:x+16] >> 1], 1).astype(np.uint8), axis=2).tobytes()
 write('village_fog', b''.join(z[k::4] for k in range(4))); hdr.append(f'enum {{ FOG_PICS={fog.PICS}, FOG_TALL={TALL}, FOG_LOW={LOW}, FOG_ALL={len(z)//4//fog.PICS}, FOG_AHEAD={fog.WIDE-fog.FRONT+12} }}; static const UWORD fog_shades[] = {{{",".join(map(str, fog.SHADES))}}};   // FOG_ALL: lines in a picture. FOG_AHEAD: how far it reaches in front of the middle of the skull\'s')
 # her brother: every picture facing right, then every one facing left, as the light stays on the right of the screen
-bro = [(k, i, *q) for k, l in RB.PICTURES for i, q in enumerate(l)]
-figure2('brother', [M.split_brother(RB.lit(a, left), tip, RB.OY) for left in (0, 1) for _, _, a, tip in bro], RB.OX, RB.OY, [left for left in (0, 1) for _ in bro])
+sides = [[(k, i, *q) for k, l in side for i, q in enumerate(l)] for side in RB.PICTURES]; bro = sides[0]; assert bro[-1][0] == 'SWING'   # main.c counts on the swing being the last
+figure2('brother', [M.split_brother(RB.shared(a, left), tip, RB.OY) for left in (0, 1) for _, _, a, tip in sides[left]], RB.OX, RB.OY, [left for left in (0, 1) for _ in bro])
 hdr.append(f'static const BYTE torch_tip[][2] = {{{",".join("{%d,%d}" % (round(t[0]), round(t[1])) for *_, t in bro)}}};   // where the flame goes, from his feet')
 hdr.append(f'enum {{ BROS={len(bro)}, LIMPS={RB.STEPS}, DUCKS={RB.DUCKS}, PULLS={len(RB.PULL)}, '+', '.join(f'RF_{k}={n}' for n, (k, i, *_) in enumerate(bro) if i == 0)+' };')
-table('brother_stride', [round(16*RB.STRIDE), round(16*RB.SHUFFLE)]); table('down_ends', [int(v) for v in np.cumsum([n//2 for n, _ in RB.DOWN])])
+table('brother_stride', [round(16*RB.STRIDE), round(16*RB.SHUFFLE)]); table('down_ends', [int(v) for v in np.cumsum([n//2 for n, *_ in RB.DOWN])]); table('down_back', [q[1] for q in RB.DOWN])
+hdr.append(f'enum {{ DOWNS={len(RB.DOWN)}, DOWN_LANDS={RB.LANDS}, DOWN_LIES={RB.LANDS+1}, DOWN_KNEELS={[q[2] for q in RB.DOWN].index(None)} }};   // falling on his back and sitting up: how many pictures, the one a fall from a height starts with, the one he stays in if he does not get up, and the one that is RF_LOW')
 hdr.append('// the pull-up, from the corner of the ledge: how many pictures each pose lasts, where he is, and how far along the ledge she is. The last is his start at a low ledge\nstatic const BYTE pull_path[][4] = {'+','.join('{%d,%d,%d,%d}' % (q[0]//2, *q[1], q[9]) for q in RB.PULL)+',{%d,%d,%d,%d}' % (4, *RB.LOW[0], RB.PULL[2][9])+'};')
 
 # ---- the heroine: 48 pixels wide, or 32 where that is enough: two or three pairs of sprites, 15 colours ------
@@ -172,7 +173,7 @@ hdr.append('// the first frame of each action\nenum { '+', '.join(f'F_{n.upper()
 lies = min(q[4] for q in recs[H.INDEX['fall'][0]+2:][:3]); recs = []; blob = b''
 for left in (False, True):
     for _, how in RB.GUARDS:
-        q = RB.lit(how()[0], left)[:lies-1+RB.OY]; p = np.select([q == RB.CREAM, q == RB.GOLD, q == RB.ORANGE], [15, 14, 13], 0); ys, xs = np.where(p); x0, x1, y0, y1 = xs.min(), xs.max()+1, ys.min(), ys.max()+1; w = 2 if x1-x0 <= 32 else 3; assert x1-x0 <= 48
+        q = RB.shared(how(left)[0], left)[:lies-1+RB.OY]; p = np.select([q == RB.CREAM, q == RB.GOLD, q == RB.ORANGE], [15, 14, 13], 0); ys, xs = np.where(p); x0, x1, y0, y1 = xs.min(), xs.max()+1, ys.min(), ys.max()+1; w = 2 if x1-x0 <= 32 else 3; assert x1-x0 <= 48
         a = np.zeros((y1-y0, w*16), int); a[:, :x1-x0] = p[y0:y1, x0:x1]; recs.append((len(blob), w, y1-y0, x0-RB.OX, y0-RB.OY)); q = sprites(a[:, ::-1] if left else a); n = len(q)//w//2; blob += b''.join(q[2*i*n:(2*i+1)*n] for i in range(w))   # all three have both of the high bits, so the second sprite of each pair can be worked out from the first
 write('guards', blob); hdr.append(f'static const struct Frame guard_frames[] = {{{",".join("{%d,%d,%d,%d,%d}" % r for r in recs)}}};')
 hdr.append(f'enum {{ GUARD_PICS={len(RB.GUARDS)}, GUARD_BYTES={len(blob)}, GUARD_MAXH={max(r[2] for r in recs)}, '+', '.join(f'GF_{k}={i}' for i, (k, _) in enumerate(RB.GUARDS) if k not in [q for q, _ in RB.GUARDS[:i]])+' };'); print('guards', len(blob), 'bytes')
@@ -181,19 +182,13 @@ hdr.append(f'enum {{ GUARD_PICS={len(RB.GUARDS)}, GUARD_BYTES={len(blob)}, GUARD
 OWN = [tuple(int(v)*17 for v in (q >> 8, q >> 4 & 15, q & 15)) for q in PH]; SEEN = {**{v: d.RGB[ids[v-1]] for v in range(1, 8)}}
 def oklab(c):
     c = np.asarray(c, float)/255; c = np.where(c > .04045, ((c+.055)/1.055)**2.4, c/12.92); l = np.cbrt(c@np.array([[.4122, .5363, .0514], [.2119, .6807, .1074], [.0883, .2817, .6300]]).T); return l@np.array([[.2105, .7936, -.0041], [1.978, -2.4286, .4506], [.0259, .7828, -.8087]]).T*100
-def his(a, left):
-    """His picture in her colours, lit from the right of the screen. It faces right."""
-    q = np.asarray(a); f = a.full.copy(); new = q != np.asarray(RB.MAP[f]); f[new & (q == 0)] = -1
-    for c, n in ((RB.CREAM, 'white'), (RB.GOLD, 'light'), (RB.ORANGE, 'flame')): f[new & (q == c)] = H.NAMES.index(n)
-    t = lit(f, left); t = t[:, ::-1] if left else t; return np.where(new & (q == RB.GOLD), 15, t)
 recs = []; words = []; runs = []
 for left in (False, True):
-    for name, _, a, tip in bro:
-        if name == 'WIND': recs.append((0, 0, 0, 0)); continue             # not at the winch: he is inside the tower there, and it saves 5 KB
-        t = his(a, left); b, sp = M.split_brother(RB.lit(np.asarray(a), left), tip, RB.OY); on = (t >= 0) & (b > 0); now = np.zeros(b.shape+(3,))
+    for *_, a, tip in sides[left]:
+        t, hair = RB.own(a, left); b, sp = M.split_brother(RB.shared(a, left), tip, RB.OY); on = (t >= 0) & (b > 0); now = np.zeros(b.shape+(3,))
         for v, c in SEEN.items(): now[b == v] = c
-        for v in (1, 2, 3): now[sp == v] = OWN[PH.index([0, 0xf51, 0xeb6, 0xfec][v])]
-        want = HMAP[t]; true = np.array(OWN+[(0, 0, 0)], float)[want]; worth = np.where(on, np.sqrt(((oklab(true)-oklab(now))**2).sum(-1))/8, 0)
+        for v in (1, 2, 3): now[(sp == v) & (tip[1] < -90)] = OWN[PH.index([0, 0xf51, 0xeb6, 0xfec][v])]      # in the swing his own sprite has the fire. Otherwise it may be the beast's just then
+        want = HMAP[t]; true = np.array(OWN+[(0, 0, 0)], float)[want]; worth = np.where(on, np.sqrt(((oklab(true)-oklab(now))**2).sum(-1))/8, 0)*np.where(hair, 3, 1)
         ys = np.where(worth.any(1))[0]; y0, y1 = ys[0], ys[-1]+1; r = lend.one(worth[y0:y1], 6.); out = np.zeros((y1-y0, 16), int); col = np.where(on, HEROINE[want+1], 0)[y0:y1]
         recs.append((len(words), y1-y0, y0-RB.OY, len(runs))); q = [(p0, p1, (1-(x-RB.OX)-16 if left else x-RB.OX)) for p0, p1, x in r]; runs += [(*v, i < len(q)-1) for i, v in enumerate(q)]
         for p0, p1, x in r: out[p0:p1] = col[p0:p1, x:x+16]

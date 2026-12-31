@@ -73,7 +73,7 @@ static void beast_returns(UWORD ahead, UWORD growled) {
 #endif
 }
 enum { R_GO, R_PULL, R_FALL, R_DOWN };
-static struct { LONG x; WORD h, along, rise, edge, top, dir, from; UWORD state, at, n, low, left, step, going, waits, blocked, safe, asked, shaken, swats, struck, slow, inside; WORD past_x[4], past_h[4]; UWORD past_n[4]; } lad;
+static struct { LONG x; WORD h, along, rise, edge, top, dir, from; UWORD state, at, n, low, left, step, going, waits, blocked, safe, asked, shaken, swats, struck, slow, inside, thrown; WORD past_x[4], past_h[4]; UWORD past_n[4]; } lad;
 enum { HIDDEN = 1, LOOKS_OUT, IN_THE_GATE };                               // lad.inside: he is in the tower, where nothing gets at him, and out of the picture. Or for a moment in the hole he crawled in through, to throw his torch. Or in the gateway, once it is open
 static UWORD escorting(void) { return stage == VILLAGE && siege.state == S_BEFORE && rules.on && rules.state == R_PLAY && (WORD)(lad.x >> 4) > ESCORT; }   // on the road up to the tower
 static UWORD besieged(void) { return siege.state == S_WINDS || escorting(); }

@@ -123,6 +123,15 @@ An arm looks glued on when it has a dark line all round it, one even tone, and a
 - **When she is knocked out she goes all the way down:** off her feet with her arms flung up, onto her back, and flat. Lying down, keep her knees bent, or she is too wide for her sprites. Her face stays clear of her hair, and nothing she carries is drawn, as she lies on it.
 - **Hair and cloth arrive late.** The body moves first.
 
+## Her brother
+
+He is 39 pixels tall and drawn with the same tools, in [`brother.py`](../art/brother/brother.py). What redrawing him showed:
+
+- **Each garment needs its own colours.** With one table for the whole figure, his trousers came out brown in one pose and plum in the next.
+- **Check him against the darkest scenery, not on a plain background.** His plum is also the colour of the village's walls. A thin sunlit edge down each leg keeps them visible.
+- **Boots need a dark back, a lighter turned-down top and a light edge** to look separate from the trousers.
+- **A round head looks like an older game.** Uneven hair, and a jaw narrower than the brow, helped most.
+
 ## Checklist
 
 1. Is the pose clear as a solid shape?

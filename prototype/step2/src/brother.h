@@ -1,4 +1,4 @@
-// Her brother: he limps after her, crouches through tunnels, and waits at the foot of what he can't climb until she pulls him up.
+// Her brother: he limps after her, walks low through tunnels, and waits at the foot of what he can't climb until she pulls him up.
 // Like the beast, he has a new picture every second update, on the updates in between, and it is on show two updates later: bro.x and bro.h lag behind lad.x and lad.h by the same two.
 enum {
     BESIDE = 40, LEAD = 64, TORCH_REACH = 38, START_AFTER = 14, STOP_AT = 4,                           // how far from her he likes to be, how far ahead of her he goes when the beast is behind her, and how far out of place he has to be before he sets off, and stops
@@ -20,6 +20,7 @@ static UWORD lad_blocked(void) { return lad.blocked; }
 static void lad_starts(LONG x) { memset(&lad, 0, sizeof lad); lad.x = x; lad.h = floor_under(x >> 4, 127); for (UWORD i = 0; i < 4; i++) { lad.past_x[i] = x >> 4; lad.past_h[i] = lad.h; } bro.x = x; bro.h = lad.h; bro.frame = RF_IDLE; }
 static void lad_falls(WORD along) { lad.state = R_FALL; lad.along = along; lad.rise = 0; lad.from = lad.h; lad.waits = 0; }
 static void torch_strikes(WORD at) { WORD d = at - (WORD)(lad.x >> 4); lad.struck = d < MEETS && d > -MEETS; lad.swats = 0; cue(C_WARDS); rules.torch--; rules.flare = FLARE; lad.safe = KNOCKED; lad.left = at < (WORD)(lad.x >> 4); lad.shaken = lad.state == R_GO ? SHAKEN : SHAKEN - SWINGS * 2 - 2; }   // shaken: he swings it first, and then holds it out
+static void lad_drops(UWORD thrown) { lad.state = R_DOWN; lad.at = thrown ? 0 : down_ends[DOWN_LANDS - 1]; lad.thrown = thrown; }   // he falls on his back. thrown: by a blow, which knocks him away from it
 static void lad_flashes(WORD from) { lad_flash = FIGURE_FLASH + 1; if (!rules.on || !rules.torch) bursts(SPARKS, (WORD)(lad.x >> 4) + (from < (WORD)(lad.x >> 4) ? -14 : 14), lad.h + 34); }   // with the torch he strikes back, and that has its own sparks
 static void lad_hit(WORD from) {                                          // a blow from the beast: it knocks him off his feet, and she loses her hold on him
     if (rules.on && rules.state != R_LOST) {
@@ -35,10 +36,10 @@ static void lad_hit(WORD from) {                                          // a b
             mind.scared = 1; rules.scares++; if (rules.torch) { torch_strikes(from); if (lad.state == R_PULL) lad_falls(0); return; }   // he strikes back with the torch, and it burns lower
             cue(C_STRUCK); mind.scared = 0; rules.state = R_LOST; rules.time = 0;
         }
-        if (lad.state == R_PULL) lad.state = R_GO; lad.left = from < (WORD)(lad.x >> 4); lad.state = R_DOWN; lad.at = 0; return;
+        if (lad.state == R_PULL) lad.state = R_GO; lad.left = from < (WORD)(lad.x >> 4); lad_drops(1); return;
     }
     if (lad.safe) return; cue(C_STRUCK); lad_flashes(from); lad.safe = KNOCKED; lad.left = from < (WORD)(lad.x >> 4) ? 1 : 0;
-    if (lad.state == R_PULL) lad_falls(0); else if (lad.state == R_GO) { lad.state = R_DOWN; lad.at = lad.waits = 0; }
+    if (lad.state == R_PULL) lad_falls(0); else if (lad.state == R_GO) { lad_drops(1); lad.waits = 0; }
 }
 #ifdef BOT
 static void wave_note(UWORD how) {
@@ -122,12 +123,15 @@ static void lad_thinks(void) {                                            // eve
         break; }
     case R_FALL: {
         WORD f = floor_under(x, lad.h + 12); bro.frame = RF_DROP;
-        if (lad.rise < 0 && lad.h <= f) { lad.h = f; if (lad.from - f > HARD) { lad.state = R_DOWN; bro.frame = RF_DOWN; } else { lad.state = R_GO; bro.frame = RF_IDLE; } lad.at = lad.going = 0; }
+        if (lad.rise < 0 && lad.h <= f) { lad.h = f; lad.going = 0; if (lad.from - f > HARD) { lad_drops(0); bro.frame = RF_DOWN + DOWN_LANDS; } else { lad.state = R_GO; bro.frame = RF_IDLE; lad.at = 0; } }
         break; }
     case R_DOWN: {
-        UWORD i = 0; while (i < 4 && lad.at >= down_ends[i]) i++; lad.at += rules.state == R_PLAY && waits_for_him() ? 3 : 1;   // up at once when she has fallen
-        if (rules.on && (rules.state == R_LOST || (rules.step == L_AFTER && rules.falls))) i = 0;   // he stays down
-        if (i == 4) { lad.state = R_GO; lad.at = 0; bro.frame = RF_IDLE; } else bro.frame = RF_DOWN + i;
+        UWORD i = 0; while (i < DOWNS && lad.at >= down_ends[i]) i++; if (lad.thrown && i <= DOWN_LIES && lad.at - (i ? down_ends[i - 1] : 0) < 2) {   // each picture takes him further back, in two steps, unless there is something behind him, or nothing under him
+            WORD dir = lad.left ? 1 : -1, by = (down_back[i] + (lad.at & 1)) >> 1, f = floor_under(x + dir * by, lad.h + 6); if (f > lad.h - 6 && !in_its_way(x, lad.h, dir, by + 6)) { lad.x += dir * PX(1) * (LONG)by; lad.h = f; }
+        }
+        lad.at += rules.state == R_PLAY && waits_for_him() ? 3 : 1;   // up at once when she has fallen
+        if (rules.on && (rules.state == R_LOST || (rules.step == L_AFTER && rules.falls)) && i >= DOWN_LIES) { i = DOWN_LIES; lad.at = down_ends[DOWN_LIES] - 1; }   // he stays down
+        if (i == DOWNS) { lad.state = R_GO; lad.at = 0; bro.frame = RF_IDLE; } else bro.frame = i == DOWN_KNEELS ? RF_LOW : RF_DOWN + i - (i > DOWN_KNEELS);
         break; }
     }
 }
@@ -146,7 +150,7 @@ static void helps(void) { if (unbarring()) return;                              
 static void hunts_him(void) {                                             // he has been left behind, and the beast is after him instead of her. Nobody sees it. If she isn't back in time it costs a strike of his torch, or if that is out, his life
     rules.gone = 1; if (!rules.alone++) { mind.hush = 0; roars(); } if (rules.alone <= HUNTS) return;
     if (rules.torch) { rules.alone = 0; rules.scares++; torch_strikes((WORD)(lad.x >> 4) - BODY); cue(C_YELP); beast_goes(); return; }
-    cue(C_STRUCK); rules.state = R_LOST; rules.time = 0; lad.state = R_DOWN; lad.at = 0;
+    cue(C_STRUCK); rules.state = R_LOST; rules.time = 0; lad_drops(1);
 }
 static void brother_moves(UWORD t) {
     if (rules.left && waits_for_him()) { WORD x = rules.left == 1 ? view_x - 30 : view_x + 342; if (x < START * 256 - 100) x = START * 256 - 100; lad_starts((LONG)x << 4); rules.left = 0; }   // she has fallen: he has caught up out of sight, and comes to her

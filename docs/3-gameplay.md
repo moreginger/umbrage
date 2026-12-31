@@ -358,8 +358,8 @@ The details below are a working draft, to be tested in the prototype.
 - *(Proposed)* The ground shows what blocks her. Grass grows over the foot of what she can walk past, and what stops her stands on bare earth.
 - **Obstacles are natural shapes:** rocks, tree stumps, fallen and hollow logs, field walls and rock tunnels. The ground itself only rises and falls gently, and everyone can walk over it.
 - **Brambles slow her down,** to under a third of her running speed, and her brother to half of his. One swipe of the sickle clears them. The beast swipes them out of its way, which holds it up for a moment. They don't hurt.
-- Low passages make her crawl or slide. Her brother crouches through them.
-- **Her brother needs her help to climb.** He waits at the foot of a rock or log until she kneels at the edge and pulls him up: hold down to start. Moving away from him, or fire, lets go. He limps, no faster than the beast walks, and is slow to get up after a fall.
+- Low passages make her crawl or slide. Her brother walks through them bent low, and waits on one knee.
+- **Her brother needs her help to climb.** He waits at the foot of a rock or log until she kneels at the edge and pulls him up: hold down to start. Moving away from him, or fire, lets go. He limps, no faster than the beast walks, and is slow to get up after a fall. A blow from the beast throws him back about 23 pixels, onto his back. If it was his last, he stays there.
 
 ### To settle
 
